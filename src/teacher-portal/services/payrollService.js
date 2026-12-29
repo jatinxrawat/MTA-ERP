@@ -1,6 +1,9 @@
 export const payrollService = {
   async listPayslips(db) {
-    return [...(db?.payrollRecords || [])].sort((a,b)=>b.monthKey.localeCompare(a.monthKey));
+    if (!db?.teacherId) return [];
+    return (db.payrollRecords || [])
+      .filter((p) => p.teacherId === db.teacherId && p.status === "Published")
+      .sort((a, b) => b.monthKey.localeCompare(a.monthKey));
   },
 
   async getPayslip(db, payslipId) {

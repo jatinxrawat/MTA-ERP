@@ -109,6 +109,7 @@ export function schoolWorkingDay(db, date, sessionId = db.sessionId) {
   const term = db.academicSessions.find((s) => s.id === sessionId);
   const working = parseWorkingDays(
     term?.workingDays ||
+      term?.schoolWorkingDays ||
       db.settings?.workingDays ||
       db.staffAttendancePolicy?.workingDays,
   );

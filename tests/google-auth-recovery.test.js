@@ -30,7 +30,7 @@ test("Google Account Linking & Google Password Recovery lifecycle", async () => 
 
   // 1. Admin creates a teacher account -> googleLinked is false, no mandatory password change
   await authService.login("admin", "AdminDemo1", false);
-  const teacher = await registerPerson("teacher", {
+  const teacher = await registerPerson("teacher", { monthlySalary: 30000,
     name: "Priya Sharma",
     mobile: "9876500011",
     email: "priya.sharma@school.edu",

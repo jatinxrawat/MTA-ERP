@@ -1,3 +1,4 @@
+import { currentEstimate } from "../../../shared/services/teacherPayroll.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -20,7 +21,11 @@ import {
   StatCard,
   StatusBadge,
 } from "../../../shared/components/ui/index.jsx";
-import { displayDate, formatMonthYear } from "../../../shared/utils/dates.js";
+import {
+  displayDate,
+  formatMonthYear,
+  today,
+} from "../../../shared/utils/dates.js";
 import { downloadPdfDocument } from "../../../shared/utils/exportUtils.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import { payrollService } from "../../services/payrollService.js";
@@ -29,7 +34,7 @@ function inr(amount) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
 }
 
-export function downloadSamplePayslipPdf(payslip) {
+export function downloadPayslipPdf(payslip) {
   downloadPdfDocument(`Payslip_${payslip.monthKey}.pdf`, {
     watermark: "MONTHLY PAYSLIP — READ-ONLY",
     title: "Mother Teresa Academy · Monthly Payslip",
@@ -38,7 +43,7 @@ export function downloadSamplePayslipPdf(payslip) {
       `Employee Name : ${payslip.employeeName} (${payslip.employeeId})`,
       `Designation   : ${payslip.designation}`,
       `Department    : ${payslip.department}`,
-      `Working Days  : ${payslip.workingDays}   Paid Days: ${payslip.paidDays}`,
+      `Working Days  : ${payslip.workingDays || "-"}   Paid Days: ${payslip.paidDays || "-"}`,
       `Payment Date  : ${payslip.paymentDate} (${payslip.paymentMode})`,
       "",
       "EARNINGS",
@@ -74,6 +79,10 @@ export default function SalaryOverview() {
   }, [db]);
 
   const latest = payslips[0];
+  const current = payslips.find((p) => p.monthKey === today().slice(0, 7));
+  const estimate = current ? null : currentEstimate(db);
+  const summary = current?.leaveSummary ?? estimate?.summary;
+  const statement = current || estimate;
   const years = [...new Set(payslips.map((p) => p.year))];
 
   const filtered = payslips.filter(
@@ -109,36 +118,63 @@ export default function SalaryOverview() {
           </Link>
         )}
       </div>
-
-      {latest && (
-        <div className="stats-grid phase2-stats-4">
-          <StatCard
-            icon={Wallet}
-            label={`Gross (${formatMonthYear(latest.monthKey)})`}
-            value={inr(latest.grossSalary)}
-            tone="blue"
-          />
-          <StatCard
-            icon={BadgeIndianRupee}
-            label="Total deductions"
-            value={inr(latest.totalDeductions)}
-            tone="amber"
-          />
-          <StatCard
-            icon={CheckCircle2}
-            label="Net salary"
-            value={inr(latest.netSalary)}
-            tone="green"
-          />
-          <StatCard
-            icon={CalendarDays}
-            label={`Status · ${displayDate(latest.paymentDate)}`}
-            value={latest.paymentStatus}
-            to={`/teacher/salary/${latest.id}`}
-            tone="teal"
-          />
-        </div>
-      )}
+      <Panel
+        title={
+          (current ? "Published payslip" : "Current estimate") +
+          " \u00b7 " +
+          formatMonthYear(today().slice(0, 7))
+        }
+      >
+        {statement ? (
+          <>
+            <div className="stats-grid phase2-stats-4">
+              <StatCard
+                icon={Wallet}
+                label="Monthly salary"
+                value={inr(
+                  statement.basic ??
+                    statement.earnings?.[0]?.amount ??
+                    statement.grossSalary,
+                )}
+                tone="blue"
+              />
+              <StatCard
+                icon={CalendarDays}
+                label="Paid leave remaining"
+                value={
+                  summary ? summary.remainingPaidLeave + " days" : "Unavailable"
+                }
+                tone="teal"
+              />
+              <StatCard
+                icon={BadgeIndianRupee}
+                label="Unpaid leave deduction"
+                value={
+                  summary ? inr(summary.unpaidLeaveDeduction) : "Unavailable"
+                }
+                tone="amber"
+              />
+              <StatCard
+                icon={CheckCircle2}
+                label={current ? "Published net salary" : "Expected net salary"}
+                value={inr(statement.netSalary)}
+                tone="green"
+              />
+            </div>
+            <p className="padded muted">
+              Gross {inr(statement.grossSalary)} &middot; Total deductions{" "}
+              {inr(statement.totalDeductions)}.{" "}
+              {current
+                ? "This published statement is frozen."
+                : "This estimate can change with recorded attendance, approved leave and payroll adjustments."}
+            </p>
+          </>
+        ) : (
+          <p className="padded">
+            Salary settings are unavailable for this month.
+          </p>
+        )}
+      </Panel>
 
       <div className="filters">
         <SearchBar
@@ -205,17 +241,14 @@ export default function SalaryOverview() {
                 <td data-label="Payment date">{displayDate(p.paymentDate)}</td>
                 <td>
                   <div className="actions">
-                    <Link
-                      className="text-btn"
-                      to={`/teacher/salary/${p.id}`}
-                    >
+                    <Link className="text-btn" to={`/teacher/salary/${p.id}`}>
                       View payslip
                     </Link>
                     <Button
                       icon={Download}
                       onClick={() => {
-                        downloadSamplePayslipPdf(p);
-                        notify("Sample PDF payslip downloaded");
+                        downloadPayslipPdf(p);
+                        notify("PDF payslip downloaded");
                       }}
                     >
                       PDF
@@ -227,8 +260,14 @@ export default function SalaryOverview() {
           </DataTable>
         ) : (
           <EmptyState
-            title="No salary records match"
-            detail="Adjust month or year filters."
+            title={
+              latest ? "No salary records match" : "No published payslips yet"
+            }
+            detail={
+              latest
+                ? "Adjust month or year filters."
+                : "Published statements will appear here."
+            }
           />
         )}
       </Panel>

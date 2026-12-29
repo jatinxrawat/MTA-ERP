@@ -1,3 +1,4 @@
+import {frozenPayroll} from "../../shared/services/teacherPayroll.js";
 import { Results } from "./AcademicViews.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,6 +11,7 @@ import {
 import { PasswordInput } from "../../shared/components/PasswordInput.jsx";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
+  saveRecord,
   archiveRecord,
   deleteTeacher,
   manageAccount,
@@ -134,7 +136,9 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
     linked = db[sub].filter((r) =>
       [r.teacherId, r.studentId, r.profileId].includes(row.id),
     );
-  const canEdit = createLabels[page] && row.status !== "Archived";
+  const { notify: payrollNotice } = useToast();
+  const frozen = key === "payrollRecords" && frozenPayroll(row);
+  const canEdit = !frozen && createLabels[page] && row.status !== "Archived";
   return (
     <Modal
       title={recordLabel(db, key, row)}
@@ -143,6 +147,26 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
     >
       <div className="actions">
         {row.status && <StatusBadge>{row.status}</StatusBadge>}
+        {frozen && row.status !== "Published" && (
+          <Button
+            onClick={async () => {
+              try {
+                await saveRecord(
+                  key,
+                  { status: "Published" },
+                  row.id,
+                  "Publish approved payslip",
+                );
+                onClose();
+                payrollNotice("Payslip published");
+              } catch (error) {
+                payrollNotice(error.message, "error");
+              }
+            }}
+          >
+            Publish frozen payslip
+          </Button>
+        )}
         {canEdit && <Button onClick={onEdit}>Edit record</Button>}
         {page === "teachers" && (
           <Link className="btn" to={"/admin/portal-access?teacher=" + row.id}>
@@ -350,6 +374,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     [status, setStatus] = useState(action === "account" ? u.status : "Present"),
     [student, setStudent] = useState(Object.keys(row.marks || {})[0] || ""),
     [password, setPassword] = useState(""),
+    [monthlySalary,setMonthlySalary]=useState(""),
     [role, setRole] = useState(u?.role),
     [scores, setScores] = useState(row.scores || {}),
     [permissions, setPermissions] = useState(u?.permissions || []),
@@ -390,7 +415,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       if (action === "reset")
         result = await manageAccount(u.id, "reset", password, reason);
       if (action === "account")
-        await updateAccount(u.id, { permissions, status, role }, reason);
+        await updateAccount(u.id, { permissions, status, role, monthlySalary }, reason);
       if (action === "provision")
         result = await provisionAccount(
           roleFor[page],
@@ -564,6 +589,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
               </Field>
             )}
             <h3>Module permissions</h3>
+            {role==="teacher" && u.role==="clerk" && <Field label="Monthly salary"><input type="number" required min="0.01" step="0.01" value={monthlySalary} onChange={e=>setMonthlySalary(e.target.value)}/></Field>}
             {role === "clerk" && (
               <div className="actions" style={{ marginBottom: 8 }}>
                 <Button

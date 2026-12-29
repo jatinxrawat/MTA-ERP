@@ -1,3 +1,5 @@
+import SalarySettings from "../../shared/components/SalarySettings.jsx";
+import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -63,6 +65,8 @@ export function TeacherDirectoryPage({ workspace }) {
   const { notify } = useToast();
   const [search, setSearch] = useState("");
   const [dept, setDept] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [credentials, setCredentials] = useState(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignForm, setAssignForm] = useState({
     teacherId: db.teachers?.[0]?.id || "",
@@ -103,7 +107,7 @@ export function TeacherDirectoryPage({ workspace }) {
     <>
       <PageHeader
         title="Teacher Directory & Allocations"
-        subtitle="View teacher assignments and schedules. Payroll and private credentials remain hidden."
+        subtitle="View teacher assignments and schedules."
         action={
           can("teachers.assign") &&
           !isPreview && (
@@ -114,6 +118,27 @@ export function TeacherDirectoryPage({ workspace }) {
         }
       />
 
+      {can("teachers.create") && !isPreview && (
+        <Button icon={Plus} onClick={() => setAdding(true)}>
+          Add teacher
+        </Button>
+      )}
+      {adding && (
+        <RecordForm
+          page="teachers"
+          db={db}
+          sessionId={sessionId}
+          onClose={() => setAdding(false)}
+          onSaved={(result) => {
+            setAdding(false);
+            setCredentials(result);
+          }}
+        />
+      )}
+      {credentials && (
+        <Credentials data={credentials} onClose={() => setCredentials(null)} />
+      )}
+      {can("payroll.manage") && !isPreview && <SalarySettings db={db} />}
       <Panel title="Teaching Faculty">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
           <div className="clerk-form-grid">
@@ -147,7 +172,8 @@ export function TeacherDirectoryPage({ workspace }) {
                     {teacher.name} ({teacher.employeeId})
                   </strong>
                   <div className="muted" style={{ fontSize: 13 }}>
-                    {teacher.designation || "Teacher"} · {teacher.department || "Academics"} ·{" "}
+                    {teacher.designation || "Teacher"} ·{" "}
+                    {teacher.department || "Academics"} ·{" "}
                     {teacher.phone || teacher.email || "—"}
                   </div>
                 </div>

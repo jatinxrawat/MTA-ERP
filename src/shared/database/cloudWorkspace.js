@@ -81,7 +81,9 @@ const teacherOwned = [
   "lessonPlans",
   "leaveApplications",
   "leaveBalances",
-  "payrollRecords",
+  "teacherSalarySettings",
+  "teacherLeaveExceptions",
+  "payrollEstimates",
   "staffAttendance",
   "teacherReviews",
   "assignmentEvaluations",
@@ -90,6 +92,7 @@ const teacherOwned = [
   "notifications",
 ];
 const clerkModules = {
+  "payroll.manage": ["teachers", "teacherSalarySettings", "teacherLeaveExceptions"],
   "students.view": ["students", "studentEnrollments"],
   "students.create": [
     "students",
@@ -305,6 +308,8 @@ async function open(uid, version) {
         rows(key);
     } else if (account.role === "teacher") {
       single("teachers", id);
+      rows("payrollRecords", where("teacherId","==",id), where("status","==","Published"));
+      rows("academicEvents",where("category","==","Holidays"));
       for (const key of academic) rows(key);
       for (const key of teacherOwned) rows(key, where("teacherId", "==", id));
       rows(

@@ -90,7 +90,7 @@ async function setupClassAndStaff() {
       "students.resetPassword",
     ],
   });
-  const teacher = await registerPerson("teacher", { name: "Science Teacher" });
+  const teacher = await registerPerson("teacher", { monthlySalary: 30000, name: "Science Teacher" });
   return { clsA, clsB, clerkCanCreateOnly, clerkCanReset, teacher };
 }
 

@@ -27,11 +27,23 @@ export function readClerkWorkspace() {
     return copy;
   });
 
-  // Never expose payroll salaries or payslip payout details inside Clerk workspace
+  const manage = permissions.includes("payroll.manage");
   return {
     ...db,
     users: sanitizedUsers,
     payrollRecords: [],
+    payrollEstimates: [],
+    teacherSalarySettings: manage ? db.teacherSalarySettings : [],
+    teacherLeaveExceptions: manage ? db.teacherLeaveExceptions : [],
+    auditLogs: db.auditLogs.filter(
+      (r) =>
+        ![
+          "teacherSalarySettings",
+          "teacherLeaveExceptions",
+          "payrollRecords",
+          "payrollEstimates",
+        ].includes(r.entityType),
+    ),
     actor,
     clerkProfile,
     clerkPermissions: permissions,

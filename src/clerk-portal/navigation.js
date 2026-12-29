@@ -69,7 +69,7 @@ export const CLERK_NAV_GROUPS = [
     group: "Academics",
     items: [
       { path: "classes", label: "Classes & Sections", icon: School, perm: ["classes.create", "sections.create"] },
-      { path: "teachers", label: "Teacher Directory", icon: GraduationCap, perm: "teachers.view" },
+      { path: "teachers", label: "Teacher Directory", icon: GraduationCap, perm: ["teachers.view","teachers.create","payroll.manage"] },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
       {
         path: "examinations",

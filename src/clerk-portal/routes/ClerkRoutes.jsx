@@ -97,7 +97,7 @@ function ClerkWorkspaceRoutes() {
 
         {/* Academics */}
         <Route path="classes" element={guard(["classes.create", "sections.create"], <ClassesAndSectionsPage workspace={workspace} />)} />
-        <Route path="teachers" element={guard("teachers.view", <TeacherDirectoryPage workspace={workspace} />)} />
+        <Route path="teachers" element={guard(["teachers.view","teachers.create","payroll.manage"], <TeacherDirectoryPage workspace={workspace} />)} />
         <Route path="timetable" element={guard("timetable.view", <TimetableManagerPage workspace={workspace} />)} />
         <Route path="examinations" element={guard(["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"], <ClerkExaminationsPage workspace={workspace} />)} />
         <Route path="examinations/create" element={guard("examinations.create", <ClerkExamWizardWrapper workspace={workspace} />)} />

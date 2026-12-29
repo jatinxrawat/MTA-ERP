@@ -37,6 +37,8 @@ export const CLERK_PERMISSION_GROUPS = Object.freeze([
   {
     group: "Teachers & Timetable",
     items: [
+      { key: "teachers.create", label: "Register teachers with salary" },
+      { key: "payroll.manage", label: "Manage teacher salaries and paid leave" },
       { key: "teachers.view", label: "View teacher directory & allocations" },
       { key: "teachers.assign", label: "Update teacher class/subject assignments" },
       { key: "timetable.view", label: "View class & teacher timetables" },

@@ -309,8 +309,11 @@ export const forms = {
     teacher,
     f("monthKey", "Salary month", "month", true),
     f("basic", "Basic salary (INR)", "number", true),
+    f("paidLeaveAllowance", "Paid leave override (days)", "number"),
+    f("extraPaidLeave", "Extra paid leave this month (days)", "number"),
+    f("unpaidLeaveRate", "Daily deduction override (INR)", "number"),
     f("allowances", "Allowances (INR)", "number"),
-    f("deduction", "Deductions (INR)", "number"),
+    f("deduction", "Other deductions (INR; excludes unpaid leave)", "number"),
     f("workingDays", "Working days", "number"),
     f("paidDays", "Paid days", "number"),
     f("paymentStatus", "Payment status", ["Pending", "Paid"]),
@@ -427,7 +430,23 @@ const studentContact = [
 export const registration = {
   teachers: [
     ["Personal information", [...identity, ...contact]],
-    ["Professional information", employment],
+    [
+      "Professional information",
+      [
+        ...employment,
+        f("monthlySalary", "Monthly salary", "number", true),
+        f(
+          "paidLeaveAllowance",
+          "Monthly paid leave (days, default 0)",
+          "number",
+        ),
+        f(
+          "unpaidLeaveRate",
+          "Unpaid deduction per day (INR, default 0)",
+          "number",
+        ),
+      ],
+    ],
     [
       "Academic responsibilities",
       [

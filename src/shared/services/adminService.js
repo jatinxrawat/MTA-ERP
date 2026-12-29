@@ -1,3 +1,11 @@
+import {
+  amount,
+  salarySettings,
+  estimateSalary,
+  payrollInputs,
+  frozenPayroll,
+  validMonth,
+} from "./teacherPayroll.js";
 import { schoolConfiguration } from "../database/defaults.js";
 import { callBackend, getFirestoreDb, isFirebaseConfigured } from "../../config/firebase/index.js";
 import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
@@ -8,6 +16,7 @@ import {
 import { DEFAULT_SECTIONS } from "../database/defaults.js";
 import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import {
+  sessionFor,
   requireAdmin,
   requireClerk,
   verifier,
@@ -72,6 +81,10 @@ function profileFields(input) {
   const rest = { ...input };
   for (const key of [
     "temporaryPassword",
+    "monthlySalary",
+    "paidLeaveAllowance",
+    "unpaidLeaveRate",
+    "extraPaidLeave",
     "loginId",
     "accountStatus",
     "permissions",
@@ -209,9 +222,77 @@ async function account(db, role, profile, input) {
   };
 }
 
+function payrollActor(db, permission) {
+  return sessionFor(db)?.role === "clerk"
+    ? requireClerk(db, permission)
+    : requireAdmin(db);
+}
+
+function setException(db, teacherId, monthKey, value) {
+  check(validMonth(monthKey), "Choose a valid exception month.");
+  const id = teacherId + "_" + monthKey;
+  const row = { id, teacherId, monthKey, extraPaidLeave: amount(value, true) };
+  const old = db.teacherLeaveExceptions.find((e) => e.id === id);
+  if (old) Object.assign(old, row);
+  else db.teacherLeaveExceptions.push(row);
+  return row;
+}
+
+export function saveSalarySettings(teacherId, input) {
+  return transaction((db) => {
+    const actor = payrollActor(db, "payroll.manage");
+    ref(db, "teachers", teacherId);
+    const old = db.teacherSalarySettings.find((s) => s.teacherId === teacherId);
+    const row = {
+      id: teacherId,
+      teacherId,
+      ...salarySettings(input),
+      updatedAt: stamp(),
+    };
+    audit(
+      db,
+      actor,
+      "Updated salary settings",
+      "teacherSalarySettings",
+      teacherId,
+      old,
+      row,
+    );
+    if (old) Object.assign(old, row);
+    else db.teacherSalarySettings.push(row);
+    if (input.extraPaidLeave != null) {
+      const previous = db.teacherLeaveExceptions.find(
+        (e) => e.teacherId === teacherId && e.monthKey === input.monthKey,
+      );
+      const before = previous ? { ...previous } : null;
+      const exception = setException(
+        db,
+        teacherId,
+        input.monthKey,
+        input.extraPaidLeave,
+      );
+      audit(
+        db,
+        actor,
+        "Set extra paid leave",
+        "teacherLeaveExceptions",
+        exception.id,
+        before,
+        exception,
+      );
+    }
+  });
+}
+
 export async function registerPerson(role, input) {
-  if (isFirebaseConfigured() && readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true") {
-    requireAdmin(readDatabase());
+  const authorize = (db) =>
+    role === "teacher" ? payrollActor(db, "teachers.create") : requireAdmin(db);
+  const settings = role === "teacher" ? salarySettings(input) : null;
+  if (
+    isFirebaseConfigured() &&
+    readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true"
+  ) {
+    authorize(readDatabase());
     return callBackend("registerSchoolPerson", {
       role,
       input: { ...input, idempotencyKey: input.idempotencyKey || crypto.randomUUID() },
@@ -220,7 +301,7 @@ export async function registerPerson(role, input) {
   const nextInput = { ...input };
   if (isFirebaseConfigured()) {
     const db = readDatabase();
-    requireAdmin(db);
+    authorize(db);
     check(tables[role], "Choose a supported role.");
     const tempPassword =
       nextInput.temporaryPassword ||
@@ -259,7 +340,12 @@ export async function registerPerson(role, input) {
     nextInput._rollbackAuth = createdAuth.rollback;
   }
   return transaction(async (db) => {
-    const actor = requireAdmin(db);
+    const actor = authorize(db);
+    if (actor.role === "clerk")
+      check(
+        !input.classId && !input.subjectId,
+        "Assign teaching responsibilities separately.",
+      );
     check(tables[role], "Choose a supported role.");
     db.idempotencyRequests ??= [];
     if (role === "student" && nextInput.idempotencyKey) {
@@ -333,13 +419,26 @@ export async function registerPerson(role, input) {
     } else {
       const staff = [...db.teachers, ...db.clerks];
       profile.employeeId =
-        input.employeeId || serial(staff, "employeeId", "EMP-");
+        input.employeeId ||
+        (actor.role === "clerk" && isFirebaseConfigured()
+          ? "EMP-" + profile.id.slice(0, 10)
+          : serial(staff, "employeeId", "EMP-"));
       unique(staff, "employeeId", profile.employeeId);
       if (profile.email) unique(staff, "email", profile.email);
       profile.joined = input.joined || today();
       profile.photo = input.photo || "/crest.svg";
     }
+    if (role === "teacher" && nextInput.authUid)
+      profile.authUid = nextInput.authUid;
     list.unshift(profile);
+    if (role === "teacher")
+      db.teacherSalarySettings.unshift({
+        id: profile.id,
+        teacherId: profile.id,
+        ...settings,
+        createdAt: stamp(),
+        updatedAt: stamp(),
+      });
     const credentials = await account(db, role, profile, nextInput);
     if (role === "student" && input.idempotencyKey) {
       const safeSnapshot = { ...credentials };
@@ -672,6 +771,7 @@ function saveAcademic(db, type, input, existing) {
     );
     unique(peers, "name", r.name);
     check(isDate(r.startDate) && isDate(r.endDate), "Choose session dates.");
+    if(!r.workingDays && db.settings.workingDays) r.schoolWorkingDays=db.settings.workingDays;
     if (r.status === "Active") {
       db.academicSessions
         .filter((s) => s.id !== r.id && s.status === "Active")
@@ -939,43 +1039,110 @@ function saveAcademic(db, type, input, existing) {
   }
   if (type === "payrollRecords") {
     const teacher = ref(db, "teachers", r.teacherId);
-    check(
-      /^\d{4}-(0[1-9]|1[0-2])$/.test(r.monthKey),
-      "Select the salary month.",
-    );
+    check(validMonth(r.monthKey), "Select the salary month.");
     check(
       !peers.some(
         (x) => x.teacherId === r.teacherId && x.monthKey === r.monthKey,
       ),
       "This employee already has a salary record for the month.",
     );
-    const basic = Number(r.basic),
-      allow = Number(r.allowances || 0),
-      deduct = Number(r.deduction || 0);
+    if (frozenPayroll(existing)) {
+      const publishing =
+        existing.status !== "Published" && input.status === "Published";
+      check(
+        Object.keys(input).every(
+          (k) => input[k] === existing[k] || (publishing && k === "status"),
+        ),
+        "Finalized payslips are frozen.",
+      );
+      if (publishing) existing.status = "Published";
+      return existing;
+    }
+    r.status ||= "Draft";
     check(
-      basic > 0 && allow >= 0 && deduct >= 0 && deduct <= basic + allow,
-      "Check salary amounts and deductions.",
+      ["Draft", "Approved", "Finalized", "Published"].includes(r.status),
+      "Check payslip status.",
     );
+    if (existing)
+      check(
+        existing.teacherId === r.teacherId && existing.monthKey === r.monthKey,
+        "A salary record cannot be reassigned.",
+      );
+    if (input.extraPaidLeave != null)
+      setException(
+        db,
+        r.teacherId,
+        r.monthKey,
+        input.extraPaidLeave === "" ? 0 : input.extraPaidLeave,
+      );
+    const source = { ...existing, ...input };
+    check(existing?.status !== "Archived", "Archived salary records cannot be reopened.");
+    if (input.deduction === "") source.deduction = 0;
+    if (input.allowances === "") source.allowances = 0;
+    for (const key of ["paidLeaveAllowance", "unpaidLeaveRate"])
+      if (source[key] === "") delete source[key];
+    const values = payrollInputs(db, r.teacherId, r.monthKey, source);
+    const {
+      basic,
+      grossSalary,
+      summary: leavePayroll,
+      totalDeductions,
+      netSalary,
+    } = estimateSalary(db, values);
+    const deduct = amount(values.deduction),
+      allow = amount(values.allowances),
+      leaveDeduction = leavePayroll.unpaidLeaveDeduction;
+    check(basic > 0 && netSalary >= 0, "Check salary amounts and deductions.");
+    // Drafts inherit recurring leave settings until a monthly override is entered.
+    const projection = {
+      id: r.id,
+      teacherId: r.teacherId,
+      monthKey: r.monthKey,
+      basic,
+      allowances: allow,
+      deduction: deduct,
+    };
+    for (const key of ["paidLeaveAllowance", "unpaidLeaveRate"]) {
+      if (source[key] != null) projection[key] = Number(source[key]);
+      else {
+        delete r[key];
+        if (existing) delete existing[key];
+      }
+    }
+    db.payrollEstimates = db.payrollEstimates.filter((p) => p.id !== r.id);
+    if (r.status === "Draft")
+      db.payrollEstimates.push({
+        ...projection,
+        extraPaidLeave: values.extraPaidLeave,
+      });
+    else Object.assign(r, values);
     Object.assign(r, {
+      ...projection,
+      extraPaidLeave: values.extraPaidLeave,
       employeeId: teacher.employeeId,
       employeeName: teacher.name,
-      designation: teacher.designation,
-      department: teacher.department,
+      designation: teacher.designation || "",
+      department: teacher.department || "",
       year: r.monthKey.slice(0, 4),
       month: r.monthKey.slice(5),
       earnings: [
         { label: "Basic salary", amount: basic },
         { label: "Allowances", amount: allow },
       ],
-      deductions: [{ label: "Deductions", amount: deduct }],
-      grossSalary: basic + allow,
+      deductions: [
+        { label: "Other deductions", amount: deduct },
+        { label: "Unpaid leave", amount: leaveDeduction },
+      ],
+      grossSalary,
       totalAllowances: allow,
-      totalDeductions: deduct,
-      netSalary: basic + allow - deduct,
+      totalDeductions,
+      netSalary,
+      leaveSummary: leavePayroll,
       referenceNo: "PAY-" + r.id.slice(0, 8),
+      paymentStatus: r.paymentStatus || "Pending",
       paymentMode: "School payroll ledger",
       paymentDate: r.paymentDate || today(),
-      isSample: true,
+      isSample: false,
     });
   }
   if (type === "leaveBalances") {
@@ -1073,6 +1240,10 @@ export function archiveRecord(type, id, reason) {
       type !== "academicSessions" || id !== db.sessionId,
       "Activate another academic session first.",
     );
+    if (type === "payrollRecords") {
+      check(!frozenPayroll(row), "Finalized payslips are frozen.");
+      db.payrollEstimates = db.payrollEstimates.filter((p) => p.id !== id);
+    }
     row.status = "Archived";
     if (type === "homework") row.state = "Archived";
     if (type === "teacherAssignments") row.endDate = today();
@@ -1551,6 +1722,7 @@ function updateStaff(r, input) {
     checkInTime: start,
     checkOutTime: end,
     workingMinutes: start && end ? minutes(end) - minutes(start) : 0,
+    updatedAt: stamp(),
     isLate: input.status === "Late",
     submitted: true,
   });
@@ -1598,6 +1770,7 @@ export function schoolSettings(input, reason) {
     const before = { ...db.settings };
     Object.assign(db.settings, input);
     db.staffAttendancePolicy.workingDays = db.settings.workingDays;
+    for(const session of db.academicSessions) if(!session.workingDays) session.schoolWorkingDays=db.settings.workingDays;
     if (input.scheduledStart && input.scheduledEnd) {
       check(
         input.scheduledEnd > input.scheduledStart,
@@ -1671,6 +1844,22 @@ export function updateAccount(id, input, reason) {
       if (!next) {
         next = { ...original, id: uid(), status: "Active" };
         db[tables[role]].push(next);
+      }
+      if (role === "teacher") {
+        const existing = db.teacherSalarySettings.find(
+          (s) => s.teacherId === next.id,
+        );
+        const salary = salarySettings({
+          ...existing,
+          monthlySalary: input.monthlySalary,
+        });
+        if (existing) Object.assign(existing, salary);
+        else
+          db.teacherSalarySettings.push({
+            id: next.id,
+            teacherId: next.id,
+            ...salary,
+          });
       }
       next.status = "Active";
       original.status = "Archived";

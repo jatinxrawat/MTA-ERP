@@ -103,7 +103,7 @@ async function setupMultiClassScenario() {
     classIds: [clsIX, clsX],
   });
 
-  const teacherA = await registerPerson("teacher", {
+  const teacherA = await registerPerson("teacher", { monthlySalary: 30000,
     name: "Teacher Alpha",
     classId: clsIX,
     subjectId: mathSub,
@@ -116,7 +116,7 @@ async function setupMultiClassScenario() {
     assignmentType: "Subject Teacher",
   });
 
-  const teacherB = await registerPerson("teacher", {
+  const teacherB = await registerPerson("teacher", { monthlySalary: 30000,
     name: "Teacher Beta",
     classId: clsIX,
     subjectId: englishSub,

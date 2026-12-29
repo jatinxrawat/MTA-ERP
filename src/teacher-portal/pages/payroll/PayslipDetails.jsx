@@ -13,7 +13,7 @@ import {
 import { displayDate, formatMonthYear } from "../../../shared/utils/dates.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import { payrollService } from "../../services/payrollService.js";
-import { downloadSamplePayslipPdf } from "./SalaryOverview.jsx";
+import { downloadPayslipPdf } from "./SalaryOverview.jsx";
 
 function inr(amount) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
@@ -71,7 +71,7 @@ export default function PayslipDetails() {
           kind="primary"
           icon={Download}
           onClick={() => {
-            downloadSamplePayslipPdf(payslip);
+            downloadPayslipPdf(payslip);
             notify("PDF payslip downloaded");
           }}
         >
@@ -115,10 +115,18 @@ export default function PayslipDetails() {
             <div>
               <dt>Working / paid days</dt>
               <dd>
-                {payslip.workingDays} / {payslip.paidDays} days
+                {payslip.workingDays || "-"} / {payslip.paidDays || "-"} days
               </dd>
             </div>
             <div>
+              {payslip.leaveSummary && (
+                <>
+                  <dt>Paid leave remaining</dt>
+                  <dd>{payslip.leaveSummary.remainingPaidLeave} days</dd>
+                  <dt>Unpaid leave</dt>
+                  <dd>{payslip.leaveSummary.unpaidLeaveDays} days</dd>
+                </>
+              )}
               <dt>Payment status</dt>
               <dd>
                 <StatusBadge>{payslip.paymentStatus}</StatusBadge>

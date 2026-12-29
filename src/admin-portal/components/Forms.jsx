@@ -1,3 +1,5 @@
+import { readEnv } from "../../shared/utils/env.js";
+import { manualDeduction } from "../../shared/services/teacherPayroll.js";
 import { useState } from "react";
 import { Check, Copy, Plus, ChevronLeft } from "lucide-react";
 import { ClassFormModal } from "./ClassFormModal.jsx";
@@ -32,11 +34,13 @@ import { useToast } from "../../shared/context/ToastContext.jsx";
 export function FieldEditor({ spec, form, set, db, role }) {
   const [uploadGroup] = useState(() => crypto.randomUUID());
   const { key, label, type, required } = spec,
+    currency = ["monthlySalary", "basic", "unpaidLeaveRate", "allowances", "deduction"].includes(key),
+    leaveDays = ["paidLeaveAllowance", "extraPaidLeave", "paidDays", "workingDays"].includes(key),
     val = form[key] ?? "",
     props = {
       name: key,
       "aria-label": label,
-      required,
+      required: required || (role==="teacher" && key==="email" && readEnv("VITE_FIREBASE_USE_FUNCTIONS")==="true"),
       value: val,
       onChange: (e) => set(key, e.target.value),
     };
@@ -393,7 +397,8 @@ export function FieldEditor({ spec, form, set, db, role }) {
         <input
           type={type}
           {...props}
-          min={type === "number" ? 0 : undefined}
+          min={["monthlySalary", "basic"].includes(key) ? 0.01 : type === "number" ? 0 : undefined}
+          step={leaveDays ? 0.5 : currency ? 0.01 : undefined}
           minLength={type === "password" ? 8 : undefined}
           autoComplete={type === "password" ? "new-password" : "off"}
         />
@@ -481,7 +486,10 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
           ([label]) =>
             !["Login account", "Academic responsibilities"].includes(label),
         )
-      : registration[page]
+      : registration[page].filter(
+          ([label]) =>
+            !db.clerkPermissions || label !== "Academic responsibilities",
+        )
     : [[createLabels[page], forms[type]]];
   const all = steps.flatMap((x) => x[1]),
     [step, setStep] = useState(0),
@@ -492,9 +500,16 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
       ...(row && type === "examinations" ? { components: [] } : {}),
       ...(row && type === "payrollRecords"
         ? {
-            basic: row.basic ?? row.earnings[0].amount,
-            allowances: row.totalAllowances,
-            deduction: row.totalDeductions,
+            basic: row.basic ?? row.earnings?.[0]?.amount,
+            allowances: row.allowances ?? row.totalAllowances,
+            deduction: manualDeduction(row),
+            extraPaidLeave:
+              db.teacherLeaveExceptions.find(
+                (e) =>
+                  e.teacherId === row.teacherId && e.monthKey === row.monthKey,
+              )?.extraPaidLeave ??
+              row.extraPaidLeave ??
+              0,
           }
         : {}),
     })),
@@ -510,17 +525,29 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
         const updated = { ...f, [k]: v };
         if (k === "sessionId") updated.classId = "";
         if (k === "teacherId" && type === "payrollRecords" && !row) {
-          const last = db.payrollRecords
-            .filter((p) => p.teacherId === v)
-            .sort((a, b) => b.monthKey.localeCompare(a.monthKey))[0];
-          if (last)
-            Object.assign(updated, {
-              basic: last.basic ?? last.earnings[0].amount,
-              allowances: last.totalAllowances,
-              deduction: last.totalDeductions,
-              workingDays: last.workingDays,
-              paidDays: last.paidDays,
-            });
+          const salary = db.teacherSalarySettings.find(
+            (s) => s.teacherId === v,
+          );
+          Object.assign(updated, {
+            basic: salary?.monthlySalary ?? "",
+            paidLeaveAllowance: "",
+            unpaidLeaveRate: "",
+            allowances: "",
+            deduction: "",
+            workingDays: "",
+            paidDays: "",
+          });
+        }
+        if (
+          type === "payrollRecords" &&
+          ["teacherId", "monthKey"].includes(k)
+        ) {
+          updated.extraPaidLeave =
+            db.teacherLeaveExceptions.find(
+              (e) =>
+                e.teacherId === updated.teacherId &&
+                e.monthKey === updated.monthKey,
+            )?.extraPaidLeave ?? 0;
         }
         return updated;
       });
@@ -591,6 +618,12 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
           Step {step + 1} of {steps.length + 1}
         </small>
         <h3>{confirm ? "Review and confirm" : steps[step][0]}</h3>
+        {type === "payrollRecords" && (
+          <p className="muted">
+            Blank leave and rate fields use the teacher defaults. Approval or
+            publication permanently freezes these amounts.
+          </p>
+        )}
         {confirm ? (
           <>
             <dl className="admin-details">
@@ -624,7 +657,14 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
               .filter(
                 (spec) =>
                   !row ||
-                  !["targetDepartment", "teacherIds"].includes(spec.key),
+                  ![
+                    "targetDepartment",
+                    "teacherIds",
+                    "monthlySalary",
+                    ...(type === "payrollRecords"
+                      ? ["teacherId", "monthKey"]
+                      : ["paidLeaveAllowance", "unpaidLeaveRate"]),
+                  ].includes(spec.key),
               )
               .map((spec) => (
                 <FieldEditor

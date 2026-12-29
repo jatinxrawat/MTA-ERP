@@ -80,6 +80,9 @@ const EMPTY_COLLECTIONS = [
   "teacherReviews",
   "teacherRemarks",
   "payrollRecords",
+  "teacherSalarySettings",
+  "teacherLeaveExceptions",
+  "payrollEstimates",
   "lessonPlans",
   "auditLogs",
   "activity",
@@ -186,6 +189,9 @@ export function readDatabase() {
   if (typeof document !== "undefined" && import.meta.env?.MODE !== "test") throw Error("Firebase configuration is required to access school records.");
   const saved = readJsonStore(STORE_KEY);
   if (saved?.schema === 2) {
+    saved.teacherSalarySettings ??= [];
+    saved.teacherLeaveExceptions ??= [];
+    saved.payrollEstimates ??= [];
     if (
       saved.examinationSchema === 1 &&
       saved.clerkSchema === 1 &&

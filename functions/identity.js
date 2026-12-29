@@ -186,12 +186,17 @@ export const registerSchoolPerson = onCall(async (req) => {
   function authorize(actor) {
     if (
       actor?.status !== "Active" ||
-      actor.accountStatus === "Disabled" ||
+      ["Disabled", "Inactive"].includes(actor.accountStatus) ||
       !(
         actor.role === "admin" ||
         (role === "student" &&
           actor.role === "clerk" &&
-          actor.permissions?.includes("students.create"))
+          actor.permissions?.includes("students.create")) ||
+        (role === "teacher" &&
+          actor.role === "clerk" &&
+          actor.permissions?.includes("teachers.create") &&
+          !input.classId &&
+          !input.applicationId)
       )
     )
       throw new HttpsError(
@@ -200,6 +205,32 @@ export const registerSchoolPerson = onCall(async (req) => {
       );
   }
   authorize((await actorRef.get()).data());
+  const salary = {};
+  if (role === "teacher") {
+    for (const field of [
+      "monthlySalary",
+      "paidLeaveAllowance",
+      "unpaidLeaveRate",
+    ]) {
+      const value =
+        field !== "monthlySalary" &&
+        (input[field] == null || input[field] === "")
+          ? 0
+          : input[field];
+      if (
+        !["number", "string"].includes(typeof value) ||
+        !/^\d+(\.\d{1,2})?$/.test(String(value).trim()) ||
+        !Number.isSafeInteger(Math.round(Number(value) * 100)) ||
+        (field === "monthlySalary" && !Number(value)) ||
+        (field === "paidLeaveAllowance" && !Number.isInteger(Number(value) * 2))
+      )
+        throw new HttpsError(
+          "invalid-argument",
+          "Enter a positive monthly salary and valid leave settings.",
+        );
+      salary[field] = Number(value);
+    }
+  }
   const email = text(input.email).toLowerCase(),
     name = text(input.name),
     phone = mobile(input.phone);
@@ -235,6 +266,7 @@ export const registerSchoolPerson = onCall(async (req) => {
       name,
       input.classId,
       input.applicationId,
+      ...(role==="teacher" ? [salary]:[]),
     ]),
   );
   const classRef = input.classId
@@ -510,6 +542,13 @@ export const registerSchoolPerson = onCall(async (req) => {
         recordId: profileId,
       });
     tx.create(docRef, profile);
+    if (role === "teacher")
+      tx.create(db.collection("teacherSalarySettings").doc(profileId), {
+        id: profileId,
+        teacherId: profileId,
+        ...salary,
+        createdAt: stamp,
+      });
     tx.create(db.collection("users").doc(uid), {
       id: uid,
       uid,

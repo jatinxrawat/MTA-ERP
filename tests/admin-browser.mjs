@@ -81,6 +81,7 @@ try {
     .getByLabel("Full name", { exact: true })
     .fill("Demo Integration Teacher");
   await button("Continue", dlg).click();
+  await dlg.getByLabel("Monthly salary", {exact:true}).fill("30000");
   await dlg.getByLabel("Department", { exact: true }).fill("Mathematics");
   await button("Continue", dlg).click();
   await button("Continue", dlg).click();

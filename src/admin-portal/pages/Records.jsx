@@ -1,3 +1,4 @@
+import SalarySettings from "../../shared/components/SalarySettings.jsx";
 import {
   StaffAttendanceForm,
   ClerkLeaveForm,
@@ -451,6 +452,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           </Button>
         )}
       </PageHeader>
+      {page === "payroll" && <SalarySettings db={db}/> }
       {page === "timetable" && (
         <WeekGrid db={db} rows={filtered} onPick={setPicked} />
       )}

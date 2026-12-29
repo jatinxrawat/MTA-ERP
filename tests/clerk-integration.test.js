@@ -161,7 +161,7 @@ test("3–4. Student registration, transfer, admission conversion and guardian s
 
   // Assign an active teacher to class c1 so Teacher Parent Directory inspects it
   await admin();
-  const teacher = await registerPerson("teacher", {
+  const teacher = await registerPerson("teacher", { monthlySalary: 30000,
     name: "Clerk Sync Teacher",
     classId: c1,
     subjectId: ws.subjects[0].id,
@@ -469,7 +469,7 @@ test("12–15. Certificates approval flow, ID cards PDF, security isolation, and
   assert.equal(clerkDb.payrollRecords.length, 0);
   assert.ok(clerkDb.users.every((u) => !u.verifier && !u.salt));
   assert.throws(readAdminWorkspace);
-  await assert.rejects(registerPerson("teacher", { name: "Bypass" }));
+  await assert.rejects(registerPerson("teacher", { monthlySalary: 30000, name: "Bypass" }));
 
   // Publish notice & check persistence on re-read
   const ntc = await publishNoticeViaClerk({

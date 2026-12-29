@@ -54,6 +54,9 @@ const ownedCollections = [
   "notifications",
   "activity",
   "payrollRecords",
+  "teacherSalarySettings",
+  "teacherLeaveExceptions",
+  "payrollEstimates",
   "lessonPlans",
   "timetables",
   "attendanceCorrectionRequests",
@@ -152,6 +155,7 @@ function project(db, id) {
       (r) => classes.has(r.classId) && active(r),
     ),
     staffAttendancePolicy: db.staffAttendancePolicy,
+    settings: { workingDays: db.settings?.workingDays },
     gradingSchemes: db.gradingSchemes,
     examinationSettings: db.examinationSettings,
     examinations: visibleExams,
@@ -226,7 +230,7 @@ function project(db, id) {
       (r) =>
         r.teacherId === id &&
         r.status !== "Archived" &&
-        active(r) &&
+        (k === "payrollRecords" || active(r)) &&
         (!r.classId || classes.has(r.classId)) &&
         (!r.classId ||
           !r.subjectId ||
@@ -240,6 +244,7 @@ function project(db, id) {
     const ids = new Set(view[parent].map((r) => r.id));
     view[key] = (db[key] || []).filter((r) => ids.has(r[fk]));
   }
+
   view.notifications = buildDerivedNotifications(view);
   return view;
 }

@@ -1,7 +1,14 @@
+import { syllabusService } from "../src/teacher-portal/services/syllabusService.js";
+import { getCalendarEvents } from "../src/teacher-portal/services/calendarService.js";
+import { today, dayOffset, weekday } from "../src/shared/utils/dates.js";
+import { readClerkWorkspace } from "../src/shared/services/clerkOperationsService.js";
+import { currentEstimate } from "../src/shared/services/teacherPayroll.js";
+import { payrollService } from "../src/teacher-portal/services/payrollService.js";
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { authService, homeFor } from "../src/shared/services/authService.js";
 import {
+  saveSalarySettings,
   readAdminWorkspace,
   registerPerson,
   saveRecord,
@@ -20,13 +27,10 @@ import { homeworkService } from "../src/teacher-portal/services/homeworkService.
 import { taskService } from "../src/teacher-portal/services/taskService.js";
 import { marksService } from "../src/teacher-portal/services/marksService.js";
 import { leaveService } from "../src/teacher-portal/services/leaveService.js";
-import { syllabusService } from "../src/teacher-portal/services/syllabusService.js";
-import { getCalendarEvents } from "../src/teacher-portal/services/calendarService.js";
 import {
   canInitiateExternalContact,
   getParentDirectory,
 } from "../src/teacher-portal/services/communicationService.js";
-import { today, dayOffset, weekday } from "../src/shared/utils/dates.js";
 
 class Storage {
   data = new Map();
@@ -51,7 +55,7 @@ beforeEach(async () => {
   await admin();
 });
 async function classroom() {
-  const teacher = await registerPerson("teacher", { name: "Demo Teacher" });
+  const teacher = await registerPerson("teacher", { monthlySalary: 1000, name: "Demo Teacher" });
   const cls = await saveRecord("classes", {
     name: "IX",
     sectionId: "section-A",
@@ -109,7 +113,10 @@ test("0. Clean slate starts with Super Admin and structural defaults only", () =
   assert.ok(fresh.certificateTemplates.length >= 1);
 });
 test("1. Register and sign in with one-time teacher credentials", async () => {
-  const user = await registerPerson("teacher", { name: "Demo Teacher" });
+  const user = await registerPerson("teacher", { monthlySalary: 1000, name: "Demo Teacher" });
+  await assert.rejects(registerPerson("teacher", { name: "Missing Salary" }), /monthly salary/);
+  assert.equal(readDatabase().teachers.find((t) => t.id === user.profileId).monthlySalary, undefined);
+  assert.equal(readDatabase().teacherSalarySettings.find((s) => s.teacherId === user.profileId).monthlySalary, 1000);
   assert.ok(!localStorage.getItem(STORE_KEY).includes(user.temporaryPassword));
   await signIn(user);
   assert.equal(readTeacherWorkspace().teachers[0].name, "Demo Teacher");
@@ -313,7 +320,7 @@ test("9. Clerk and student accounts, permissions and role routing", async () => 
   await signIn(clerk);
   assert.equal(homeFor(authService.getSession()), "/google-setup");
   assert.throws(readAdminWorkspace);
-  await assert.rejects(registerPerson("teacher", { name: "Unauthorized" }));
+  await assert.rejects(registerPerson("teacher", { monthlySalary: 1000, name: "Unauthorized" }));
   await admin();
   const { student } = await classroom();
   await signIn(student);
@@ -501,6 +508,7 @@ test("A session's working week, vacation and holidays affect working-day calcula
 test("An initial teaching allocation and account are created atomically", async () => {
   const { cls, subject } = await classroom();
   const input = {
+    monthlySalary: 1000,
     name: "Demo Initial Teacher",
     classId: cls,
     subjectId: subject,
@@ -520,7 +528,7 @@ test("An initial teaching allocation and account are created atomically", async 
 
 test("Parent Contact Directory syncs live with Admin registration, edits, transfers, archiving and teacher access", async () => {
   const { teacher, cls, subject, assignment } = await classroom();
-  const otherTeacher = await registerPerson("teacher", { name: "Unrelated Teacher" });
+  const otherTeacher = await registerPerson("teacher", { monthlySalary: 1000, name: "Unrelated Teacher" });
   const stuWithPhone = await registerPerson("student", {
     name: "Nikhil Sharma",
     classId: cls,
@@ -613,4 +621,174 @@ test("Parent Contact Directory syncs live with Admin registration, edits, transf
   assert.equal(getParentDirectory(readTeacherWorkspace()).entries.length, 0);
   // Prevent unused import lint on subject
   assert.ok(subject);
+});
+test("Payroll snapshots recorded unpaid leave", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-15T05:00:00Z"),
+  });
+  const teacher = await registerPerson("teacher", {
+    monthlySalary: 1000,
+    name: "Payroll Teacher",
+  });
+  const db = readDatabase();
+  db.staffAttendance.push(
+    { teacherId: teacher.profileId, date: "2026-12-01", status: "On Leave" },
+    { teacherId: teacher.profileId, date: "2026-12-02", status: "Absent" },
+  );
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+  const id = await saveRecord("payrollRecords", {
+    teacherId: teacher.profileId,
+    monthKey: "2026-12",
+    basic: 1000,
+    allowances: 200,
+    deduction: 50,
+    status: "Published",
+    paidLeaveAllowance: 1,
+    extraPaidLeave: 0,
+    unpaidLeaveRate: 100,
+  });
+  const saved = readDatabase().payrollRecords.find((r) => r.id === id);
+  assert.equal(saved.leaveSummary.leaveDays, 2);
+  assert.equal(saved.leaveSummary.unpaidLeaveDeduction, 100);
+  assert.equal(saved.totalDeductions, 150);
+  assert.equal(saved.netSalary, 1050);
+  const amended = readDatabase();
+  amended.staffAttendance.push({
+    teacherId: teacher.profileId,
+    date: "2026-12-03",
+    status: "Absent",
+  });
+  localStorage.setItem(STORE_KEY, JSON.stringify(amended));
+  await saveRecord("payrollRecords", {}, id, "Metadata");
+  assert.equal(
+    readDatabase().payrollRecords.find((r) => r.id === id).netSalary,
+    1050,
+  );
+  await assert.rejects(
+    saveRecord("payrollRecords", { paidLeaveAllowance: 2 }, id, "Change"),
+  );
+  await signIn(teacher);
+  const visible = readTeacherWorkspace().payrollRecords.find(
+    (r) => r.id === id,
+  );
+  assert.equal(visible.netSalary, 1050);
+  await admin();
+  await assert.rejects(
+    saveRecord("payrollRecords", { status: "Draft" }, id, "Amend"),
+    /frozen/,
+  );
+  await assert.rejects(
+    archiveRecord("payrollRecords", id, "Archive"),
+    /frozen/,
+  );
+});
+
+test("clerk registration, private settings, no-draft estimate, adjustments and frozen publication", async (t) => {
+  t.mock.timers.enable({
+    apis: ["Date"],
+    now: Date.parse("2026-12-15T05:00:00Z"),
+  });
+  const clerk = await registerPerson("clerk", {
+    name: "Payroll manager",
+    permissions: ["teachers.create", "payroll.manage"],
+  });
+  const directory = await registerPerson("clerk", {
+    name: "Directory",
+    permissions: ["teachers.view"],
+  });
+  const other = await registerPerson("teacher", {
+    name: "Other",
+    monthlySalary: 50000,
+  });
+  await signIn(clerk);
+  await assert.rejects(
+    registerPerson("teacher", { name: "Missing" }),
+    /salary/,
+  );
+  const teacher = await registerPerson("teacher", {
+    name: "Teacher",
+    monthlySalary: 10000,
+  });
+  const teacherId = teacher.profileId,
+    monthKey = "2026-12";
+  const settings = {
+    monthlySalary: 10000,
+    paidLeaveAllowance: 1,
+    unpaidLeaveRate: 500,
+    monthKey,
+    extraPaidLeave: 0.5,
+  };
+  await saveSalarySettings(teacherId, settings);
+  assert.equal(readClerkWorkspace().teacherSalarySettings.length, 2);
+  const raw = readDatabase();
+  for (const day of ["01", "02"])
+    raw.staffAttendance.push({
+      teacherId,
+      date: monthKey + "-" + day,
+      status: "Absent",
+    });
+  localStorage.setItem(STORE_KEY, JSON.stringify(raw));
+  await signIn(teacher);
+  const estimate = () => currentEstimate(readTeacherWorkspace(), "2026-12-15");
+  assert.equal(estimate().netSalary, 9750);
+  await assert.rejects(saveSalarySettings(teacherId, settings));
+  await admin();
+  const id = await saveRecord("payrollRecords", {
+    teacherId,
+    monthKey,
+    basic: 10000,
+    allowances: 200,
+    deduction: 30,
+    status: "Draft",
+  });
+  await signIn(teacher);
+  assert.equal(estimate().netSalary, 9920);
+  assert.equal(readTeacherWorkspace().payrollRecords.length, 0);
+  await signIn(directory);
+  const view = readClerkWorkspace();
+  for (const key of [
+    "teacherSalarySettings",
+    "teacherLeaveExceptions",
+    "payrollEstimates",
+    "payrollRecords",
+  ])
+    assert.deepEqual(view[key], []);
+  assert.ok(!JSON.stringify(view.auditLogs).includes("monthlySalary"));
+  await assert.rejects(saveSalarySettings(teacherId, settings));
+  await assert.rejects(
+    registerPerson("teacher", { name: "Denied", monthlySalary: 1000 }),
+  );
+  await signIn(other);
+  assert.equal(readTeacherWorkspace().teacherSalarySettings.length, 1);
+  assert.equal(readTeacherWorkspace().payrollEstimates.length, 0);
+  assert.equal(estimate().basic, 50000);
+  await admin();
+  await saveRecord("payrollRecords", { status: "Approved" }, id, "Approve");
+  const approved = readDatabase().payrollRecords[0];
+  assert.equal(approved.netSalary, 9920);
+  await saveSalarySettings(teacherId, { ...settings, extraPaidLeave: 2 });
+  await saveRecord("payrollRecords", { status: "Published" }, id, "Publish");
+  assert.deepEqual(readDatabase().payrollRecords[0], {
+    ...approved,
+    status: "Published",
+  });
+  await signIn(teacher);
+  assert.equal(estimate(), null);
+  assert.equal(
+    (await payrollService.getPayslip(readTeacherWorkspace(), id)).netSalary,
+    9920,
+  );
+  await signIn(other);
+  assert.equal(
+    await payrollService.getPayslip(readTeacherWorkspace(), id),
+    null,
+  );
+  assert.equal(
+    await payrollService.getPayslip(
+      { ...readDatabase(), teacherId: other.profileId },
+      id,
+    ),
+    null,
+  );
 });

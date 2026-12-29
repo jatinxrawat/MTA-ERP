@@ -35,6 +35,9 @@ service cloud.firestore {
           && request.resource.data.authEmail == request.auth.token.email
           && request.resource.data.loginId == loginId)
         || (admin() && request.resource.data.loginId == loginId && request.resource.data.uid is string && request.resource.data.authEmail is string)
+        || (clerk('teachers.create') && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.role == 'teacher'
+          && get(/databases/$(database)/documents/users/$(request.resource.data.uid)).data.authEmail == request.resource.data.authEmail
+          && request.resource.data.loginId == loginId)
         || (clerk('students.create') && request.resource.data.loginId == loginId && request.resource.data.uid is string && request.resource.data.authEmail is string);
       allow update: if admin() && request.resource.data.loginId == loginId;
       allow delete: if (request.auth != null
@@ -45,8 +48,13 @@ service cloud.firestore {
       allow read: if request.auth != null && (request.auth.uid == id || admin());
       allow create: if (bootstrapping() && request.auth.uid == id && request.resource.data.role == 'admin')
         || admin()
-        || (clerk('students.create') && request.resource.data.role == 'student');
+        || (clerk('students.create') && request.resource.data.role == 'student')
+        || (clerk('teachers.create') && request.resource.data.role == 'teacher'
+          && !exists(/databases/$(database)/documents/teachers/$(request.resource.data.profileId))
+          && getAfter(/databases/$(database)/documents/teachers/$(request.resource.data.profileId)).data.authUid == id);
       allow update: if (admin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','uid','authUid','profileId','studentId','loginId','authEmail','email','salt','verifier','role','permissions']))
+        || (admin() && resource.data.role == 'clerk' && request.resource.data.permissions is list
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permissions','revision','updatedAt','status']))
         || ownSecurityUpdate(id);
       allow delete: if admin() && resource.data.role != 'admin';
     }
@@ -64,7 +72,58 @@ service cloud.firestore {
       allow update: if (admin() || clerk('students.edit') || clerk('students.transfer')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']);
     }
     match /clerks/{id} { allow read: if admin() || (active() && user().role=='clerk' && profile()==id); }
-    match /teachers/{id} { allow read: if admin() || (teacher() && profile()==id) || clerk('teachers.view'); }
+    function salaryManager() { return admin() || clerk('payroll.manage'); }
+    function validMoney(v) {
+      return v is number && v >= 0 && v < 90071992547410 && int(v * 100 + 0.5) / 100.0 == v;
+    }
+    function validSalary(id) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['id','teacherId','monthlySalary','paidLeaveAllowance','unpaidLeaveRate','createdAt','updatedAt'])
+        && d.teacherId == id && d.id == id && validMoney(d.monthlySalary) && d.monthlySalary > 0
+        && d.paidLeaveAllowance is number && d.paidLeaveAllowance >= 0 && d.paidLeaveAllowance * 2 == int(d.paidLeaveAllowance * 2)
+        && validMoney(d.unpaidLeaveRate);
+    }
+    match /teachers/{id} {
+      allow read: if salaryManager() || (teacher() && profile()==id) || clerk('teachers.view');
+      allow create: if (admin() || (clerk('teachers.create')
+          && !exists(/databases/$(database)/documents/teacherSalarySettings/$(id)))) && request.resource.data.id == id
+        && !request.resource.data.keys().hasAny(['monthlySalary','paidLeaveAllowance','extraPaidLeave','unpaidLeaveRate'])
+        && getAfter(/databases/$(database)/documents/teacherSalarySettings/$(id)).data.monthlySalary > 0;
+      allow update: if admin() && !request.resource.data.keys().hasAny(['monthlySalary','paidLeaveAllowance','extraPaidLeave','unpaidLeaveRate']);
+      allow delete: if admin();
+    }
+    match /teacherSalarySettings/{id} {
+      allow read: if salaryManager() || assigned(resource.data);
+      allow create: if validSalary(id) && existsAfter(/databases/$(database)/documents/teachers/$(id))
+        && (salaryManager() || (clerk('teachers.create') && !exists(/databases/$(database)/documents/teachers/$(id))));
+      allow update: if salaryManager() && validSalary(id);
+    }
+    match /teacherLeaveExceptions/{id} {
+      allow read: if salaryManager() || assigned(resource.data);
+      allow create, update: if salaryManager()
+        && request.resource.data.keys().hasOnly(['id','teacherId','monthKey','extraPaidLeave'])
+        && request.resource.data.id == id && id == request.resource.data.teacherId + '_' + request.resource.data.monthKey
+        && request.resource.data.monthKey.matches('[0-9]{4}-(0[1-9]|1[0-2])')
+        && request.resource.data.extraPaidLeave is number && request.resource.data.extraPaidLeave >= 0
+        && request.resource.data.extraPaidLeave * 2 == int(request.resource.data.extraPaidLeave * 2);
+    }
+    match /payrollEstimates/{id} {
+      allow read: if admin() || assigned(resource.data);
+      allow write: if admin();
+    }
+    match /payrollRecords/{id} {
+      allow read: if admin() || (assigned(resource.data) && resource.data.status == 'Published');
+      allow create: if admin();
+      allow update: if admin() && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.monthKey == resource.data.monthKey
+        && (resource.data.status == 'Draft' ||
+          (resource.data.status in ['Approved','Finalized'] && request.resource.data.status == 'Published'
+           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+      allow delete: if admin() && resource.data.status == 'Draft';
+    }
+    match /academicEvents/{id} {
+      allow read: if teacher() && resource.data.category == 'Holidays';
+    }
     match /auditLogs/{id} { allow read: if admin(); allow create: if active() && request.resource.data.actorId==request.auth.uid && request.resource.data.id==id; }
     match /classes/{id} { allow create: if clerk('classes.create'); }
     match /sections/{id} { allow create: if clerk('sections.create'); }
@@ -122,11 +181,11 @@ service cloud.firestore {
       allow update: if assigned(resource.data) && assigned(request.resource.data) && ownsHomework(request.resource.data.assignmentId);
     }
     match /{key}/{id} {
-      allow read : if key in ['academicSessions', 'clerks', 'teachers', 'subjects', 'classes', 'sections', 'teacherAssignments', 'students', 'studentEnrollments', 'attendance', 'attendanceCorrectionRequests', 'timetables', 'homework', 'homeworkSubmissions', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'syllabusProgress', 'gradingSchemes', 'assessmentComponents', 'examinations', 'examinationClasses', 'examinationSubjects', 'examinationResponsibilities', 'examinationStudentRoster', 'studentMarks', 'marksSubmissions', 'marksCorrectionRequests', 'marksRevisionHistory', 'examinationResults', 'resultVersions', 'teacherRemarks', 'academicEvents', 'notices', 'noticeAcknowledgements', 'tasks', 'taskSubmissions', 'taskReviews', 'taskActivity', 'staffAttendance', 'staffAttendanceCorrectionRequests', 'leaveTypes', 'leaveBalances', 'leaveApplications', 'leaveApprovals', 'guardianRelationships', 'messageTemplates', 'conversations', 'messages', 'parentTeacherMeetings', 'teacherReviews', 'payrollRecords', 'lessonPlans', 'notifications', 'activity', 'admissionEnquiries', 'admissionApplications', 'feeCategories', 'feeStructures', 'feeStructureVersions', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'paymentAllocations', 'feeReceipts', 'feeReceiptCancellationRequests', 'feeConcessionRequests', 'feeConcessions', 'feeRefundRequests', 'feeAdjustments', 'certificateTemplates', 'certificateRecords', 'studentDocuments', 'examSchedules', 'idCardHistory', 'approvalRequests', 'assignmentSubmissions', 'assignmentSubmissionVersions', 'submissionAttachments', 'assignmentEvaluations', 'learningResources', 'resourceBookmarks', 'studentProfileCorrectionRequests', 'studentDocumentRequests'] && (admin());
-      allow write : if key in ['academicSessions', 'clerks', 'teachers', 'subjects', 'classes', 'sections', 'teacherAssignments', 'studentEnrollments', 'attendance', 'attendanceCorrectionRequests', 'timetables', 'homework', 'homeworkSubmissions', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'syllabusProgress', 'gradingSchemes', 'assessmentComponents', 'examinations', 'examinationClasses', 'examinationSubjects', 'examinationResponsibilities', 'examinationStudentRoster', 'studentMarks', 'marksSubmissions', 'marksCorrectionRequests', 'marksRevisionHistory', 'examinationResults', 'resultVersions', 'teacherRemarks', 'academicEvents', 'notices', 'noticeAcknowledgements', 'tasks', 'taskSubmissions', 'taskReviews', 'taskActivity', 'staffAttendance', 'staffAttendanceCorrectionRequests', 'leaveTypes', 'leaveBalances', 'leaveApplications', 'leaveApprovals', 'guardianRelationships', 'messageTemplates', 'conversations', 'messages', 'parentTeacherMeetings', 'teacherReviews', 'payrollRecords', 'lessonPlans', 'notifications', 'activity', 'admissionEnquiries', 'admissionApplications', 'feeCategories', 'feeStructures', 'feeStructureVersions', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'paymentAllocations', 'feeReceipts', 'feeReceiptCancellationRequests', 'feeConcessionRequests', 'feeConcessions', 'feeRefundRequests', 'feeAdjustments', 'certificateTemplates', 'certificateRecords', 'studentDocuments', 'examSchedules', 'idCardHistory', 'approvalRequests', 'assignmentSubmissions', 'assignmentSubmissionVersions', 'submissionAttachments', 'assignmentEvaluations', 'learningResources', 'resourceBookmarks', 'studentProfileCorrectionRequests', 'studentDocumentRequests'] && (admin());
+      allow read : if key in ['academicSessions', 'clerks', 'subjects', 'classes', 'sections', 'teacherAssignments', 'students', 'studentEnrollments', 'attendance', 'attendanceCorrectionRequests', 'timetables', 'homework', 'homeworkSubmissions', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'syllabusProgress', 'gradingSchemes', 'assessmentComponents', 'examinations', 'examinationClasses', 'examinationSubjects', 'examinationResponsibilities', 'examinationStudentRoster', 'studentMarks', 'marksSubmissions', 'marksCorrectionRequests', 'marksRevisionHistory', 'examinationResults', 'resultVersions', 'teacherRemarks', 'academicEvents', 'notices', 'noticeAcknowledgements', 'tasks', 'taskSubmissions', 'taskReviews', 'taskActivity', 'staffAttendance', 'staffAttendanceCorrectionRequests', 'leaveTypes', 'leaveBalances', 'leaveApplications', 'leaveApprovals', 'guardianRelationships', 'messageTemplates', 'conversations', 'messages', 'parentTeacherMeetings', 'teacherReviews', 'lessonPlans', 'notifications', 'activity', 'admissionEnquiries', 'admissionApplications', 'feeCategories', 'feeStructures', 'feeStructureVersions', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'paymentAllocations', 'feeReceipts', 'feeReceiptCancellationRequests', 'feeConcessionRequests', 'feeConcessions', 'feeRefundRequests', 'feeAdjustments', 'certificateTemplates', 'certificateRecords', 'studentDocuments', 'examSchedules', 'idCardHistory', 'approvalRequests', 'assignmentSubmissions', 'assignmentSubmissionVersions', 'submissionAttachments', 'assignmentEvaluations', 'learningResources', 'resourceBookmarks', 'studentProfileCorrectionRequests', 'studentDocumentRequests'] && (admin());
+      allow write : if key in ['academicSessions', 'clerks', 'subjects', 'classes', 'sections', 'teacherAssignments', 'studentEnrollments', 'attendance', 'attendanceCorrectionRequests', 'timetables', 'homework', 'homeworkSubmissions', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'syllabusProgress', 'gradingSchemes', 'assessmentComponents', 'examinations', 'examinationClasses', 'examinationSubjects', 'examinationResponsibilities', 'examinationStudentRoster', 'studentMarks', 'marksSubmissions', 'marksCorrectionRequests', 'marksRevisionHistory', 'examinationResults', 'resultVersions', 'teacherRemarks', 'academicEvents', 'notices', 'noticeAcknowledgements', 'tasks', 'taskSubmissions', 'taskReviews', 'taskActivity', 'staffAttendance', 'staffAttendanceCorrectionRequests', 'leaveTypes', 'leaveBalances', 'leaveApplications', 'leaveApprovals', 'guardianRelationships', 'messageTemplates', 'conversations', 'messages', 'parentTeacherMeetings', 'teacherReviews', 'lessonPlans', 'notifications', 'activity', 'admissionEnquiries', 'admissionApplications', 'feeCategories', 'feeStructures', 'feeStructureVersions', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'paymentAllocations', 'feeReceipts', 'feeReceiptCancellationRequests', 'feeConcessionRequests', 'feeConcessions', 'feeRefundRequests', 'feeAdjustments', 'certificateTemplates', 'certificateRecords', 'studentDocuments', 'examSchedules', 'idCardHistory', 'approvalRequests', 'assignmentSubmissions', 'assignmentSubmissionVersions', 'submissionAttachments', 'assignmentEvaluations', 'learningResources', 'resourceBookmarks', 'studentProfileCorrectionRequests', 'studentDocumentRequests'] && (admin());
       allow read : if key in ['academicSessions', 'classes', 'sections', 'subjects', 'gradingSchemes'] && (active() && passwordSetupComplete());
       allow read : if key in ['studentEnrollments', 'guardianRelationships', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'feeReceipts', 'paymentAllocations', 'assignmentEvaluations', 'resourceBookmarks', 'certificateRecords', 'studentDocumentRequests', 'studentProfileCorrectionRequests', 'assignmentSubmissionVersions', 'submissionAttachments', 'homeworkSubmissions'] && (own(resource.data));
-      allow read : if key in ['teacherAssignments', 'timetables', 'syllabi', 'tasks', 'lessonPlans', 'leaveApplications', 'leaveBalances', 'payrollRecords', 'staffAttendance', 'teacherReviews', 'assignmentEvaluations', 'notifications', 'activity'] && (assigned(resource.data));
+      allow read : if key in ['teacherAssignments', 'timetables', 'syllabi', 'tasks', 'lessonPlans', 'leaveApplications', 'leaveBalances', 'staffAttendance', 'teacherReviews', 'assignmentEvaluations', 'notifications', 'activity'] && (assigned(resource.data));
       allow create : if key in ['activity'] && (assigned(request.resource.data));
       allow read, create : if key in ['feePayments', 'feeReceipts', 'paymentAllocations'] && (clerk('fees.collect'));
       allow read : if key in ['studentEnrollments'] && (clerk('students.view'));
