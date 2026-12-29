@@ -79,6 +79,20 @@ export default function StudentDashboard({ workspace }) {
         <StatusBadge status={student.status} />
       </section>
 
+      {workspace.announcements.length > 0 && (
+        <Panel title="Class announcements">
+          <div className="padded" style={{ display: "grid", gap: 16, overflowWrap: "anywhere" }}>
+            {workspace.announcements.map((post) => (
+              <article key={post.id}>
+                <strong>{post.title}</strong>
+                <div className="muted">{post.teacherName} &middot; {displayDate(post.publishedDate)}</div>
+                <p style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{post.description}</p>
+              </article>
+            ))}
+          </div>
+        </Panel>
+      )}
+
       {/* Next Class Card + Academic Overview Stats */}
       <div className="student-two-col">
         <Panel

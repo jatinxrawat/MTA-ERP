@@ -53,6 +53,34 @@ service cloud.firestore {
     match /auditLogs/{id} { allow read: if admin(); allow create: if active() && request.resource.data.actorId==request.auth.uid && request.resource.data.id==id; }
     match /classes/{id} { allow create: if clerk('classes.create'); }
     match /sections/{id} { allow create: if clerk('sections.create'); }
+    match /{category}/{record}/pdfParts/{part} {
+      function publishedForClass() {
+        let post = get(/databases/$(database)/documents/$(category)/$(record)).data;
+        return post.classId == resource.data.classId && post.teacherId == resource.data.teacherId
+          && ((category == 'learningResources' && post.status == 'Published' && post.classPdf.recordId == record)
+            || (category == 'homework' && post.state == 'Published' && post.attachments[0].classPdf.recordId == record));
+      }
+      allow get: if category in ['learningResources','homework'] && (admin() || assigned(resource.data)
+        || (ownClass(resource.data.classId) && publishedForClass()));
+      allow create: if category in ['learningResources','homework'] && part.matches('[0-6]')
+        && assigned(request.resource.data) && teaches(request.resource.data.classId)
+        && 'Homework' in user().permissions && request.resource.data.bytes is bytes
+        && request.resource.data.bytes.size() <= 786432
+        && !exists(/databases/$(database)/documents/$(category)/$(record));
+    }
+    match /learningResources/{id} {
+      allow read: if assigned(resource.data) || (ownClass(resource.data.classId) && resource.data.status == 'Published');
+      allow create: if assigned(request.resource.data) && teaches(request.resource.data.classId)
+        && 'Homework' in user().permissions && request.resource.data.id == id
+        && request.resource.data.status == 'Published'
+        && request.resource.data.externalUrl == '' && request.resource.data.secureUrl == ''
+        && request.resource.data.storageKey == ''
+        && (request.resource.data.url == '' || request.resource.data.url.matches('asset://[a-zA-Z0-9]+'));
+    }
+    match /resourceBookmarks/{id} {
+      allow create: if own(request.resource.data) && request.resource.data.id == id;
+      allow delete: if own(resource.data);
+    }
     match /homework/{id} {
       allow read: if assigned(resource.data) || (ownClass(resource.data.classId) && resource.data.state=='Published');
       allow create: if assigned(request.resource.data) && teaches(request.resource.data.classId) && 'Homework' in user().permissions;

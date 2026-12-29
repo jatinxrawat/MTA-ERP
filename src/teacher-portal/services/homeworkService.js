@@ -12,63 +12,65 @@ export {
 } from "../../shared/services/fileService.js";
 
 export const homeworkService = {
-  save(input, state) {
+  save(items, state) {
     return change((db) => {
-      const old = db.homework.find((h) => h.id === input.id),
-        c = classInfo(db, input.classId);
-      if (
-        !c ||
-        !db.teacherAssignments.some(a=>a.classId===input.classId && a.subjectId===input.subjectId) ||
-        !input.title.trim() ||
-        !input.description.trim() ||
-        !input.instructions.trim()
-      )
-        throw Error(
-          "Complete the title, class, subject, description and instructions.",
+      for (const input of Array.isArray(items) ? items : [items]) {
+        const old = db.homework.find((h) => h.id === input.id),
+          c = classInfo(db, input.classId);
+        if (
+          !c ||
+          !db.teacherAssignments.some(a=>a.classId===input.classId && a.subjectId===input.subjectId) ||
+          !input.title.trim() ||
+          !input.description.trim() ||
+          !input.instructions.trim()
+        )
+          throw Error(
+            "Complete the title, class, subject, description and instructions.",
+          );
+        if (
+          !isDate(input.assigned) ||
+          !isDate(input.due) ||
+          input.due < input.assigned
+        )
+          throw Error("The deadline must be on or after the assigned date.");
+        if (
+          input.maxMarks !== "" &&
+          (!Number.isFinite(Number(input.maxMarks)) ||
+            Number(input.maxMarks) <= 0)
+        )
+          throw Error("Maximum marks must be positive.");
+        if (
+          old?.state === "Archived" ||
+          (old?.state === "Published" &&
+            (state !== "Published" || old.classId !== input.classId))
+        )
+          throw Error("Published work stays with its original class.");
+        if (input.id && !old) throw Error("This assignment no longer exists.");
+        if (!["Draft", "Published"].includes(state))
+          throw Error("Choose a valid assignment status.");
+        const driveLink = normalizeGoogleDriveLink(input.driveLink);
+        const record = {
+          ...input,
+          id: old?.id || input.draftId || crypto.randomUUID(),
+          title: input.title.trim(),
+          driveLink,
+          state,
+          teacherId: db.teachers[0].id,
+          sessionId: db.sessionId,
+          updated: new Date().toISOString(),
+        };
+        db.homework = [record, ...db.homework.filter((h) => h.id !== record.id)];
+        logActivity(
+          db,
+          record.title +
+            " " +
+            (old
+              ? "updated"
+              : state === "Draft"
+                ? "saved as draft"
+                : "published"),
         );
-      if (
-        !isDate(input.assigned) ||
-        !isDate(input.due) ||
-        input.due < input.assigned
-      )
-        throw Error("The deadline must be on or after the assigned date.");
-      if (
-        input.maxMarks !== "" &&
-        (!Number.isFinite(Number(input.maxMarks)) ||
-          Number(input.maxMarks) <= 0)
-      )
-        throw Error("Maximum marks must be positive.");
-      if (
-        old?.state === "Archived" ||
-        (old?.state === "Published" &&
-          (state !== "Published" || old.classId !== input.classId))
-      )
-        throw Error("Published work stays with its original class.");
-      if (input.id && !old) throw Error("This assignment no longer exists.");
-      if (!["Draft", "Published"].includes(state))
-        throw Error("Choose a valid assignment status.");
-      const driveLink = normalizeGoogleDriveLink(input.driveLink);
-      const record = {
-        ...input,
-        id: old?.id || input.draftId || crypto.randomUUID(),
-        title: input.title.trim(),
-        driveLink,
-        state,
-        teacherId: db.teachers[0].id,
-        sessionId: db.sessionId,
-        updated: new Date().toISOString(),
-      };
-      db.homework = [record, ...db.homework.filter((h) => h.id !== record.id)];
-      logActivity(
-        db,
-        record.title +
-          " " +
-          (old
-            ? "updated"
-            : state === "Draft"
-              ? "saved as draft"
-              : "published"),
-      );
+      }
     });
   },
   remove(id) {
@@ -222,40 +224,45 @@ export const homeworkService = {
       logActivity(db, `Evaluated submission (${status}) for ${h.title}`);
     });
   },
-  publishLearningResource(input) {
+  publishLearningResource(items) {
     return change((db) => {
-      const c = classInfo(db, input.classId);
-      if (
-        !c ||
-        !db.teacherAssignments.some(
-          (a) => a.classId === input.classId && a.subjectId === input.subjectId,
-        ) ||
-        !input.title?.trim()
-      ) {
-        throw Error("Choose an assigned class, subject and resource title.");
+      for (const input of Array.isArray(items) ? items : [items]) {
+        const c = classInfo(db, input.classId);
+        if (
+          !c ||
+          !db.teacherAssignments.some(
+            (a) => a.classId === input.classId && (a.subjectId === input.subjectId || (input.resourceType === "Announcement" && !input.subjectId)),
+          ) ||
+          !input.title?.trim()
+        ) {
+          throw Error("Choose an assigned class, subject and resource title.");
+        }
+        db.learningResources ??= [];
+        const row = {
+          id: input.draftId || crypto.randomUUID(),
+          publishedAt: new Date().toISOString(),
+          teacherName: db.teachers[0].name,
+          url: input.file?.url?.startsWith("asset://") ? input.file.url : "",
+          title: input.title.trim(),
+          description: String(input.description || "").trim(),
+          classId: input.classId,
+          subjectId: input.subjectId,
+          teacherId: db.teachers[0]?.id,
+          sessionId: db.sessionId,
+          chapterName: String(input.chapterName || "General").trim(),
+          resourceType: input.resourceType || "Revision Notes",
+          fileName: input.file?.name || input.fileName || "",
+          classPdf: input.file?.classPdf || null,
+          fileSize: input.file?.size || 0,
+          storageKey: input.file?.storageKey || "",
+          secureUrl: input.file?.secureUrl || "",
+          externalUrl: String(input.externalUrl || "").trim(),
+          publishedDate: today(),
+          status: "Published",
+        };
+        db.learningResources.unshift(row);
+        logActivity(db, `Shared study resource: ${row.title}`);
       }
-      db.learningResources ??= [];
-      const row = {
-        id: `lres-${crypto.randomUUID().slice(0, 8)}`,
-        title: input.title.trim(),
-        description: String(input.description || "").trim(),
-        classId: input.classId,
-        subjectId: input.subjectId,
-        teacherId: db.teachers[0]?.id,
-        sessionId: db.sessionId,
-        chapterName: String(input.chapterName || "General").trim(),
-        resourceType: input.resourceType || "Revision Notes",
-        fileName: input.file?.name || input.fileName || "",
-        fileSize: input.file?.size || 0,
-        storageKey: input.file?.storageKey || "",
-        secureUrl: input.file?.secureUrl || "",
-        externalUrl: String(input.externalUrl || "").trim(),
-        publishedDate: today(),
-        status: "Published",
-      };
-      db.learningResources.unshift(row);
-      logActivity(db, `Shared study resource: ${row.title}`);
-      return row;
     });
   },
 };

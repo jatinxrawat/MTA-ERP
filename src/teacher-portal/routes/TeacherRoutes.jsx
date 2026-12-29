@@ -9,6 +9,7 @@ const Dashboard = lazy(() => import("../pages/Dashboard.jsx"));
 const Classes = lazy(() => import("../pages/Classes.jsx"));
 const Attendance = lazy(() => import("../pages/Attendance.jsx"));
 const Timetable = lazy(() => import("../pages/Timetable.jsx"));
+const ClassPosts = lazy(() => import("../pages/ClassPosts.jsx"));
 const Homework = lazy(() => import("../pages/Homework.jsx"));
 const Profile = lazy(() => import("../pages/Profile.jsx"));
 
@@ -85,6 +86,7 @@ export default function TeacherRoutes() {
           <Route path="attendance" element={<Attendance />} />
           <Route path="attendance/history" element={<Attendance />} />
           <Route path="timetable" element={<Timetable />} />
+          <Route path="class-posts" element={<ClassPosts />} />
           <Route path="homework" element={<Homework />} />
           <Route path="homework/create" element={<HomeworkForm key="new" />} />
           <Route

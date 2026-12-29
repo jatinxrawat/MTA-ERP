@@ -56,6 +56,15 @@ async function scope(u, kind, id, write) {
         ?.classIds?.includes(stu.classId)
     )
       return;
+  } else if (kind === "resource") {
+    const post = (await db.collection("learningResources").doc(id).get()).data();
+    if (u.role === "admin" || (u.role === "teacher" &&
+        u.permissions?.includes("Homework") &&
+        (write ? !post : post?.teacherId === u.profileId))) return;
+    if (!write && u.role === "student" && post?.status === "Published") {
+      const stu = (await db.collection("students").doc(u.profileId).get()).data();
+      if (stu?.classId && stu.classId === post.classId) return;
+    }
   } else if (kind === "homework" || kind === "submission") {
     const hw = (await db.collection("homework").doc(id).get()).data();
     if (
@@ -107,6 +116,7 @@ export const uploadSchoolAsset = onCall(opts, async (req) => {
     !buffer.length ||
     buffer.length > cap ||
     !allowed.has(type?.mime) ||
+    (kind === "resource" && type.mime !== "application/pdf") ||
     (kind === "student-photo" && !type.mime.startsWith("image/"))
   )
     throw new HttpsError(
@@ -172,6 +182,10 @@ export const deliverSchoolAsset = onCall(opts, async (req) => {
       asset.uploadedBy !== u.uid
     )
       throw deny();
+    if (asset.kind === "resource") {
+      const post = (await db.collection("learningResources").doc(asset.recordId).get()).data();
+      if (post?.url !== "asset://" + asset.id) throw deny();
+    }
     if (asset.kind === "homework" && u.role === "student") {
       const hw = (
         await db.collection("homework").doc(asset.recordId).get()

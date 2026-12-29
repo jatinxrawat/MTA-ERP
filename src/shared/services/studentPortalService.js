@@ -466,7 +466,7 @@ export function readStudentWorkspace(selectedSessionId = "") {
     .filter(
       (h) =>
         h.state === "Published" &&
-        classIdsInSession.includes(h.classId) &&
+        h.classId === activeClassId && h.classId === student.classId &&
         (!h.sessionId || h.sessionId === activeSessionId),
     )
     .map((hw) => {
@@ -498,19 +498,24 @@ export function readStudentWorkspace(selectedSessionId = "") {
     .sort((a, b) => String(b.assigned || "").localeCompare(String(a.assigned || "")));
 
   // Learning resources for student's class & session
-  const learningResources = (db.learningResources || [])
+  const posts = (db.learningResources || [])
     .filter(
       (r) =>
         r.status === "Published" &&
-        classIdsInSession.includes(r.classId) &&
+        r.classId === activeClassId && r.classId === student.classId &&
         (!r.sessionId || r.sessionId === activeSessionId),
     )
     .map((r) => ({
       ...r,
       subjectName: (db.subjects || []).find((s) => s.id === r.subjectId)?.name || "Subject",
-      teacherName: (db.teachers || []).find((t) => t.id === r.teacherId)?.name || "Teacher",
+      teacherName: (db.teachers || []).find((t) => t.id === r.teacherId)?.name || r.teacherName || "Teacher",
       bookmarked: bookmarkIds.has(r.id),
-    }));
+    }))
+    .sort((a, b) => String(b.publishedAt || b.publishedDate || "").localeCompare(
+      String(a.publishedAt || a.publishedDate || ""),
+    ));
+  const announcements = posts.filter((r) => r.resourceType === "Announcement");
+  const learningResources = posts.filter((r) => r.resourceType !== "Announcement");
 
   // Subject-wise Syllabus (only published student-safe fields, NO confidential teacher remarks)
   const syllabi = (db.syllabi || [])
@@ -754,6 +759,7 @@ export function readStudentWorkspace(selectedSessionId = "") {
     attendance,
     assignments,
     learningResources,
+    announcements,
     syllabi,
     examinations,
     results,
@@ -787,11 +793,8 @@ export async function saveStudentAssignmentSubmission(
     const hw = (db.homework || []).find((h) => h.id === homeworkId);
     check(hw && hw.state === "Published", "This assignment is not published.");
 
-    const enrolled = (db.studentEnrollments || []).some(
-      (e) => e.studentId === studentId && e.classId === hw.classId,
-    );
     check(
-      enrolled || stu.classId === hw.classId,
+      stu.classId === hw.classId,
       "You are not enrolled in this assignment's class.",
     );
 

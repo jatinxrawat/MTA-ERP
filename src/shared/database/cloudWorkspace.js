@@ -75,6 +75,7 @@ const teacherOwned = [
   "teacherAssignments",
   "timetables",
   "homework",
+  "learningResources",
   "syllabi",
   "tasks",
   "lessonPlans",
@@ -278,6 +279,11 @@ async function open(uid, version) {
           },
         );
         if (profile.classId) {
+          rows(
+            "learningResources",
+            where("classId", "==", profile.classId),
+            where("status", "==", "Published"),
+          );
           rows(
             "homework",
             where("classId", "==", profile.classId),

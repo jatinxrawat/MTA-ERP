@@ -1,3 +1,5 @@
+import { readClassPdf, storeClassPdf } from "./classPdf.js";
+import { readEnv } from "../utils/env.js";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import { privateAssetUrl, uploadPrivateAsset } from "./privateAssets.js";
 import {
@@ -54,6 +56,9 @@ export async function resolveFilePreviewUrl(fileMeta) {
 export async function downloadStoredFile(fileMeta) {
   if (!fileMeta) throw Error("Attachment is unavailable.");
   let blob = null;
+  if (fileMeta.classPdf) {
+    blob = await readClassPdf(fileMeta.classPdf);
+  }
   if (fileMeta.storageKey) {
     blob = await getLocalBlob(fileMeta.storageKey);
   }
@@ -158,4 +163,10 @@ export function uploadImage(file, options = {}) {
 export function uploadFiles(fileList, options = {}) {
   const files = Array.from(fileList || []);
   return Promise.all(files.map((file) => uploadFile(file, options)));
+}
+
+export function uploadClassPdf(file, kind, recordId, classId, teacherId) {
+  if (!isFirebaseConfigured() || readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true")
+    return uploadFile(file, { kind, recordId });
+  return storeClassPdf(file, kind, recordId, classId, teacherId);
 }

@@ -599,7 +599,7 @@ export function StudyMaterialsPage({ workspace }) {
       if (onlySaved && !r.bookmarked) return false;
       if (
         q &&
-        ![r.title, r.subjectName, r.chapterName, r.description]
+        ![r.title, r.resourceType, r.subjectName, r.chapterName, r.description]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -695,8 +695,8 @@ export function StudyMaterialsPage({ workspace }) {
                       icon={Download}
                       onClick={async () => {
                         try {
-                          if (r.storageKey || r.secureUrl) {
-                            await downloadStoredFile(r);
+                          if (r.classPdf || r.url?.startsWith("asset://") || r.storageKey || r.secureUrl) {
+                            await downloadStoredFile({ ...r, name: r.fileName });
                           } else {
                             const blob = new Blob(
                               [

@@ -1,3 +1,4 @@
+import { publishClassPost } from "../src/teacher-portal/services/classPosts.js";
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { authService, homeFor } from "../src/shared/services/authService.js";
@@ -552,4 +553,44 @@ test("12–14. Privacy boundaries, Admin Preview read-only guard, Historical ses
   // Repeated reads stay idempotent
   const snap = readDatabase();
   assert.deepEqual(readDatabase(), snap);
+});
+
+test("Class posts isolate VIII A from VIII B and support multiple grades", async () => {
+  const other = await registerPerson("student", {
+    name: "Other Section Student", classId: "class-3", temporaryPassword: "OtherStu1",
+  });
+  const second = await registerPerson("student", {
+    name: "Second Grade Student", classId: "class-1", temporaryPassword: "SecondStu1",
+  });
+  await authService.login("MTA-014", "TeacherDemo1", false);
+  const db = readTeacherWorkspace();
+  const targets = db.teacherAssignments.filter(a => ["class-0", "class-1"].includes(a.classId));
+  assert.equal(targets.length, 2);
+  const post = { targets, title: "Revision week", description: "Read chapter 3." };
+  const file = new File(["%PDF-1.4 example"], "revision.pdf", { type: "application/pdf" });
+  await assert.rejects(publishClassPost(db, { ...post, type: "Notes",
+    file: new File(["text"], "fake.pdf") }), /valid PDF/);
+  await assert.rejects(publishClassPost(db, { ...post, type: "Announcement",
+    targets: [...targets, { classId: "unassigned" }] }), /assigned classes/);
+  await publishClassPost(db, { ...post, type: "Announcement", targets: targets.filter(t => t.classId === "class-0") });
+  for (const type of ["Notes", "Question paper", "Homework"])
+    await publishClassPost(db, { ...post, type, file, due: dayOffset(2) });
+
+  function verify(expected, announcement) {
+    const view = readStudentWorkspace();
+    const matches = r => r.title === post.title;
+    assert.equal(view.announcements.filter(matches).length, announcement);
+    const materials = view.learningResources.filter(matches);
+    assert.equal(materials.length, expected * 2);
+    assert.ok(materials.every(r => r.fileName === file.name && r.storageKey));
+    assert.equal(view.assignments.filter(matches).length, expected);
+  }
+  await authService.login("student", "StudentDemo1", false);
+  verify(1, 1);
+  await signIn(other);
+  await authService.changePassword("OtherStu1", "OtherStrong#2026");
+  verify(0, 0);
+  await signIn(second);
+  await authService.changePassword("SecondStu1", "SecondStrong#2026");
+  verify(1, 0);
 });

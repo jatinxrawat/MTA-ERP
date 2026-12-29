@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  FileUp,
   School,
   ClipboardCheck,
   CalendarDays,
@@ -53,6 +54,12 @@ export const navGroups = [
         label: "My timetable",
         short: "Timetable",
         icon: CalendarDays,
+      },
+      {
+        path: "/teacher/class-posts",
+        label: "Class posts",
+        short: "Posts",
+        icon: FileUp,
       },
       {
         path: "/teacher/homework",
