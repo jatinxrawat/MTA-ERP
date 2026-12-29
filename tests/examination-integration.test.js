@@ -70,7 +70,7 @@ beforeEach(async () => {
 async function setupMultiClassScenario() {
   const db0 = readAdminWorkspace();
   const sessionId = db0.sessionId;
-  const secC = await saveRecord("sections", { name: "C" });
+  const secC = db0.sections.find(section => section.name === "C").id;
 
   const clsIX = await saveRecord("classes", {
     name: "Class IX",

@@ -1,4 +1,4 @@
-import { dayOffset } from "../../../src/shared/utils/dates.js";
+import { dayOffset, weekday } from "../../../src/shared/utils/dates.js";
 
 export function createMockLeave({ sessionId, teacherId, date }) {
   const leaveTypes = [
@@ -71,6 +71,7 @@ export function createMockLeave({ sessionId, teacherId, date }) {
     { id: "lb-em", teacherId, academicSessionId: sessionId, leaveTypeId: "lt-em", allocated: 4 },
   ];
 
+  const approvedDate = dayOffset(weekday(dayOffset(-9, date)) === 0 ? -10 : -9, date);
   const leaveApplications = [
     {
       id: "leave-0",
@@ -78,8 +79,8 @@ export function createMockLeave({ sessionId, teacherId, date }) {
       academicSessionId: sessionId,
       sessionId,
       leaveTypeId: "lt-cl",
-      startDate: dayOffset(-9, date),
-      endDate: dayOffset(-9, date),
+      startDate: approvedDate,
+      endDate: approvedDate,
       halfDay: false,
       halfDaySlot: "",
       requestedDays: 1,
