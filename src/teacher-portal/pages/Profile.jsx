@@ -35,10 +35,13 @@ import { teacherService } from "../services/teacherService.js";
 
 export default function Profile() {
   const { db, photo, setPhoto, run, notify } = useTeacherPortal(),
+    { session } = useAuth(),
     t = db.teachers[0] || { email: "", phone: "", photo: "/crest.svg", name: "Teacher" },
+    displayEmail = t.email || session?.googleEmail || "",
+    displayPhone = t.phone || session?.mobile || session?.phone || "",
     [edit, setEdit] = useState(false),
-    [email, setEmail] = useState(t.email || ""),
-    [phone, setPhone] = useState(t.phone || ""),
+    [email, setEmail] = useState(displayEmail),
+    [phone, setPhone] = useState(displayPhone),
     [busy, setBusy] = useState(false);
   return (
     <>
@@ -145,8 +148,8 @@ export default function Profile() {
               <button
                 className="text-btn"
                 onClick={() => {
-                  setEmail(t.email);
-                  setPhone(t.phone);
+                  setEmail(displayEmail);
+                  setPhone(displayPhone);
                   setEdit(true);
                 }}
               >
@@ -158,11 +161,11 @@ export default function Profile() {
             <dl className="details padded">
               <div>
                 <dt>Email</dt>
-                <dd>{t.email}</dd>
+                <dd>{displayEmail || "Not added"}</dd>
               </div>
               <div>
                 <dt>Phone</dt>
-                <dd>{t.phone}</dd>
+                <dd>{displayPhone || "Not added"}</dd>
               </div>
             </dl>
           </Panel>
@@ -355,8 +358,12 @@ export function Settings() {
           <div>
             <h3>Personal contact information</h3>
             <small>
-              {[teacher.email, teacher.phone].filter(Boolean).join(" · ") ||
-                "Not added yet"}
+              {[
+                teacher.email || session?.googleEmail,
+                teacher.phone || session?.mobile || session?.phone,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Not added yet"}
             </small>
           </div>
           <Link className="text-btn" to="/teacher/profile">
