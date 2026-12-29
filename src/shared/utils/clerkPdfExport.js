@@ -4,6 +4,11 @@ import { ASSETS } from "../../assets/index.js";
 import { displayDate, today } from "./dates.js";
 import { formatINRAscii } from "./moneyUtils.js";
 import { computeStudentFeeAccount } from "../services/clerkFeeService.js";
+import {
+  generateOfficialBulkIdCardsPdf,
+  generateOfficialCharacterCertificatePdf,
+  generateOfficialTransferCertificatePdf,
+} from "./academyDocumentsPdf.js";
 
 async function loadLogoDataUrl() {
   if (typeof window === "undefined" || typeof fetch !== "function") return null;
@@ -394,6 +399,27 @@ export async function generateCertificatePdf({
   sessionName,
   save = true,
 }) {
+  const certType = String(certificate?.type || "").toLowerCase();
+  if (certType.includes("character")) {
+    return generateOfficialCharacterCertificatePdf({
+      student,
+      issuedDate: certificate?.issuedDate || today(),
+      save,
+    });
+  }
+  if (certType.includes("transfer") || certType === "tc" || certType.includes("leaving")) {
+    const feeAcc = student && db ? computeStudentFeeAccount(db, student.id) : null;
+    const hasPendingFees = Boolean(feeAcc && feeAcc.balancePaise > 0);
+    return generateOfficialTransferCertificatePdf({
+      db,
+      student,
+      classLabelText,
+      certificate,
+      hasPendingFees,
+      save,
+    });
+  }
+
   const logoDataUrl = await loadLogoDataUrl();
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pw = doc.internal.pageSize.getWidth();
@@ -487,6 +513,13 @@ export async function generateIdCardsPdf({
   save = true,
 }) {
   if (!entities.length) throw Error("Select at least one person to generate ID cards.");
+  if (String(kind).toLowerCase() === "student") {
+    return generateOfficialBulkIdCardsPdf({
+      db,
+      entities,
+      save,
+    });
+  }
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const cardW = 86;
   const cardH = 54;

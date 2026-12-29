@@ -3,13 +3,17 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   Award,
+  Camera,
   CheckCircle2,
   Download,
   ExternalLink,
   FileText,
   IdCard,
   IndianRupee,
+  Pencil,
+  Save,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   Button,
@@ -21,11 +25,19 @@ import {
 import { classLabel } from "../catalog.js";
 import { authService } from "../../shared/services/authService.js";
 import { recordExport } from "../../shared/services/adminService.js";
+import { audit, transaction } from "../../shared/database/database.js";
+import { requireAdmin } from "../../shared/services/authService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
-import { downloadPdfDocument } from "../../shared/utils/exportUtils.js";
+import {
+  generateOfficialSingleIdCardPdf,
+  generateOfficialCharacterCertificatePdf,
+  generateOfficialTransferCertificatePdf,
+} from "../../shared/utils/academyDocumentsPdf.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
+import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
+import { updateOfficialStudentPhoto } from "../../shared/services/studentPhotoService.js";
 
 const TABS = [
   "Overview",
@@ -36,9 +48,22 @@ const TABS = [
   "History",
 ];
 
-export function StudentOverviewModal({ db, student, onClose }) {
+export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
+  const student = useMemo(
+    () => (db?.students || []).find((s) => s.id === initialStudent?.id) || initialStudent,
+    [db?.students, initialStudent],
+  );
   const [tab, setTab] = useState("Overview");
   const [tcConfirmOpen, setTcConfirmOpen] = useState(false);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [editingInfo, setEditingInfo] = useState(false);
+  const [infoForm, setInfoForm] = useState({});
+  const [infoBusy, setInfoBusy] = useState(false);
+  const [editingResults, setEditingResults] = useState(false);
+  const [resultDrafts, setResultDrafts] = useState({});
+  const [resultsBusy, setResultsBusy] = useState(false);
   const { notify } = useToast();
   const navigate = useNavigate();
 
@@ -100,59 +125,30 @@ export function StudentOverviewModal({ db, student, onClose }) {
 
   async function downloadIdCard() {
     await recordExport("students", 1, "ID card");
-    downloadPdfDocument(`id-card-${student.admission || student.id}.pdf`, {
-      title: schoolName,
-      subtitle: "Student Identification Card",
-      watermark: schoolName.toUpperCase(),
-      lines: [
-        `Name: ${student.name}`,
-        `Student ID: ${student.studentId || student.phone || "—"}`,
-        `Admission No.: ${student.admission || "—"}`,
-        `Class & Section: ${clsText}`,
-        `Date of Birth: ${student.dob ? displayDate(student.dob) : "—"}`,
-        `Father / Guardian: ${student.fatherName || student.guardianName || "—"}`,
-        `Phone: ${student.phone || "—"}`,
-        `Address: ${student.address || "—"}`,
-      ],
+    await generateOfficialSingleIdCardPdf({
+      db,
+      student,
+      classLabelText: clsText.replace(/^class\s+/i, ""),
     });
     notify("ID Card PDF downloaded");
   }
 
   async function downloadCharacterCertificate() {
     await recordExport("students", 1, "Character Certificate");
-    downloadPdfDocument(`character-cert-${student.admission || student.id}.pdf`, {
-      title: schoolName,
-      subtitle: "Character Certificate",
-      watermark: schoolName.toUpperCase(),
-      lines: [
-        `This is to certify that ${student.name},`,
-        `Son/Daughter of ${student.fatherName || student.guardianName || "—"},`,
-        `Admission No. ${student.admission || "—"}, Class ${clsText},`,
-        `has been a bonafide student of ${schoolName}.`,
-        `To the best of our knowledge, the student bears a good moral character.`,
-        `Date of Issue: ${displayDate(new Date().toISOString().slice(0, 10))}`,
-      ],
+    await generateOfficialCharacterCertificatePdf({
+      student,
     });
     notify("Character Certificate PDF downloaded");
   }
 
   async function downloadTransferCertificate() {
     await recordExport("students", 1, "Transfer Certificate");
-    downloadPdfDocument(`tc-${student.admission || student.id}.pdf`, {
-      title: schoolName,
-      subtitle: "Transfer Certificate (TC)",
-      watermark: schoolName.toUpperCase(),
-      lines: [
-        `Student Name: ${student.name}`,
-        `Father / Guardian: ${student.fatherName || student.guardianName || "—"}`,
-        `Mother's Name: ${student.motherName || "—"}`,
-        `Admission No.: ${student.admission || "—"}`,
-        `Student ID: ${student.studentId || student.phone || "—"}`,
-        `Class & Section: ${clsText}`,
-        `Date of Birth: ${student.dob ? displayDate(student.dob) : "—"}`,
-        `Fee Clearance Status: ${hasPendingFees ? `PENDING (${formatINR(feeAccount.balancePaise)})` : "Cleared (No Dues)"}`,
-        `Date of Issue: ${displayDate(new Date().toISOString().slice(0, 10))}`,
-      ],
+    await generateOfficialTransferCertificatePdf({
+      db,
+      student,
+      classLabelText: clsText.replace(/^class\s+/i, ""),
+      hasPendingFees,
+      attendanceStats,
     });
     setTcConfirmOpen(false);
     notify("Transfer Certificate PDF downloaded");
@@ -163,6 +159,166 @@ export function StudentOverviewModal({ db, student, onClose }) {
       setTcConfirmOpen(true);
     } else {
       downloadTransferCertificate();
+    }
+  }
+
+  function startEditInfo() {
+    setInfoForm({
+      name: student.name || "",
+      phone: student.phone || student.studentId || "",
+      admission: student.admission || "",
+      classId: student.classId || "",
+      dob: student.dob || "",
+      gender: student.gender || "",
+      bloodGroup: student.bloodGroup || "",
+      fatherName: student.fatherName || "",
+      motherName: student.motherName || "",
+      guardianName: student.guardianName || guardians[0]?.guardianName || "",
+      email: student.email || "",
+      address: student.address || "",
+      transport: student.transport || "No",
+      feeCategory: student.feeCategory || "Regular",
+      category: student.category || "",
+      aadhaarNumber: student.aadhaarNumber || "",
+    });
+    setEditingInfo(true);
+  }
+
+  async function saveInfoEdits() {
+    const reqName = String(infoForm.name || "").trim();
+    const reqPhone = String(infoForm.phone || "").trim();
+    const reqClassId = String(infoForm.classId || "").trim();
+    const reqGender = String(infoForm.gender || "").trim();
+    const reqFather = String(infoForm.fatherName || "").trim();
+    const reqMother = String(infoForm.motherName || "").trim();
+    const missing = [];
+    if (!reqName) missing.push("Full Name");
+    if (!reqPhone) missing.push("Student ID (Mobile)");
+    if (!reqClassId) missing.push("Class");
+    if (!reqGender) missing.push("Gender");
+    if (!reqFather) missing.push("Father's Name");
+    if (!reqMother) missing.push("Mother's Name");
+    if (missing.length) {
+      notify(`Please fill mandatory fields: ${missing.join(", ")}`, true);
+      return;
+    }
+    setInfoBusy(true);
+    try {
+      await transaction((draftDb) => {
+        const actor = requireAdmin(draftDb);
+        const rec = (draftDb.students || []).find((s) => s.id === student.id);
+        if (!rec) throw Error("Student record not found.");
+        const before = structuredClone(rec);
+        const cleanName = reqName;
+        const cleanPhone = reqPhone;
+
+        rec.name = cleanName;
+        rec.phone = cleanPhone;
+        rec.mobile = cleanPhone;
+        rec.studentId = cleanPhone;
+        rec.admission = String(infoForm.admission || "").trim();
+        const chosenCls = (draftDb.classes || []).find((c) => c.id === reqClassId);
+        if (chosenCls) {
+          rec.classId = chosenCls.id;
+          rec.sectionId = chosenCls.sectionId || rec.sectionId || "";
+        }
+        rec.dob = String(infoForm.dob || "").trim();
+        rec.gender = reqGender;
+        rec.bloodGroup = String(infoForm.bloodGroup || "").trim();
+        rec.fatherName = reqFather;
+        rec.motherName = reqMother;
+        rec.guardianName = String(infoForm.guardianName || "").trim();
+        rec.email = String(infoForm.email || "").trim();
+        rec.address = String(infoForm.address || "").trim();
+        rec.transport = infoForm.transport === "Yes" ? "Yes" : "No";
+        rec.feeCategory = String(infoForm.feeCategory || "Regular").trim();
+        rec.category = String(infoForm.category || "").trim();
+        rec.aadhaarNumber = String(infoForm.aadhaarNumber || "").trim();
+        rec.updatedAt = new Date().toISOString();
+
+        // Keep primary guardian link in sync if present
+        const primaryGuardian = (draftDb.studentGuardians || []).find(
+          (g) => g.studentId === rec.id,
+        );
+        if (primaryGuardian) {
+          primaryGuardian.guardianName = rec.guardianName || rec.fatherName || primaryGuardian.guardianName;
+          primaryGuardian.fatherName = rec.fatherName;
+          primaryGuardian.motherName = rec.motherName;
+          if (cleanPhone) primaryGuardian.phone = cleanPhone;
+          primaryGuardian.updatedAt = rec.updatedAt;
+        }
+
+        audit(
+          draftDb,
+          actor,
+          "Updated student profile",
+          "students",
+          rec.id,
+          before,
+          rec,
+          "Updated personal & guardian info from Student Profile modal",
+        );
+      });
+      setEditingInfo(false);
+      notify("Student details updated successfully");
+    } catch (err) {
+      console.error("saveInfoEdits failed:", err);
+      notify(err.message || "Could not save student details", true);
+    } finally {
+      setInfoBusy(false);
+    }
+  }
+
+  function startEditResults() {
+    const drafts = {};
+    for (const r of results) {
+      drafts[r.id] = {
+        totalObtained: r.totalObtained ?? "",
+        totalMax: r.totalMax ?? "",
+        percentage: r.percentage ?? "",
+        grade: r.grade || "",
+        resultStatus: r.resultStatus || (r.published ? "Published" : "Draft"),
+      };
+    }
+    setResultDrafts(drafts);
+    setEditingResults(true);
+  }
+
+  async function saveResultEdits() {
+    setResultsBusy(true);
+    try {
+      await transaction((draftDb) => {
+        const actor = requireAdmin(draftDb);
+        for (const [id, patch] of Object.entries(resultDrafts)) {
+          const rec = (draftDb.examinationResults || []).find((r) => r.id === id);
+          if (!rec) continue;
+          const before = { ...rec };
+          rec.totalObtained =
+            patch.totalObtained === "" ? null : Number(patch.totalObtained);
+          rec.totalMax = patch.totalMax === "" ? null : Number(patch.totalMax);
+          rec.percentage =
+            patch.percentage === "" ? null : Number(patch.percentage);
+          rec.grade = String(patch.grade || "").trim();
+          rec.resultStatus = patch.resultStatus || rec.resultStatus;
+          rec.published = patch.resultStatus === "Published";
+          audit(
+            draftDb,
+            actor,
+            "Updated student result",
+            "examinationResults",
+            rec.id,
+            before,
+            rec,
+            "Edited from Student Profile modal",
+          );
+        }
+      });
+      setEditingResults(false);
+      notify("Examination results updated successfully");
+    } catch (err) {
+      notify(err.message || "Could not update results", true);
+    } finally {
+      setResultsBusy(false);
     }
   }
 
@@ -182,13 +338,53 @@ export function StudentOverviewModal({ db, student, onClose }) {
         {/* Header */}
         <div className="student-360-hero">
           <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-            <div className="student-360-avatar">
+            <div className="student-360-avatar" style={{ position: "relative" }}>
               <StudentAvatar
                 name={student.name}
                 index={student.roll || 0}
                 photo={student.photo}
                 photoId={student.photoId}
               />
+              <label
+                title="Update profile picture"
+                aria-label="Update profile picture"
+                style={{
+                  position: "absolute",
+                  right: 0,
+                  bottom: 0,
+                  width: 28,
+                  height: 28,
+                  borderRadius: "50%",
+                  background: "#2563eb",
+                  color: "#ffffff",
+                  border: "2px solid var(--card)",
+                  boxShadow: "0 2px 6px rgba(15, 23, 42, 0.25)",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: photoBusy ? "wait" : "pointer",
+                  opacity: photoBusy ? 0.6 : 1,
+                }}
+              >
+                <Camera size={14} />
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={photoBusy}
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (!file.type.startsWith("image/")) {
+                      notify("Select a valid image photograph.", true);
+                      return;
+                    }
+                    setPhotoError("");
+                    setPhotoFile(file);
+                  }}
+                />
+              </label>
             </div>
             <div style={{ display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 22 }}>{student.name}</strong>
@@ -296,30 +492,249 @@ export function StudentOverviewModal({ db, student, onClose }) {
         {/* Overview */}
         {tab === "Overview" && (
           <div style={{ display: "grid", gap: 12 }}>
-            <Panel title="Personal & Guardian Information" icon={UserRound}>
-              <dl className="admin-details padded">
-                <div><dt>Full Name</dt><dd>{student.name || "—"}</dd></div>
-                <div><dt>Student ID (Mobile)</dt><dd>{student.studentId || student.phone || "—"}</dd></div>
-                <div><dt>Admission No.</dt><dd>{student.admission || "—"}</dd></div>
-                <div><dt>Class & Section</dt><dd>{clsText}</dd></div>
-                <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob) : "—"}</dd></div>
-                <div><dt>Gender</dt><dd>{student.gender || "—"}</dd></div>
-                <div><dt>Blood Group</dt><dd>{student.bloodGroup || "—"}</dd></div>
-                <div><dt>Father&apos;s Name</dt><dd>{student.fatherName || "—"}</dd></div>
-                <div><dt>Mother&apos;s Name</dt><dd>{student.motherName || "—"}</dd></div>
-                <div><dt>Guardian</dt><dd>{student.guardianName || guardians[0]?.guardianName || "—"}</dd></div>
-                <div><dt>Email</dt><dd>{student.email || "—"}</dd></div>
-                <div><dt>Address</dt><dd>{student.address || "—"}</dd></div>
-                <div><dt>Transport</dt><dd>{student.transport || "No"}</dd></div>
-                <div><dt>Fee Category</dt><dd>{student.feeCategory || "Regular"}</dd></div>
-              </dl>
+            <Panel
+              title="Personal & Guardian Information"
+              icon={UserRound}
+              action={
+                !editingInfo ? (
+                  <button
+                    type="button"
+                    onClick={startEditInfo}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      borderRadius: 6,
+                      border: "1px solid rgba(255,255,255,0.28)",
+                      background: "rgba(255,255,255,0.12)",
+                      color: "#ffffff",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Pencil size={13} /> Edit
+                  </button>
+                ) : (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      disabled={infoBusy}
+                      onClick={() => setEditingInfo(false)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        borderRadius: 6,
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        background: "transparent",
+                        color: "#e2e8f0",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <X size={13} /> Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={infoBusy}
+                      onClick={saveInfoEdits}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        borderRadius: 6,
+                        border: "1px solid #34d399",
+                        background: "#059669",
+                        color: "#ffffff",
+                        cursor: infoBusy ? "wait" : "pointer",
+                      }}
+                    >
+                      <Save size={13} /> {infoBusy ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                )
+              }
+            >
+              {!editingInfo ? (
+                <dl className="admin-details padded">
+                  <div><dt>Full Name <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.name || "—"}</dd></div>
+                  <div><dt>Student ID (Mobile) <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.studentId || student.phone || "—"}</dd></div>
+                  <div><dt>Admission No.</dt><dd>{student.admission || "—"}</dd></div>
+                  <div><dt>Class & Section <span style={{ color: "#dc2626" }}>*</span></dt><dd>{clsText}</dd></div>
+                  <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob) : "—"}</dd></div>
+                  <div><dt>Gender <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.gender || "—"}</dd></div>
+                  <div><dt>Blood Group</dt><dd>{student.bloodGroup || "—"}</dd></div>
+                  <div><dt>Father&apos;s Name <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.fatherName || "—"}</dd></div>
+                  <div><dt>Mother&apos;s Name <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.motherName || "—"}</dd></div>
+                  <div><dt>Guardian</dt><dd>{student.guardianName || guardians[0]?.guardianName || "—"}</dd></div>
+                  <div><dt>Email</dt><dd>{student.email || "—"}</dd></div>
+                  <div><dt>Address</dt><dd>{student.address || "—"}</dd></div>
+                  <div><dt>Transport</dt><dd>{student.transport || "No"}</dd></div>
+                  <div><dt>Fee Category</dt><dd>{student.feeCategory || "Regular"}</dd></div>
+                  <div><dt>Category</dt><dd>{student.category || "—"}</dd></div>
+                  <div><dt>Aadhaar Number</dt><dd>{student.aadhaarNumber || "—"}</dd></div>
+                </dl>
+              ) : (
+                <div className="admin-details padded" style={{ gap: 12 }}>
+                  {[
+                    ["Full Name", "name", "text", null, true],
+                    ["Student ID (Mobile)", "phone", "text", null, true],
+                    ["Admission No.", "admission", "text"],
+                    [
+                      "Class & Section",
+                      "classId",
+                      "class-select",
+                      (db.classes || []).filter((c) => c.status !== "Archived"),
+                      true,
+                    ],
+                    ["Date of Birth", "dob", "date"],
+                    ["Gender", "gender", "select", ["", "Male", "Female", "Other"], true],
+                    ["Blood Group", "bloodGroup", "text"],
+                    ["Father's Name", "fatherName", "text", null, true],
+                    ["Mother's Name", "motherName", "text", null, true],
+                    ["Guardian", "guardianName", "text"],
+                    ["Email", "email", "email"],
+                    ["Address", "address", "text"],
+                    ["Transport", "transport", "select", ["No", "Yes"]],
+                    ["Fee Category", "feeCategory", "text"],
+                    ["Category", "category", "select", ["", "General", "OBC", "SC", "ST", "EWS"]],
+                    ["Aadhaar Number", "aadhaarNumber", "text"],
+                  ].map(([label, key, type, opts, isRequired]) => (
+                    <label key={key} style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 600 }}>
+                      <span className="muted">
+                        {label}
+                        {isRequired && <span style={{ color: "#dc2626", marginLeft: 3 }}>*</span>}
+                      </span>
+                      {type === "class-select" ? (
+                        <select
+                          value={infoForm[key] ?? ""}
+                          required={Boolean(isRequired)}
+                          onChange={(e) =>
+                            setInfoForm((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                          style={{ minHeight: 36, padding: "6px 10px", fontSize: 13 }}
+                        >
+                          <option value="">Select class...</option>
+                          {opts.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {classLabel(db, c.id)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : type === "select" ? (
+                        <select
+                          value={infoForm[key] ?? ""}
+                          required={Boolean(isRequired)}
+                          onChange={(e) =>
+                            setInfoForm((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                          style={{ minHeight: 36, padding: "6px 10px", fontSize: 13 }}
+                        >
+                          {opts.map((o) => (
+                            <option key={o} value={o}>
+                              {o || "—"}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={type}
+                          required={Boolean(isRequired)}
+                          value={infoForm[key] ?? ""}
+                          onChange={(e) =>
+                            setInfoForm((prev) => ({ ...prev, [key]: e.target.value }))
+                          }
+                          style={{ minHeight: 36, padding: "6px 10px", fontSize: 13 }}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+              )}
             </Panel>
           </div>
         )}
 
         {/* Marks & Results */}
         {tab === "Marks & Results" && (
-          <Panel title="Examinations, Marks & Results">
+          <Panel
+            title="Examinations, Marks & Results"
+            action={
+              results.length > 0 && (
+                !editingResults ? (
+                  <button
+                    type="button"
+                    onClick={startEditResults}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "4px 10px",
+                      fontSize: 12,
+                      fontWeight: 600,
+                      borderRadius: 6,
+                      border: "1px solid rgba(255,255,255,0.28)",
+                      background: "rgba(255,255,255,0.12)",
+                      color: "#ffffff",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <Pencil size={13} /> Edit
+                  </button>
+                ) : (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      type="button"
+                      disabled={resultsBusy}
+                      onClick={() => setEditingResults(false)}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        borderRadius: 6,
+                        border: "1px solid rgba(255,255,255,0.28)",
+                        background: "transparent",
+                        color: "#e2e8f0",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <X size={13} /> Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={resultsBusy}
+                      onClick={saveResultEdits}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        padding: "4px 10px",
+                        fontSize: 12,
+                        fontWeight: 600,
+                        borderRadius: 6,
+                        border: "1px solid #34d399",
+                        background: "#059669",
+                        color: "#ffffff",
+                        cursor: resultsBusy ? "wait" : "pointer",
+                      }}
+                    >
+                      <Save size={13} /> {resultsBusy ? "Saving..." : "Save"}
+                    </button>
+                  </div>
+                )
+              )
+            }
+          >
             <div className="padded" style={{ display: "grid", gap: 12 }}>
               {results.length > 0 && (
                 <div>
@@ -338,13 +753,95 @@ export function StudentOverviewModal({ db, student, onClose }) {
                       <tbody>
                         {results.map((r) => {
                           const exam = (db.examinations || []).find((e) => e.id === r.examId);
+                          const draft = resultDrafts[r.id];
                           return (
                             <tr key={r.id}>
                               <td>{exam?.name || r.examName || r.examId}</td>
-                              <td>{r.totalObtained ?? "—"}/{r.totalMax ?? "—"}</td>
-                              <td>{r.percentage != null ? `${r.percentage}%` : "—"}</td>
-                              <td>{r.grade || "—"}</td>
-                              <td><StatusBadge status={r.resultStatus || (r.published ? "Published" : "Draft")} /></td>
+                              <td>
+                                {editingResults && draft ? (
+                                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                    <input
+                                      type="number"
+                                      value={draft.totalObtained}
+                                      onChange={(e) =>
+                                        setResultDrafts((prev) => ({
+                                          ...prev,
+                                          [r.id]: { ...prev[r.id], totalObtained: e.target.value },
+                                        }))
+                                      }
+                                      style={{ width: 64, minHeight: 30, padding: "2px 6px", fontSize: 12 }}
+                                    />
+                                    <span>/</span>
+                                    <input
+                                      type="number"
+                                      value={draft.totalMax}
+                                      onChange={(e) =>
+                                        setResultDrafts((prev) => ({
+                                          ...prev,
+                                          [r.id]: { ...prev[r.id], totalMax: e.target.value },
+                                        }))
+                                      }
+                                      style={{ width: 64, minHeight: 30, padding: "2px 6px", fontSize: 12 }}
+                                    />
+                                  </div>
+                                ) : (
+                                  `${r.totalObtained ?? "—"}/${r.totalMax ?? "—"}`
+                                )}
+                              </td>
+                              <td>
+                                {editingResults && draft ? (
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={draft.percentage}
+                                    onChange={(e) =>
+                                      setResultDrafts((prev) => ({
+                                        ...prev,
+                                        [r.id]: { ...prev[r.id], percentage: e.target.value },
+                                      }))
+                                    }
+                                    style={{ width: 72, minHeight: 30, padding: "2px 6px", fontSize: 12 }}
+                                  />
+                                ) : (
+                                  r.percentage != null ? `${r.percentage}%` : "—"
+                                )}
+                              </td>
+                              <td>
+                                {editingResults && draft ? (
+                                  <input
+                                    type="text"
+                                    value={draft.grade}
+                                    onChange={(e) =>
+                                      setResultDrafts((prev) => ({
+                                        ...prev,
+                                        [r.id]: { ...prev[r.id], grade: e.target.value },
+                                      }))
+                                    }
+                                    style={{ width: 56, minHeight: 30, padding: "2px 6px", fontSize: 12 }}
+                                  />
+                                ) : (
+                                  r.grade || "—"
+                                )}
+                              </td>
+                              <td>
+                                {editingResults && draft ? (
+                                  <select
+                                    value={draft.resultStatus}
+                                    onChange={(e) =>
+                                      setResultDrafts((prev) => ({
+                                        ...prev,
+                                        [r.id]: { ...prev[r.id], resultStatus: e.target.value },
+                                      }))
+                                    }
+                                    style={{ minHeight: 30, padding: "2px 6px", fontSize: 12 }}
+                                  >
+                                    <option value="Draft">Draft</option>
+                                    <option value="Published">Published</option>
+                                  </select>
+                                ) : (
+                                  <StatusBadge status={r.resultStatus || (r.published ? "Published" : "Draft")} />
+                                )}
+                              </td>
                             </tr>
                           );
                         })}
@@ -682,6 +1179,37 @@ export function StudentOverviewModal({ db, student, onClose }) {
             </div>
           </div>
         </Modal>
+      )}
+      {photoFile && (
+        <ImageCropModal
+          file={photoFile}
+          title={`Update photo · ${student.name}`}
+          busy={photoBusy}
+          error={photoError}
+          onCancel={() => {
+            if (!photoBusy) {
+              setPhotoFile(null);
+              setPhotoError("");
+            }
+          }}
+          onConfirm={async ({ blob, dataUrl }) => {
+            setPhotoBusy(true);
+            setPhotoError("");
+            try {
+              await updateOfficialStudentPhoto(student.id, {
+                blob,
+                dataUrl,
+                reason: "Updated official student photograph from Admin Profile",
+              });
+              notify("Student profile picture updated across all portals");
+              setPhotoFile(null);
+            } catch (err) {
+              setPhotoError(err.message || "Could not update photograph.");
+            } finally {
+              setPhotoBusy(false);
+            }
+          }}
+        />
       )}
     </Modal>
   );
