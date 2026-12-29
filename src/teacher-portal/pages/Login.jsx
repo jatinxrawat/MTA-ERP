@@ -77,6 +77,14 @@ export default function Login({ role = "teacher" }) {
 
   return (
     <main className="login">
+      <div className="login-bg-photo" aria-hidden="true">
+        <img
+          src={ASSETS.campus}
+          alt=""
+          width="1855"
+          height="848"
+        />
+      </div>
       <section className="login-art">
         <Brand />
         <div className="login-intro">
@@ -113,18 +121,14 @@ export default function Login({ role = "teacher" }) {
             <br className="desktop-only" /> together in one place.
           </p>
         </div>
-        <figure className="campus-figure">
-          <img
-            className="campus-art"
-            src={ASSETS.campus}
-            alt="The academy’s palm-lined entrance and blue-windowed facade in Baraut"
-            width="1855"
-            height="848"
-          />
-          <figcaption className="campus-caption">
-            <MapPin size={15} /> Mother Teresa Academy <span>•</span> Baraut
-          </figcaption>
-        </figure>
+        <div className="login-meta">
+          <span className="login-meta-location">
+            <MapPin size={15} /> Mother Teresa Academy · Baraut
+          </span>
+          <small>
+            Admissions, attendance, academics, examinations, fees &amp; school communication.
+          </small>
+        </div>
       </section>
       <section className="login-form-side">
         <div className="login-top">
@@ -220,50 +224,6 @@ export default function Login({ role = "teacher" }) {
               {busy ? "Signing in…" : "Sign in"}
             </Button>
           </form>
-          {isAdmin && isFirebaseConfigured() && (
-            <div
-              style={{
-                marginTop: 14,
-                display: "grid",
-                gap: 8,
-                justifyItems: "center",
-              }}
-            >
-              {import.meta.env?.DEV && (
-                <Button
-                  type="button"
-                  kind="secondary full"
-                  disabled={busy}
-                  onClick={async () => {
-                    setError("");
-                    setBusy(true);
-                    try {
-                      await authService.loginDevTestAdmin();
-                      setAuth(true);
-                    } catch (err) {
-                      setError(
-                        err?.message || "Could not sign in as Test Admin.",
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Continue as Test Admin (Dev Only)
-                </Button>
-              )}
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => {
-                  setSetupError("");
-                  setSetupOpen(true);
-                }}
-              >
-                First-time setup? Initialize Super Admin
-              </button>
-            </div>
-          )}
           {isStudent && (
             <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
               <button
@@ -278,15 +238,21 @@ export default function Login({ role = "teacher" }) {
           )}
         </div>
         <div className="login-footer">
-          Mother Teresa Academy{" "}
           <span>
-            {isAdmin
-              ? "Administration"
-              : isClerk
-                ? "Clerk office"
-                : isStudent
-                  ? "Student portal"
-                  : "Teacher workspace"}
+            Mother Teresa Academy{" "}
+            <span className="login-footer-role">
+              ·{" "}
+              {isAdmin
+                ? "Administration"
+                : isClerk
+                  ? "Clerk office"
+                  : isStudent
+                    ? "Student portal"
+                    : "Teacher workspace"}
+            </span>
+          </span>
+          <span className="login-credit">
+            Engineered with Jatin Rawat &amp; Kushal Singh
           </span>
         </div>
       </section>

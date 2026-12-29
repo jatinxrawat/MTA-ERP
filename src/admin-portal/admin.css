@@ -28,40 +28,50 @@
 .admin-brand-panel {
   flex: none;
   margin-bottom: 14px;
-  padding: 16px 12px 12px;
-  border: 1px solid #3c566b;
-  border-radius: 14px;
-  background: linear-gradient(125deg, #29495c, #1b3249 76%);
+  padding: 12px 6px 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0;
+  background: transparent;
 }
 .admin-brand-panel .brand {
-  gap: 10px;
+  gap: 12px;
+  align-items: center;
 }
 .admin-brand-panel .brand img {
-  width: 40px;
-  height: 40px;
-  background: white;
-  box-shadow: 0 0 0 3px #ffffff26;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22), 0 6px 18px rgba(0, 0, 0, 0.28);
 }
 .admin-brand-panel .brand strong {
-  font-size: 19px;
-  line-height: 1.08;
-  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  color: #ffffff;
 }
 .admin-brand-panel .brand span {
-  margin-top: 5px;
-  font-size: 9px;
-  color: #c9dae7;
+  margin-top: 3px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  color: #93c5fd;
 }
 .admin-role {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  margin-top: 13px;
-  padding-top: 10px;
-  border-top: 1px solid #ffffff29;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(110, 231, 183, 0.28);
+  background: rgba(16, 185, 129, 0.14);
   font-size: 11px;
   font-weight: 600;
-  color: #b4e6da;
+  letter-spacing: 0.01em;
+  color: #a7f3d0;
 }
 .compact .admin-rail .admin-brand-panel {
   padding: 8px 0;

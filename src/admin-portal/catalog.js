@@ -47,7 +47,6 @@ export const groups = [
       ["teachers", "Teachers", GraduationCap],
       ["clerks", "Clerks", BriefcaseBusiness],
       ["students", "Students", Contact],
-      ["roles", "Roles & permissions", ShieldCheck],
     ],
   ],
   [

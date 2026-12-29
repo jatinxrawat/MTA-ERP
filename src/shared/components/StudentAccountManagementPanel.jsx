@@ -139,46 +139,6 @@ export function StudentAccountManagementPanel({
                 Provision Portal Account
               </Button>
             )}
-            {!needsProvision && allowReset && (
-              <Button
-                kind="primary"
-                icon={KeyRound}
-                onClick={() => openModal("reset")}
-              >
-                Reset Password
-              </Button>
-            )}
-            {!needsProvision && allowManage && (
-              <>
-                {isDisabled ? (
-                  <Button
-                    icon={Power}
-                    onClick={() => openModal("activate")}
-                  >
-                    Activate Account
-                  </Button>
-                ) : (
-                  <Button
-                    icon={Power}
-                    onClick={() => openModal("deactivate")}
-                  >
-                    Deactivate Account
-                  </Button>
-                )}
-                <Button
-                  icon={RefreshCw}
-                  onClick={() => openModal("requirePasswordChange")}
-                >
-                  Require Password Change
-                </Button>
-                <Button
-                  icon={LogOut}
-                  onClick={() => openModal("revokeSessions")}
-                >
-                  Revoke Active Sessions
-                </Button>
-              </>
-            )}
           </div>
         </div>
 

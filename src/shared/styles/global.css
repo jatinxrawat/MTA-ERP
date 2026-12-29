@@ -1,10 +1,29 @@
 @import "./tokens.css";
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
 }
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.38);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.6);
+}
+html,
 body {
   margin: 0;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
 button,
 input,
@@ -1603,6 +1622,113 @@ select {
   max-height: 100dvh;
   border-radius: 14px 0 0 14px;
 }
+.dialog.wide {
+  width: min(1040px, calc(100vw - 32px));
+  height: min(760px, 88dvh);
+  max-height: 90dvh;
+}
+.student-360-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(59, 130, 246, 0.04) 100%);
+  border: 1px solid rgba(37, 99, 235, 0.22);
+}
+.student-360-avatar .avatar,
+.student-360-avatar img,
+.student-360-avatar > span {
+  width: 84px !important;
+  height: 84px !important;
+  font-size: 30px !important;
+  border-radius: 50% !important;
+  border: 3px solid rgba(37, 99, 235, 0.35);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18);
+  object-fit: cover;
+}
+.student-360-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.06);
+  border: 1px solid rgba(37, 99, 235, 0.14);
+  -webkit-overflow-scrolling: touch;
+}
+.student-360-tabs .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+.student-360-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.student-360-stat {
+  border: 1px solid var(--border);
+  border-left: 3px solid #2563eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--card);
+  display: grid;
+  gap: 3px;
+}
+.student-360-stat.success {
+  border-left-color: #16a34a;
+}
+.student-360-stat.danger {
+  border-left-color: #dc2626;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.06) 0%, var(--card) 100%);
+  border-color: rgba(220, 38, 38, 0.25);
+}
+.student-360-stat small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.student-360-stat strong {
+  font-size: 20px;
+}
+.student-360-docs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.student-360-doc-card {
+  border: 1px solid rgba(37, 99, 235, 0.2);
+  border-top: 3px solid #2563eb;
+  border-radius: 12px;
+  padding: 14px;
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.05) 0%, var(--card) 100%);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.student-360-doc-card.danger {
+  border-color: rgba(220, 38, 38, 0.45);
+  border-top: 3px solid #dc2626;
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.07) 0%, var(--card) 100%);
+}
+.student-360-body .panel {
+  border-color: var(--border);
+  overflow: hidden;
+}
+.student-360-body .panel-head {
+  background: var(--sidebar);
+  color: #ffffff;
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+}
+.student-360-body .panel-head h2,
+.student-360-body .panel-head h3,
+.student-360-body .panel-head svg {
+  color: #ffffff;
+}
 .search-results {
   margin-top: 12px;
 }
@@ -1699,43 +1825,61 @@ select {
   }
 }
 .login {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  background: var(--card);
-}
-.login-art {
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
   background: #e7effa;
   color: #193557;
-  min-height: 690px;
+}
+.login-bg-photo {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.login-bg-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0.16;
+  filter: saturate(0.95);
+}
+.login-art {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  color: #193557;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: clamp(30px, 4.25vw, 78px);
+  padding: clamp(24px, 3.6vw, 64px);
 }
 .login-art .brand {
   z-index: 2;
 }
 .login-art .brand img {
-  width: 62px;
-  height: 62px;
+  width: 56px;
+  height: 56px;
 }
 .login-intro {
   position: relative;
   z-index: 2;
-  margin-top: clamp(42px, 8vh, 95px);
+  margin-top: clamp(28px, 6vh, 88px);
 }
 .login-eyebrow {
   color: #446384;
 }
 .login-intro h1 {
-  font-size: clamp(3.2rem, 5.5vw, 6.75rem);
+  font-size: clamp(2.4rem, 4.6vw, 5.2rem);
   font-weight: 400;
-  line-height: 0.98;
-  letter-spacing: -0.063em;
-  margin: 19px 0;
+  line-height: 0.99;
+  letter-spacing: -0.055em;
+  margin: 16px 0;
 }
 .login-intro h1 span {
   color: #53739c;
@@ -1744,6 +1888,28 @@ select {
   font-size: clamp(0.96rem, 1.22vw, 1.2rem);
   color: #435e7b;
   line-height: 1.6;
+}
+.login-meta {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  padding-top: 28px;
+  border-top: 1px solid rgba(25, 53, 87, 0.14);
+  display: grid;
+  gap: 6px;
+}
+.login-meta-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #193557;
+}
+.login-meta small {
+  font-size: 0.85rem;
+  color: #435e7b;
+  line-height: 1.5;
 }
 .campus-figure {
   position: relative;
@@ -1781,10 +1947,12 @@ select {
 }
 .login-form-side {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   padding: 24px clamp(23px, 4vw, 64px);
   min-width: 0;
+  background: transparent;
 }
 .login-top,
 .login-footer {
@@ -1907,8 +2075,23 @@ select {
   margin-top: 12px;
 }
 .login-footer {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid rgba(25, 53, 87, 0.14);
   padding: 15px 0 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.login-credit {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(25, 53, 87, 0.52);
+  user-select: none;
+}
+[data-theme="dark"] .login-footer {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme="dark"] .login-credit {
+  color: rgba(203, 213, 225, 0.52);
 }
 .error {
   font-size: 0.85rem;
@@ -1916,12 +2099,65 @@ select {
 .login-form .btn {
   min-height: 46px;
 }
+.login-form .input-icon,
+.login-form .input-icon input {
+  background: rgba(255, 255, 255, 0.72);
+  color: #193557;
+}
+.login-form .input-icon {
+  border-color: rgba(25, 53, 87, 0.2);
+  backdrop-filter: blur(8px);
+}
+.login-form .input-icon:focus-within {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+}
+.login-form .input-icon input::placeholder {
+  color: #5b7493;
+}
+[data-theme="dark"] .login-form .input-icon,
+[data-theme="dark"] .login-form .input-icon input {
+  background: rgba(15, 29, 48, 0.68);
+  color: #f1f5fc;
+}
+[data-theme="dark"] .login-form .input-icon {
+  border-color: rgba(147, 197, 253, 0.25);
+}
+[data-theme="dark"] .login-form .input-icon:focus-within {
+  background: rgba(15, 29, 48, 0.88);
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
+}
+[data-theme="dark"] .login-form .input-icon input::placeholder {
+  color: #94a3b8;
+}
 [data-theme="dark"] .welcome,
-[data-theme="dark"] .profile-banner,
-[data-theme="dark"] .login-art {
+[data-theme="dark"] .profile-banner {
   background: #223953;
   color: #f1f5fc;
   border-color: #3e5671;
+}
+[data-theme="dark"] .login {
+  background: #17273b;
+  color: #f1f5fc;
+}
+[data-theme="dark"] .login-art {
+  background: transparent;
+  color: #f1f5fc;
+}
+[data-theme="dark"] .login-bg-photo img {
+  opacity: 0.14;
+  filter: brightness(0.8);
+}
+[data-theme="dark"] .login-meta {
+  border-top-color: rgba(255, 255, 255, 0.14);
+}
+[data-theme="dark"] .login-meta-location {
+  color: #f1f5fc;
+}
+[data-theme="dark"] .login-meta small {
+  color: #cbd5e1;
 }
 [data-theme="dark"] .welcome img,
 [data-theme="dark"] .campus-art {

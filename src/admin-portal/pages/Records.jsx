@@ -56,6 +56,7 @@ import {
 } from "../components/RecordActions.jsx";
 import { AnalyticsChart } from "./Dashboard.jsx";
 import { StudentImport } from "../components/StudentImport.jsx";
+import { StudentOverviewModal } from "../components/StudentOverviewModal.jsx";
 import { BulkStudentProvisioningModal } from "../../shared/components/BulkStudentProvisioningModal.jsx";
 import { deriveStudentAccountState } from "../../shared/services/studentAccountService.js";
 
@@ -595,12 +596,33 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                         </td>
                       ))}
                       <td>
-                        <Button
-                          aria-label={"View " + label}
-                          onClick={() => setPicked(r)}
-                        >
-                          View
-                        </Button>
+                        <div className="actions" style={{ gap: 6, flexWrap: "nowrap" }}>
+                          {page === "students" && (
+                            <Button
+                              aria-label={"Profile " + label}
+                              style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
+                              onClick={() => {
+                                setPicked(r);
+                                setDialog("studentProfile");
+                              }}
+                            >
+                              Profile
+                            </Button>
+                          )}
+                          <Button
+                            aria-label={
+                              (page === "students" ? "Manage " : "View ") + label
+                            }
+                            style={
+                              page === "students"
+                                ? { padding: "5px 10px", fontSize: 12.5, minHeight: 32 }
+                                : undefined
+                            }
+                            onClick={() => setPicked(r)}
+                          >
+                            {page === "students" ? "Manage" : "View"}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -783,6 +805,13 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             onSaved={saved}
           />
         )}
+      {dialog === "studentProfile" && detail && page === "students" && (
+        <StudentOverviewModal
+          db={db}
+          student={detail}
+          onClose={close}
+        />
+      )}
       {dialog === "batch" && <AllocationBatch db={db} onClose={close} />}
       {dialog === "clerkLeave" && <ClerkLeaveForm db={db} onClose={close} />}
       {dialog === "staffEntry" && (
