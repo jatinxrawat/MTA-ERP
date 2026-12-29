@@ -228,9 +228,16 @@ async function open(uid, version) {
   }
   if (account.role === "admin") {
     for (const k of WORKSPACE_COLLECTION_KEYS.filter(
-      (k) => k !== "studentCounters",
+      (k) => k !== "studentCounters" && k !== "portalLinks",
     ))
       rows(k);
+    watch(
+      collection(db, "portalLinks"),
+      (snap) => {
+        data.portalLinks = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      },
+      () => { data.portalLinks = []; },
+    );
     watch(doc(db, "workspaces", SCHOOL_WORKSPACE_ID), (s) =>
       Object.assign(data, s.exists() ? s.data() : {}),
     );
@@ -259,6 +266,13 @@ async function open(uid, version) {
     if (!id) throw Error("School account has no linked profile.");
     if (account.role === "student") {
       if (!account.mustChangePassword) {
+        watch(
+          collection(db, "portalLinks"),
+          (snap) => {
+            data.portalLinks = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          },
+          () => { data.portalLinks = []; },
+        );
         const profile = (
           await getDocFromServer(doc(db, "students", id))
         ).data();
@@ -307,6 +321,13 @@ async function open(uid, version) {
       }
     } else if (account.role === "clerk") {
       single("clerks", id);
+      watch(
+        collection(db, "portalLinks"),
+        (snap) => {
+          data.portalLinks = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.portalLinks = []; },
+      );
       for (const key of new Set([
         ...academic,
         ...(account.permissions || []).flatMap((p) => clerkModules[p] || []),
@@ -314,6 +335,13 @@ async function open(uid, version) {
         rows(key);
     } else if (account.role === "teacher") {
       single("teachers", id);
+      watch(
+        collection(db, "portalLinks"),
+        (snap) => {
+          data.portalLinks = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.portalLinks = []; },
+      );
       // Older rules deny this optional catalogue. Keep the rest of the
       // workspace usable and discard any cached categories on denial.
       watch(

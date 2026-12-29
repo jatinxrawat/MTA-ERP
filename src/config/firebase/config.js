@@ -109,6 +109,7 @@ export const FIRESTORE_COLLECTIONS = Object.freeze({
   STUDENT_DOCUMENTS: "studentDocuments",
   EXAM_SCHEDULES: "examSchedules",
   ID_CARD_HISTORY: "idCardHistory",
+  PORTAL_LINKS: "portalLinks",
   APPROVAL_REQUESTS: "approvalRequests",
   ASSIGNMENT_SUBMISSIONS: "assignmentSubmissions",
   ASSIGNMENT_SUBMISSION_VERSIONS: "assignmentSubmissionVersions",

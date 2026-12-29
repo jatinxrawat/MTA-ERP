@@ -1,6 +1,7 @@
 import { schoolConfiguration } from "../../shared/database/defaults.js";
 import { useState } from "react";
 import AccountSecuritySection from "@/shared/components/auth/AccountSecuritySection.jsx";
+import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, ShieldCheck, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { authService } from "../../shared/services/authService.js";
@@ -242,6 +243,7 @@ export function Settings({ db, account }) {
           </form>
         </div>
       </Panel>
+      <WhatsAppLinksManager db={db} />
     </>
   );
 }

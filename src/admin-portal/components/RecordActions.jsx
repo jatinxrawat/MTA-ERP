@@ -13,6 +13,7 @@ import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
   saveRecord,
   archiveRecord,
+  deleteStudent,
   deleteTeacher,
   manageAccount,
   review,
@@ -49,6 +50,11 @@ const friendly = (s) =>
 const hidden = new Set([
   "id",
   "photo",
+  "photoId",
+  "photoProvider",
+  "photoUpdatedAt",
+  "photoUpdatedBy",
+  "requireMobile",
   "verifier",
   "salt",
   "readBy",
@@ -57,11 +63,12 @@ const hidden = new Set([
   "isSimulated",
   "recoveryEmailVerified",
 ]);
-export function Details({ db, row }) {
+export function Details({ db, row, extraHidden = [] }) {
+  const skip = new Set(extraHidden);
   return (
     <dl className="admin-details">
       {Object.entries(row)
-        .filter(([k, v]) => !hidden.has(k) && v !== "" && v != null)
+        .filter(([k, v]) => !hidden.has(k) && !skip.has(k) && v !== "" && v != null)
         .map(([k, v]) => (
           <div key={k}>
             <dt>{friendly(k)}</dt>
@@ -200,7 +207,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
           )}
         {(key === "users" || account) && (
           <>
-            {row.role !== "admin" && (
+            {row.role !== "admin" && page !== "students" && (
               <Button onClick={() => onAction("account")}>
                 Manage account
               </Button>
@@ -212,7 +219,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             )}
           </>
         )}
-        {canEdit && (
+        {canEdit && page !== "students" && (
           <Button onClick={() => onAction("archive")}>Archive</Button>
         )}
         {page === "teachers" && (
@@ -225,6 +232,18 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             }}
           >
             Delete teacher
+          </Button>
+        )}
+        {page === "students" && (
+          <Button
+            onClick={() => onAction("deleteStudent")}
+            style={{
+              borderColor: "#dc2626",
+              color: "#dc2626",
+              background: "transparent",
+            }}
+          >
+            Delete student
           </Button>
         )}
         {page === "students" && (
@@ -249,7 +268,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
           </Button>
         )}
       </div>
-      {tabs && (
+      {tabs && key !== "students" && (
         <label className="field">
           <span>Detail section</span>
           <select value={tab} onChange={(e) => setTab(e.target.value)}>
@@ -266,7 +285,15 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
       )}
       {!sub || sub === "profile" ? (
         <>
-          <Details {...{ db, row }} />
+          <Details
+            db={db}
+            row={row}
+            extraHidden={
+              key === "students"
+                ? ["roll", "role", "status", "createdAt", "admission"]
+                : []
+            }
+          />
           {key === "students" && (
             <div style={{ marginTop: 14 }}>
               <StudentAccountManagementPanel
@@ -299,7 +326,6 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
       ) : (
         <p className="muted">No records in this section.</p>
       )}
-      {key === "students" && <Results db={db} student={row} />}
       {key === "examinations" && (
         <>
           <Results db={db} exam={row} />
@@ -347,7 +373,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             ))}
         </details>
       )}
-      {key !== "auditLogs" && (
+      {key !== "auditLogs" && key !== "students" && (
         <details className="record-fold">
           <summary>Record history</summary>
           {db.auditLogs
@@ -388,6 +414,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     review: "Review submission",
     archive: "Archive record",
     delete: "Delete teacher",
+    deleteStudent: "Delete student",
     correct: "Correct attendance",
     account: "Manage account",
     reset: "Reset account credentials",
@@ -403,6 +430,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       let result;
       if (action === "archive") await archiveRecord(type, row.id, reason);
       if (action === "delete") await deleteTeacher(row.id, reason);
+      if (action === "deleteStudent") await deleteStudent(row.id, reason);
       if (action === "review")
         await review(type, row.id, decision, reason, { status, ...times });
       if (action === "correct")
@@ -639,11 +667,18 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             ERP. They will immediately lose portal access.
           </p>
         )}
+        {action === "deleteStudent" && (
+          <p className="error" style={{ margin: 0 }}>
+            This permanently removes <strong>{row.name}</strong>, their login
+            account record, username mapping, enrollment, and guardian links
+            from the ERP. They will immediately lose portal access.
+          </p>
+        )}
         <Field
           label={
             action === "review"
               ? "Review remarks"
-              : action === "delete"
+              : action === "delete" || action === "deleteStudent"
                 ? "Reason for deletion"
                 : "Reason for change"
           }

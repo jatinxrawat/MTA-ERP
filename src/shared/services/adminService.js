@@ -38,7 +38,10 @@ import {
   normalizeStudentMobile,
   studentIdToAuthEmail,
 } from "../utils/studentId.js";
-import { generateTemporaryPassword } from "../utils/passwordPolicy.js";
+import {
+  generateStudentTemporaryPassword,
+  generateTemporaryPassword,
+} from "../utils/passwordPolicy.js";
 
 export function readAdminWorkspace() {
   const db = readDatabase();
@@ -150,11 +153,13 @@ async function account(db, role, profile, input) {
   const password =
     input.temporaryPassword ||
     (role === "student"
-      ? generateTemporaryPassword(14)
+      ? generateStudentTemporaryPassword(profile.name)
       : "Mta-" + uid().slice(0, 12));
   check(
-    password.length >= 8,
-    "Use at least eight characters for the temporary password.",
+    password.length >= (role === "student" ? 6 : 8),
+    role === "student"
+      ? "Use at least six characters for the temporary password."
+      : "Use at least eight characters for the temporary password.",
   );
   const salt = uid(),
     isInactive = input.accountStatus === "Inactive",
@@ -306,7 +311,7 @@ export async function registerPerson(role, input) {
     const tempPassword =
       nextInput.temporaryPassword ||
       (role === "student"
-        ? generateTemporaryPassword(14)
+        ? generateStudentTemporaryPassword(nextInput.name)
         : "Mta-" + uid().slice(0, 12));
     const normalizedMobile = normalizeStudentMobile(
       nextInput.phone || nextInput.mobile || nextInput.loginId || "",
@@ -403,7 +408,10 @@ export async function registerPerson(role, input) {
       profile.provisioningStatus = "Provisioned";
       profile.accountStatus =
         nextInput.accountStatus === "Inactive" ? "Disabled" : "Active";
-      profile.createdBy = actor.userId;
+      profile.createdBy =
+        actor.name ||
+        db.users.find((u) => u.id === actor.userId)?.name ||
+        actor.userId;
       enrol(db, profile, input);
       if (input.guardianName || input.phone)
         db.guardianRelationships.push({
@@ -1315,6 +1323,79 @@ export async function deleteTeacher(id, reason) {
     }
     const keys = new Set(
       [removedUser?.loginId, removedTeacher?.employeeId]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
+    );
+    for (const loginKey of keys) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "usernames", loginKey)).catch(() => {}),
+      );
+    }
+    await Promise.all(cleanups);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mta-workspace-change"));
+    }
+  }
+}
+
+export async function deleteStudent(id, reason) {
+  let removedUser = null;
+  let removedStudent = null;
+  let removedEnrollmentIds = [];
+  let removedGuardianIds = [];
+  await transaction((db) => {
+    const actor = requireAdmin(db);
+    check(reason?.trim(), "Enter a reason to delete this student.");
+    const student = ref(db, "students", id);
+    removedStudent = { ...student };
+    removedUser =
+      db.users.find((u) => u.profileId === id && u.role === "student") || null;
+    removedEnrollmentIds = (db.studentEnrollments || [])
+      .filter((e) => e.studentId === id)
+      .map((e) => e.id);
+    removedGuardianIds = (db.guardianRelationships || [])
+      .filter((g) => g.studentId === id)
+      .map((g) => g.id);
+
+    db.students = db.students.filter((s) => s.id !== id);
+    db.users = db.users.filter(
+      (u) => !(u.profileId === id && u.role === "student"),
+    );
+    db.studentEnrollments = (db.studentEnrollments || []).filter(
+      (e) => e.studentId !== id,
+    );
+    db.guardianRelationships = (db.guardianRelationships || []).filter(
+      (g) => g.studentId !== id,
+    );
+
+    audit(
+      db,
+      actor,
+      "Deleted student",
+      "students",
+      id,
+      removedStudent,
+      null,
+      reason.trim(),
+    );
+  });
+
+  if (isFirebaseConfigured()) {
+    const firestore = getFirestoreDb();
+    const cleanups = [
+      deleteDoc(doc(firestore, "students", id)),
+      ...removedEnrollmentIds.map((eid) =>
+        deleteDoc(doc(firestore, "studentEnrollments", eid)).catch(() => {}),
+      ),
+      ...removedGuardianIds.map((gid) =>
+        deleteDoc(doc(firestore, "guardianRelationships", gid)).catch(() => {}),
+      ),
+    ];
+    if (removedUser?.id) {
+      cleanups.push(deleteDoc(doc(firestore, "users", removedUser.id)));
+    }
+    const keys = new Set(
+      [removedUser?.loginId, removedStudent?.studentId, removedStudent?.admission]
         .map((v) => String(v || "").trim().toLowerCase())
         .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
     );

@@ -86,6 +86,7 @@ const EMPTY_COLLECTIONS = [
   "lessonPlans",
   "auditLogs",
   "activity",
+  "portalLinks",
 ];
 
 function migrate(data) {
@@ -192,6 +193,7 @@ export function readDatabase() {
     saved.teacherSalarySettings ??= [];
     saved.teacherLeaveExceptions ??= [];
     saved.payrollEstimates ??= [];
+    saved.portalLinks ??= [];
     if (
       saved.examinationSchema === 1 &&
       saved.clerkSchema === 1 &&

@@ -121,7 +121,7 @@ function ClerkWorkspaceRoutes() {
         <Route path="reports" element={guard("reports.export", <ReportsPage workspace={workspace} />)} />
         <Route path="activity" element={<MyActivityPage workspace={workspace} />} />
         <Route path="profile" element={<ClerkProfilePage workspace={workspace} />} />
-        <Route path="settings" element={<ClerkSettingsPage />} />
+        <Route path="settings" element={<ClerkSettingsPage workspace={workspace} />} />
 
         <Route path="*" element={<Navigate to="/clerk/dashboard" replace />} />
       </Routes>

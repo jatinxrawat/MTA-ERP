@@ -206,6 +206,7 @@ function project(db, id) {
     ),
     leaveTypes: (db.leaveTypes || []).filter((r) => active(r) && r.status !== "Archived"),
     messageTemplates: db.messageTemplates,
+    portalLinks: db.portalLinks || [],
     preferences: { ...defaultPreferences, ...db.teacherPreferences[id] },
     academicEvents: db.academicEvents.filter(
       (r) =>

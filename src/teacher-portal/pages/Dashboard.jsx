@@ -44,6 +44,7 @@ import {
   EmptyState,
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
+import { WhatsAppJoinBanner } from "../../shared/components/WhatsAppJoinBanner.jsx";
 import {
   today,
   displayDate,
@@ -326,6 +327,8 @@ export default function Dashboard() {
         </div>
         <img src={ASSETS.campus} alt="" />
       </section>
+
+      <WhatsAppJoinBanner db={db} audience="teacher" />
 
       <div className="stats-grid">
         {stats.map(([Icon, label, value, to, tone]) => (

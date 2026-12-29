@@ -7,7 +7,7 @@ import {
   normalizeStudentMobile,
   studentIdToAuthEmail,
 } from "../utils/studentId.js";
-import { generateTemporaryPassword } from "../utils/passwordPolicy.js";
+import { generateStudentTemporaryPassword } from "../utils/passwordPolicy.js";
 import { today } from "../utils/dates.js";
 
 const stamp = () => new Date().toISOString();
@@ -182,7 +182,11 @@ async function createStudentInternal(db, actor, input) {
     photo: input.photo || "/crest.svg",
     status: "Active",
     createdAt: stamp(),
-    createdBy: actor.userId,
+    createdBy:
+      actor.name ||
+      db.clerks?.find((c) => c.id === actor.clerkProfileId)?.name ||
+      db.users.find((u) => u.id === actor.userId)?.name ||
+      actor.userId,
     registeredByClerkId: actor.clerkProfileId,
   };
 
@@ -206,7 +210,7 @@ async function createStudentInternal(db, actor, input) {
 
   const loginId = student.studentId || student.admission;
   const salt = uid();
-  const tempPw = input.temporaryPassword || generateTemporaryPassword(14);
+  const tempPw = input.temporaryPassword || generateStudentTemporaryPassword(student.name);
   const userId = input.authUid || uid();
   db.users.push({
     id: userId,
@@ -308,7 +312,7 @@ export async function createStudentViaClerk(input) {
       isValidStudentMobile(normalizedMobile),
       "Enter a valid student mobile number (this is used as their unique Student ID).",
     );
-    const tempPw = nextInput.temporaryPassword || generateTemporaryPassword(14);
+    const tempPw = nextInput.temporaryPassword || generateStudentTemporaryPassword(nextInput.name);
     const createdAuth = await provisionFirebaseAuthUser({
       email: studentIdToAuthEmail(normalizedMobile),
       password: tempPw,

@@ -7,6 +7,7 @@ import { Button, Field, Modal } from "../../shared/components/ui/index.jsx";
 import { today, days } from "../../shared/utils/dates.js";
 import { DEFAULT_SECTIONS } from "../../shared/database/defaults.js";
 import { uploadFiles, uploadImage } from "../../shared/services/fileService.js";
+import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import {
   CLERK_PERMISSION_LABELS,
@@ -33,6 +34,7 @@ import { useToast } from "../../shared/context/ToastContext.jsx";
 
 export function FieldEditor({ spec, form, set, db, role }) {
   const [uploadGroup] = useState(() => crypto.randomUUID());
+  const [cropFile, setCropFile] = useState(null);
   const { key, label, type, required } = spec,
     currency = ["monthlySalary", "basic", "unpaidLeaveRate", "allowances", "deduction"].includes(key),
     leaveDays = ["paidLeaveAllowance", "extraPaidLeave", "paidDays", "workingDays"].includes(key),
@@ -303,6 +305,27 @@ export function FieldEditor({ spec, form, set, db, role }) {
       </fieldset>
     );
   }
+  if (type === "yesno") {
+    const current =
+      String(val || "No").toLowerCase() === "yes" ? "Yes" : "No";
+    return (
+      <fieldset className="wide-field">
+        <legend>{label}</legend>
+        <div className="actions" style={{ gap: 16 }}>
+          {["Yes", "No"].map((opt) => (
+            <label className="check-label" key={opt}>
+              <input
+                type="checkbox"
+                checked={current === opt}
+                onChange={() => set(key, opt)}
+              />
+              {opt}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
   if (type === "checkbox")
     return (
       <label className="check-label">
@@ -316,48 +339,73 @@ export function FieldEditor({ spec, form, set, db, role }) {
     );
   if (type === "photo" || type === "files")
     return (
-      <Field label={label}>
-        <input
-          type="file"
-          disabled={uploading}
-          accept={
-            type === "photo" ? "image/jpeg,image/png,image/webp" : undefined
-          }
-          multiple={type === "files"}
-          onChange={async (e) => {
-            const files = [...e.target.files];
-            e.target.value = "";
-            if (!files.length) return;
-            setUploading(true);
-            try {
-              if (type === "files") {
+      <>
+        <Field label={label}>
+          <input
+            type="file"
+            disabled={uploading}
+            accept={type === "photo" ? "image/*" : undefined}
+            multiple={type === "files"}
+            onChange={async (e) => {
+              const files = [...e.target.files];
+              e.target.value = "";
+              if (!files.length) return;
+              if (type === "photo") {
+                if (!files[0].type.startsWith("image/")) {
+                  notify("Select a valid image photograph.", true);
+                  return;
+                }
+                setCropFile(files[0]);
+                return;
+              }
+              setUploading(true);
+              try {
                 const uploaded = await uploadFiles(files, {
                   folder: "mta-erp/admin", kind:"office", recordId:form.id || uploadGroup,
                 });
                 set(key, uploaded);
-              } else if (isFirebaseConfigured()) {
-                const uploaded = await uploadImage(files[0], {
-                  folder: "mta-erp/profiles",kind:"office",recordId:form.id || uploadGroup,
-                });
-                set(key, uploaded.secureUrl || uploaded.url);
-                notify("Photograph uploaded to Cloudinary");
-              } else {
-                if (files[0].size > 150000)
-                  throw Error(
-                    "Choose a photograph under 150 KB for this local workspace.",
-                  );
-                const reader = new FileReader();
-                reader.onload = () => set(key, reader.result);
-                reader.readAsDataURL(files[0]);
+              } catch (err) {
+                notify(err.message, true);
+              } finally {
+                setUploading(false);
               }
-            } catch (err) {
-              notify(err.message, true);
-            } finally {
-              setUploading(false);
-            }
-          }}
-        />
-      </Field>
+            }}
+          />
+        </Field>
+        {type === "photo" && cropFile && (
+          <ImageCropModal
+            file={cropFile}
+            title={`Crop ${label}`}
+            busy={uploading}
+            onCancel={() => setCropFile(null)}
+            onConfirm={async ({ file: croppedFile, dataUrl }) => {
+              setUploading(true);
+              try {
+                if (
+                  isFirebaseConfigured() &&
+                  readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true"
+                ) {
+                  const uploaded = await uploadImage(croppedFile, {
+                    folder: "mta-erp/profiles",
+                    kind: "office",
+                    recordId: form.id || uploadGroup,
+                  });
+                  set(key, uploaded.secureUrl || uploaded.url);
+                  notify("Photograph cropped & uploaded");
+                } else {
+                  set(key, dataUrl);
+                  notify("Photograph cropped & compressed");
+                }
+                setCropFile(null);
+              } catch (err) {
+                notify(err.message, true);
+              } finally {
+                setUploading(false);
+              }
+            }}
+          />
+        )}
+      </>
     );
   return (
     <Field label={label} wide={type === "textarea"}>
@@ -410,6 +458,7 @@ function defaults(fields, sessionId) {
   const out = { sessionId };
   for (const { key, type, required } of fields) {
     if (Array.isArray(type)) out[key] = type[0];
+    if (type === "yesno") out[key] = "No";
     if (type === "date" && required) out[key] = today();
     if (type === "weekday") out[key] = "1";
     if (type === "workweek") out[key] = [1, 2, 3, 4, 5, 6];
@@ -719,6 +768,7 @@ export function formatValue(db, key, value, type) {
     chapterId: "syllabusChapters",
     syllabusId: "syllabi",
     actorId: "users",
+    createdBy: "users",
     actingTeacherId: "teachers",
     examId: "examinations",
     gradingSchemeId: "gradingSchemes",

@@ -1,4 +1,5 @@
 import { isFirebaseConfigured, callBackend } from "../../config/firebase/index.js";
+import { readEnv } from "../utils/env.js";
 import { uploadPrivateAsset } from "./privateAssets.js";
 import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import { requireAdmin, requireClerk, sessionFor } from "./authService.js";
@@ -27,15 +28,26 @@ function requirePhotoManager(db) {
  */
 export async function updateOfficialStudentPhoto(
   studentId,
-  { blob = null, remove = false, reason = "Updated official student photograph" } = {},
+  { blob = null, dataUrl = "", remove = false, reason = "Updated official student photograph" } = {},
 ) {
   requirePhotoManager(readDatabase());
-  if(isFirebaseConfigured()){
-    const asset=remove ? null : await uploadPrivateAsset(blob,{kind:"student-photo",recordId:studentId});
-    return callBackend("setStudentPhoto",{studentId,assetId:asset?.id||""});
+  const useFunctions =
+    isFirebaseConfigured() && readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true";
+  if (useFunctions) {
+    const asset = remove
+      ? null
+      : await uploadPrivateAsset(blob, {
+          kind: "student-photo",
+          recordId: studentId,
+        });
+    return callBackend("setStudentPhoto", {
+      studentId,
+      assetId: asset?.id || "",
+    });
   }
   let uploadedUrl = "";
   let newStorageKey = "";
+  let provider = "";
 
   if (!remove) {
     if (!blob) throw Error("Choose a cropped student photograph to upload.");
@@ -52,10 +64,17 @@ export async function updateOfficialStudentPhoto(
         folder: "mta-erp/student-photos",
       });
       uploadedUrl = uploaded.secureUrl || uploaded.url;
+      provider = "cloudinary";
+    } else if (isFirebaseConfigured() && dataUrl) {
+      // Compressed cropped JPEG (~20–60 KB) stored directly so it syncs across
+      // devices & portals without requiring deployed Cloud Functions.
+      uploadedUrl = dataUrl;
+      provider = "firestore-inline";
     } else {
       newStorageKey = `student-photo-${studentId}-${uid().slice(0, 8)}`;
       await saveLocalBlob(newStorageKey, blob);
       uploadedUrl = `idb://${newStorageKey}`;
+      provider = "indexeddb";
     }
   }
 
@@ -76,7 +95,7 @@ export async function updateOfficialStudentPhoto(
     } else {
       stu.photo = uploadedUrl;
       stu.photoId = newStorageKey || "";
-      stu.photoProvider = newStorageKey ? "indexeddb" : "cloudinary";
+      stu.photoProvider = provider;
     }
     stu.photoUpdatedAt = new Date().toISOString();
     stu.photoUpdatedBy = actor.role === "admin" ? "Super Admin" : "Office Clerk";

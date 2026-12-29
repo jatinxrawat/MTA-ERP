@@ -570,7 +570,7 @@ export function RegisterStudentPage({ workspace }) {
     classId: db.classes?.[0]?.id || "",
     roll: "",
     feeCategory: "Regular",
-    transport: "",
+    transport: "No",
     assignFeeStructure: true,
     accountStatus: "Active",
   });
@@ -684,16 +684,6 @@ export function RegisterStudentPage({ workspace }) {
                   placeholder="Defaults to Father/Mother if set"
                 />
               </Field>
-              <Field label="Relationship">
-                <select
-                  value={form.relationship}
-                  onChange={(e) => set("relationship", e.target.value)}
-                >
-                  <option value="Father">Father</option>
-                  <option value="Mother">Mother</option>
-                  <option value="Guardian">Guardian</option>
-                </select>
-              </Field>
               <Field label="Student Mobile Number (Unique Student ID) *">
                 <input
                   required
@@ -704,9 +694,9 @@ export function RegisterStudentPage({ workspace }) {
                   placeholder="10-digit mobile e.g. 9810112233"
                 />
               </Field>
-              <Field label="Email Address">
+              <Field label="Email Address (optional)">
                 <input
-                  type="email" required
+                  type="email"
                   value={form.email}
                   onChange={(e) => set("email", e.target.value)}
                 />
@@ -739,25 +729,29 @@ export function RegisterStudentPage({ workspace }) {
                     ))}
                 </select>
               </Field>
-              <Field label="Roll Number (auto if blank)">
-                <input
-                  type="number"
-                  min={1}
-                  value={form.roll}
-                  onChange={(e) => set("roll", e.target.value)}
-                />
-              </Field>
               <Field label="Fee Category">
                 <input
                   value={form.feeCategory}
                   onChange={(e) => set("feeCategory", e.target.value)}
                 />
               </Field>
-              <Field label="Transport / Bus Route">
-                <input
-                  value={form.transport}
-                  onChange={(e) => set("transport", e.target.value)}
-                />
+              <Field label="Transport Requirement">
+                <div className="actions" style={{ gap: 16, paddingTop: 6 }}>
+                  {["Yes", "No"].map((opt) => (
+                    <label className="check-label" key={opt}>
+                      <input
+                        type="checkbox"
+                        checked={
+                          (String(form.transport || "No").toLowerCase() === "yes"
+                            ? "Yes"
+                            : "No") === opt
+                        }
+                        onChange={() => set("transport", opt)}
+                      />
+                      {opt}
+                    </label>
+                  ))}
+                </div>
               </Field>
               <label className="check-label span2">
                 <input

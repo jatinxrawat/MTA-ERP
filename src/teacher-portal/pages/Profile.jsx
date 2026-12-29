@@ -28,7 +28,10 @@ import {
 } from "../../shared/components/ui/index.jsx";
 import { displayDate } from "../../shared/utils/dates.js";
 import { uploadImage } from "../../shared/services/fileService.js";
+import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
 import { isCloudinaryConfigured } from "../../config/cloudinary/index.js";
+import { isFirebaseConfigured } from "../../config/firebase/index.js";
+import { readEnv } from "../../shared/utils/env.js";
 import { useTeacherPortal } from "../hooks/useTeacherPortal.js";
 import { classInfo } from "../utils/records.js";
 import { teacherService } from "../services/teacherService.js";
@@ -42,7 +45,8 @@ export default function Profile() {
     [edit, setEdit] = useState(false),
     [email, setEmail] = useState(displayEmail),
     [phone, setPhone] = useState(displayPhone),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [cropFile, setCropFile] = useState(null);
   return (
     <>
       <PageHeader
@@ -73,27 +77,49 @@ export default function Profile() {
           </span>
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
+            accept="image/*"
             disabled={busy}
             aria-label="Upload profile photo"
-            onChange={async (e) => {
-              const f = e.target.files[0];
+            onChange={(e) => {
+              const f = e.target.files?.[0];
               e.target.value = "";
               if (!f) return;
+              if (!f.type.startsWith("image/")) {
+                notify("Select a valid image file.", true);
+                return;
+              }
+              setCropFile(f);
+            }}
+          />
+        </label>
+        {cropFile && (
+          <ImageCropModal
+            file={cropFile}
+            title="Crop Profile Photograph"
+            busy={busy}
+            onCancel={() => setCropFile(null)}
+            onConfirm={async ({ file: croppedFile, dataUrl }) => {
               setBusy(true);
               try {
-                const uploaded = await uploadImage(f, {
-                  folder: "mta-erp/profiles",
-                });
-                const url = uploaded.secureUrl || uploaded.url;
+                let url = dataUrl;
+                const useFunctions =
+                  isFirebaseConfigured() &&
+                  readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true";
+                if (useFunctions || isCloudinaryConfigured()) {
+                  const uploaded = await uploadImage(croppedFile, {
+                    folder: "mta-erp/profiles",
+                  });
+                  url = uploaded.secureUrl || uploaded.url;
+                }
                 if (!url) throw Error("Choose a supported image.");
                 setPhoto(url);
                 await run(
                   teacherService.updatePhoto(url),
-                  isCloudinaryConfigured()
-                    ? "Profile photo uploaded to Cloudinary"
-                    : "Profile photo updated (local preview)",
+                  useFunctions || isCloudinaryConfigured()
+                    ? "Profile photo uploaded"
+                    : "Profile photo cropped & saved",
                 );
+                setCropFile(null);
               } catch (err) {
                 notify(err.message, true);
               } finally {
@@ -101,7 +127,7 @@ export default function Profile() {
               }
             }}
           />
-        </label>
+        )}
         <div>
           <span className="hero-label">FACULTY PROFILE</span>
           <h2>{t.name}</h2>

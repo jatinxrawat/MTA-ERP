@@ -26,6 +26,15 @@ function randomIndex(max) {
 /**
  * Generates a high-entropy, policy-compliant temporary password using CSPRNG.
  */
+export function generateStudentTemporaryPassword(name, year = 2026) {
+  const first = String(name || "")
+    .trim()
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return `${first || "student"}@${year}`;
+}
+
 export function generateTemporaryPassword(length = 14) {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const lower = "abcdefghijkmnopqrstuvwxyz";

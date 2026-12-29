@@ -70,6 +70,7 @@ service cloud.firestore {
       allow read: if admin() || (student() && profile()==id) || teaches(resource.data.classId) || clerk('students.view') || clerk('students.create') || clerk('fees.view') || clerk('fees.collect');
       allow create: if admin() || clerk('students.create');
       allow update: if (admin() || clerk('students.edit') || clerk('students.transfer')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']);
+      allow delete: if admin();
     }
     match /clerks/{id} { allow read: if admin() || (active() && user().role=='clerk' && profile()==id); }
     function salaryManager() { return admin() || clerk('payroll.manage'); }
@@ -123,6 +124,19 @@ service cloud.firestore {
     }
     match /leaveTypes/{id} {
       allow read: if teacher();
+    }
+    function validWhatsAppUrl(v) {
+      return v is string && (v == '' || v.matches('https://chat\\.whatsapp\\.com/.+') || v.matches('https://wa\\.me/.+') || v.matches('https://(www\\.)?whatsapp\\.com/.+'));
+    }
+    match /portalLinks/{id} {
+      allow read: if active() && passwordSetupComplete();
+      allow create, update: if id == 'whatsapp'
+        && (admin() || clerk('notices.publish'))
+        && request.resource.data.keys().hasOnly(['id','commonUrl','studentUrl','teacherUrl','updatedAt','updatedBy','updatedByRole'])
+        && request.resource.data.id == 'whatsapp'
+        && validWhatsAppUrl(request.resource.data.commonUrl)
+        && validWhatsAppUrl(request.resource.data.studentUrl)
+        && validWhatsAppUrl(request.resource.data.teacherUrl);
     }
     match /academicEvents/{id} {
       allow read: if teacher() && resource.data.category == 'Holidays';

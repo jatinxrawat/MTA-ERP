@@ -84,6 +84,7 @@ export const WORKSPACE_COLLECTION_KEYS = Object.freeze([
   "auditLogs",
   "notifications",
   "activity",
+  "portalLinks",
   "admissionEnquiries",
   "admissionApplications",
   "feeCategories",

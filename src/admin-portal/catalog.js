@@ -422,7 +422,7 @@ const studentAccount = [
 ];
 const studentContact = [
   f("phone", "Student mobile number (unique Student ID)", "tel", true),
-  f("email", "Student account and recovery email", "email", true),
+  f("email", "Student account and recovery email (optional)", "email"),
   f("guardianEmail", "Guardian contact email", "email"),
   f("address", "Address", "textarea"),
   f("emergencyContact", "Emergency contact"),
@@ -485,26 +485,16 @@ export const registration = {
         f("fatherName", "Father’s name"),
         f("motherName", "Mother’s name"),
         f("guardianName", "Guardian name"),
-        f("relationship", "Relationship"),
         ...studentContact,
       ],
     ],
     [
-      "Academic placement",
+      "Academic placement & details",
       [
         session,
         cls,
-        f("roll", "Roll number", "number"),
-        f("electiveIds", "Optional subjects", "subjectChoices"),
-      ],
-    ],
-    [
-      "Additional information",
-      [
         f("feeCategory", "Fee category"),
-        f("transport", "Transport requirement"),
-        f("emergencyNotes", "Emergency information", "textarea"),
-        f("documents", "Document metadata", "files"),
+        f("transport", "Transport requirement", "yesno"),
       ],
     ],
     ["Login account", studentAccount],

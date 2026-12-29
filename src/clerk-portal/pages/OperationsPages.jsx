@@ -10,6 +10,7 @@ import {
   ThemeToggle,
 } from "../../shared/components/ui/index.jsx";
 import { PasswordForm } from "../../shared/components/PasswordForm.jsx";
+import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
 import {
   generateCertificateViaClerk,
   publishNoticeViaClerk,
@@ -797,12 +798,14 @@ export function ClerkProfilePage({ workspace }) {
   );
 }
 
-export function ClerkSettingsPage() {
+export function ClerkSettingsPage({ workspace }) {
+  const canManageLinks =
+    !workspace?.isPreview && workspace?.can?.("notices.publish");
   return (
     <>
       <PageHeader
         title="Account Preferences & Security"
-        subtitle="Customize theme or change your account password."
+        subtitle="Customize theme, manage school WhatsApp group links, or change your account password."
       />
       <div className="clerk-two-col">
         <Panel title="Appearance">
@@ -817,6 +820,9 @@ export function ClerkSettingsPage() {
           </div>
         </Panel>
       </div>
+      {workspace && (
+        <WhatsAppLinksManager db={workspace.db} readOnly={!canManageLinks} />
+      )}
     </>
   );
 }

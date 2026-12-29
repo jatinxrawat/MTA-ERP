@@ -23,6 +23,7 @@ import {
   resetStudentPassword,
 } from "../services/studentAccountService.js";
 import { displayDate } from "../utils/dates.js";
+import { generateStudentTemporaryPassword } from "../utils/passwordPolicy.js";
 import { useToast } from "../context/ToastContext.jsx";
 
 function formatTimestamp(ts) {
@@ -190,9 +191,14 @@ export function StudentAccountManagementPanel({
           </div>
           {isAdmin && (
             <div>
-              <dt>Firebase Auth UID</dt>
-              <dd style={{ fontFamily: "monospace", fontSize: 12 }}>
-                {student.authUid || user?.uid || "—"}
+              <dt>Password</dt>
+              <dd style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700 }}>
+                {!user
+                  ? "Not Provisioned"
+                  : !user.passwordChangedAt &&
+                      (user.mustChangePassword || user.passwordChangeRequired)
+                    ? generateStudentTemporaryPassword(student.name)
+                    : "Changed by student (use Reset Password)"}
               </dd>
             </div>
           )}

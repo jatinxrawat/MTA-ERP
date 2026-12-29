@@ -108,7 +108,7 @@ test("1–5. Mobile number as unique Student ID, normalization, duplicate guard 
   assert.equal(adminStu.studentId, "9810112233");
   assert.equal(adminStu.loginId, "9810112233");
   assert.ok(adminStu.authUid);
-  assert.ok(adminStu.temporaryPassword.length >= 12);
+  assert.equal(adminStu.temporaryPassword, "aarav@2026");
   assert.equal(authService.getSession().role, "admin");
   assert.equal(authService.getSession().userId, "super-admin");
 
@@ -144,7 +144,7 @@ test("1–5. Mobile number as unique Student ID, normalization, duplicate guard 
     guardianName: "Sunita Second",
   });
   assert.equal(clerkStu.studentId, "9810223344");
-  assert.ok(clerkStu._credentials.temporaryPassword.length >= 12);
+  assert.equal(clerkStu._credentials.temporaryPassword, "diya@2026");
   assert.equal(authService.getSession().role, "clerk");
   assert.equal(authService.getSession().profileId, clerkCanCreateOnly.profileId);
 

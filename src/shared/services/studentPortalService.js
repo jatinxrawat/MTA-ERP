@@ -770,6 +770,7 @@ export function readStudentWorkspace(selectedSessionId = "") {
     notices,
     calendarEvents,
     notifications,
+    portalLinks: db.portalLinks || [],
     preferences,
   };
 }

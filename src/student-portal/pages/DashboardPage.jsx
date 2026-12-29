@@ -10,6 +10,7 @@ import {
   NotebookPen,
 } from "lucide-react";
 import { Panel, StatusBadge, StudentAvatar } from "../../shared/components/ui/index.jsx";
+import { WhatsAppJoinBanner } from "../../shared/components/WhatsAppJoinBanner.jsx";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate, today, weekday } from "../../shared/utils/dates.js";
 
@@ -78,6 +79,8 @@ export default function StudentDashboard({ workspace }) {
         </div>
         <StatusBadge status={student.status} />
       </section>
+
+      <WhatsAppJoinBanner db={workspace} audience="student" />
 
       {workspace.announcements.length > 0 && (
         <Panel title="Class announcements">
