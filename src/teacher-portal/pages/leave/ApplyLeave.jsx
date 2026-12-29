@@ -14,7 +14,8 @@ import {
   SelectInput,
   StatusBadge,
 } from "../../../shared/components/ui/index.jsx";
-import { displayDate, today } from "../../../shared/utils/dates.js";
+import { displayDate, formatMonthYear, today } from "../../../shared/utils/dates.js";
+import { monthlyPaidLeave } from "../../../shared/services/teacherPayroll.js";
 import { uploadFiles } from "../../../shared/services/fileService.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import {
@@ -57,6 +58,7 @@ export default function ApplyLeave() {
     (lt) => lt.id === form.leaveTypeId,
   );
   const balances = computeLeaveBalances(db);
+  const paid = monthlyPaidLeave(db);
   const typeBalance = balances.find((b) => b.leaveType.id === form.leaveTypeId);
 
   const requestedDays = useMemo(
@@ -122,6 +124,12 @@ export default function ApplyLeave() {
         subtitle="Check leave policy balance, affected timetable periods and add class handover notes."
       />
 
+      {paid && (
+        <div className="callout">
+          {formatMonthYear(paid.monthKey)} · {paid.remaining} of {paid.allowance} paid days remaining
+          {paid.published ? " (published payslip)" : " (current estimate)"}
+        </div>
+      )}
       <div className="dashboard-grid">
         <Panel title="Leave application" icon={CalendarDays}>
           <form
@@ -145,11 +153,11 @@ export default function ApplyLeave() {
                 options={(db.leaveTypes || []).map((lt) => [lt.id, lt.name])}
               />
             </Field>
-            <Field label="Available balance">
+            <Field label="Leave type balance (academic session)">
               <input
                 readOnly
                 value={
-                  typeBalance?.available != null
+                  !typeBalance ? "No leave category available" : typeBalance.available != null
                     ? `${typeBalance.available} of ${typeBalance.allocated} days available`
                     : "Policy-based (no fixed balance)"
                 }

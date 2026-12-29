@@ -17,7 +17,8 @@ import {
   StatCard,
   StatusBadge,
 } from "../../../shared/components/ui/index.jsx";
-import { displayDate, today } from "../../../shared/utils/dates.js";
+import { displayDate, formatMonthYear, today } from "../../../shared/utils/dates.js";
+import { monthlyPaidLeave } from "../../../shared/services/teacherPayroll.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import { computeLeaveBalances } from "../../services/leaveService.js";
 
@@ -41,10 +42,7 @@ export default function LeaveOverview() {
   const balances = computeLeaveBalances(db);
   const apps = db.leaveApplications || [];
 
-  const totalAvailable = balances
-    .filter((b) => b.available != null)
-    .reduce((n, b) => n + b.available, 0);
-  const totalUsed = balances.reduce((n, b) => n + b.used, 0);
+  const paid = monthlyPaidLeave(db, dToday);
   const pendingCount = apps.filter((a) =>
     ["Submitted", "Under Review"].includes(a.status),
   ).length;
@@ -70,8 +68,8 @@ export default function LeaveOverview() {
     .sort((a, b) => b.startDate.localeCompare(a.startDate));
 
   const stats = [
-    [CheckCircle2, "Available balance", totalAvailable + "d", "green"],
-    [CalendarDays, "Used leaves", totalUsed + "d", "teal"],
+    [CheckCircle2, "Paid leave remaining", paid ? paid.remaining + "d" : "—", "green"],
+    [CalendarDays, "Paid leave used", paid ? paid.used + "d" : "—", "teal"],
     [Clock3, "Pending applications", pendingCount, "amber"],
     [FileCheck2, "Approved leaves", approvedCount, "blue"],
     [XCircle, "Rejected leaves", rejectedCount, "rose"],
@@ -96,7 +94,26 @@ export default function LeaveOverview() {
         ))}
       </div>
 
-      <Panel title="Leave balances (school policy)" icon={CalendarDays}>
+      <Panel title={`Paid leave · ${formatMonthYear(dToday.slice(0, 7))}`} icon={CalendarDays}>
+        <div className="padded">
+          {paid ? (
+            <>
+              <strong>{paid.remaining} of {paid.allowance} paid days remaining</strong>
+              <p className="muted">
+                {paid.published ? "Published payslip" : "Current estimate"} · {paid.used} paid days used · {paid.unpaid} unpaid days.
+                {" "}The monthly allowance includes extra paid days and is shared across leave types.
+              </p>
+            </>
+          ) : <p>Paid leave information is unavailable for this month.</p>}
+        </div>
+      </Panel>
+
+      <Panel title="Leave balances by type (academic session)" icon={CalendarDays}>
+        <p className="padded muted">
+          {balances.length
+            ? "These limits apply to leave requests. They do not add to your monthly paid days."
+            : "No leave categories are available. Contact the school office to check the leave policy."}
+        </p>
         <div className="leave-balance-grid">
           {balances.map(({ leaveType, allocated, used, pending, available }) => (
             <div className="leave-balance-card" key={leaveType.id}>

@@ -83,6 +83,11 @@ try {
   await page.getByText("Expected net salary", { exact: true }).waitFor();
   await page.getByText("2.5 days", { exact: true }).waitFor();
   assert.match(await page.locator("body").innerText(), /30,000/);
+  await page.goto(base + "teacher/leave");
+  await page.getByText("2.5 of 2.5 paid days remaining", { exact: true }).waitFor();
+  await page.getByText("Casual Leave", { exact: true }).first().waitFor();
+  await page.goto(base + "teacher/leave/apply");
+  await page.getByText(/2\.5 of 2\.5 paid days remaining/).waitFor();
   const month = await page.evaluate(async () => {
     const { authService } = await import("/src/shared/services/authService.js");
     await authService.login("admin", "AdminDemo1", false);
@@ -112,6 +117,8 @@ try {
   assert.match(await page.locator("body").innerText(), /29,880/);
   await page.getByText("View payslip", { exact: true }).click();
   await page.getByText("Other deductions", { exact: true }).waitFor();
+  await page.goto(base + "teacher/leave");
+  await page.getByText(/Published payslip .*0 paid days used/).waitFor();
   assert.deepEqual(errors, []);
   console.log("Clerk registration, settings and teacher salary page passed.");
 } catch (error) {

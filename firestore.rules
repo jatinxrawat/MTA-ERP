@@ -121,6 +121,9 @@ service cloud.firestore {
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
       allow delete: if admin() && resource.data.status == 'Draft';
     }
+    match /leaveTypes/{id} {
+      allow read: if teacher();
+    }
     match /academicEvents/{id} {
       allow read: if teacher() && resource.data.category == 'Holidays';
     }

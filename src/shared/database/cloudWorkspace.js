@@ -149,7 +149,7 @@ async function open(uid, version) {
     ...Object.fromEntries(WORKSPACE_COLLECTION_KEYS.map((k) => [k, []])),
   };
   const jobs = [];
-  function watch(ref, apply) {
+  function watch(ref, apply, onDenied) {
     jobs.push(
       new Promise((resolve, reject) => {
         if (version !== generation) {
@@ -190,6 +190,12 @@ async function open(uid, version) {
             if (active === data) changed();
           },
           (err) => {
+            if (onDenied && err.code === "permission-denied" && version === generation) {
+              onDenied();
+              finishResolve();
+              if (active === data) changed();
+              return;
+            }
             finishReject(err);
             if (version === generation && active === data) {
               closeCloudWorkspace();
@@ -308,6 +314,15 @@ async function open(uid, version) {
         rows(key);
     } else if (account.role === "teacher") {
       single("teachers", id);
+      // Older rules deny this optional catalogue. Keep the rest of the
+      // workspace usable and discard any cached categories on denial.
+      watch(
+        collection(db, "leaveTypes"),
+        (snap) => {
+          data.leaveTypes = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.leaveTypes = []; },
+      );
       rows("payrollRecords", where("teacherId","==",id), where("status","==","Published"));
       rows("academicEvents",where("category","==","Holidays"));
       for (const key of academic) rows(key);

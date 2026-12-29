@@ -204,7 +204,7 @@ function project(db, id) {
           (r) => r.examId === res.examId && r.classId === res.classId,
         ),
     ),
-    leaveTypes: db.leaveTypes,
+    leaveTypes: (db.leaveTypes || []).filter((r) => active(r) && r.status !== "Archived"),
     messageTemplates: db.messageTemplates,
     preferences: { ...defaultPreferences, ...db.teacherPreferences[id] },
     academicEvents: db.academicEvents.filter(

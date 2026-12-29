@@ -141,6 +141,11 @@ test(
       );
     const denied = (promise) =>
       assert.rejects(promise, (e) => e.code === "permission-denied");
+    const category = "leaveTypes/casual";
+    await setDoc(doc(admin, category), { name: "Casual leave" });
+    assert.equal((await getDocsFromServer(collection(teacher, "leaveTypes"))).size, 1);
+    await denied(updateDoc(doc(teacher, category), { annualEntitlement: 99 }));
+    await denied(getDocFromServer(doc(student, category)));
     const salary = {
       id: "t1",
       teacherId: "t1",

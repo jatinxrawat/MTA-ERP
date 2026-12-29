@@ -85,6 +85,7 @@ test("approved leave fills missing elapsed working days, while attendance wins",
 });
 import {
   currentEstimate,
+  monthlyPaidLeave,
   manualDeduction,
   salarySettings,
 } from "../src/shared/services/teacherPayroll.js";
@@ -209,6 +210,36 @@ test("settings, month isolation and manual deductions survive editing", () => {
     null,
   );
 });
+test("leave management shares the payroll allowance even without leave categories", () => {
+  const date = "2026-12-15";
+  const db = {
+    teacherId: "t1",
+    teacherSalarySettings: [
+      { teacherId: "t1", monthlySalary: 28000, paidLeaveAllowance: 4, unpaidLeaveRate: 500 },
+    ],
+    teacherLeaveExceptions: [
+      { teacherId: "t1", monthKey: "2026-12", extraPaidLeave: 1 },
+    ],
+    leaveTypes: [],
+    leaveBalances: [],
+  };
+  assert.equal(monthlyPaidLeave(db, date).remaining, 5);
+  db.leaveBalances.push({ teacherId: "t1", allocated: 12 });
+  db.staffAttendance = [row("2026-12-01", "Half Day")];
+  const estimate = currentEstimate(db, date);
+  assert.equal(monthlyPaidLeave(db, date).remaining, estimate.summary.remainingPaidLeave);
+  assert.equal(monthlyPaidLeave(db, date).used, 0.5);
+  db.payrollRecords = [{
+    teacherId: "t1", monthKey: "2026-12", status: "Published", leaveSummary: estimate.summary,
+  }];
+  db.staffAttendance.push(row("2026-12-02", "Absent"));
+  assert.equal(monthlyPaidLeave(db, date).remaining, 4.5);
+  assert.equal(monthlyPaidLeave(db, date).published, true);
+  assert.equal(monthlyPaidLeave({ ...db, teacherId: "t2" }, date), null);
+  delete db.payrollRecords[0].leaveSummary;
+  assert.equal(monthlyPaidLeave(db, date), null);
+});
+
 test("workspace diff keeps payroll out of shared metadata", () => {
   const keys = [
     "teacherSalarySettings",

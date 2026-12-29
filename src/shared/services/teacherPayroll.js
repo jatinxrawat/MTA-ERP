@@ -202,3 +202,26 @@ export function currentEstimate(db, asOf = today()) {
   if (!inputs.basic) return null;
   return estimateSalary(db, inputs, asOf);
 }
+
+// Leave screens need only days, never salary amounts. Use the same snapshot
+// as Salary & payslips once a statement has been published.
+export function monthlyPaidLeave(db, asOf = today()) {
+  if (!db.teacherId) return null;
+  const monthKey = asOf.slice(0, 7);
+  const published = db.payrollRecords?.find(
+    (r) => r.teacherId === db.teacherId && r.monthKey === monthKey && r.status === "Published",
+  );
+  const summary = published
+    ? published.leaveSummary
+    : currentEstimate(db, asOf)?.summary;
+  if (!summary) return null;
+  const used = summary.leaveDays - summary.unpaidLeaveDays;
+  return {
+    monthKey,
+    published: Boolean(published),
+    remaining: summary.remainingPaidLeave,
+    used,
+    allowance: summary.remainingPaidLeave + used,
+    unpaid: summary.unpaidLeaveDays,
+  };
+}
