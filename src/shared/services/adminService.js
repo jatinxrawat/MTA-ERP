@@ -1339,23 +1339,77 @@ export async function deleteTeacher(id, reason) {
 }
 
 export async function deleteStudent(id, reason) {
-  let removedUser = null;
-  let removedStudent = null;
-  let removedEnrollmentIds = [];
-  let removedGuardianIds = [];
+  if (isFirebaseConfigured()) {
+    const db = readDatabase();
+    const actor = requireAdmin(db);
+    check(reason?.trim(), "Enter a reason to delete this student.");
+    const student = ref(db, "students", id);
+    const removedUser =
+      db.users.find((u) => u.profileId === id && u.role === "student") || null;
+    const removedEnrollmentIds = (db.studentEnrollments || [])
+      .filter((e) => e.studentId === id)
+      .map((e) => e.id);
+    const removedGuardianIds = (db.guardianRelationships || [])
+      .filter((g) => g.studentId === id)
+      .map((g) => g.id);
+
+    const firestore = getFirestoreDb();
+    await deleteDoc(doc(firestore, "students", id));
+
+    const cleanups = [
+      ...removedEnrollmentIds.map((eid) =>
+        deleteDoc(doc(firestore, "studentEnrollments", eid)).catch(() => {}),
+      ),
+      ...removedGuardianIds.map((gid) =>
+        deleteDoc(doc(firestore, "guardianRelationships", gid)).catch(() => {}),
+      ),
+    ];
+    if (removedUser?.id) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "users", removedUser.id)).catch(() => {}),
+      );
+    }
+    const keys = new Set(
+      [removedUser?.loginId, student?.studentId, student?.admission]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
+    );
+    for (const loginKey of keys) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "usernames", loginKey)).catch(() => {}),
+      );
+    }
+    const auditId = uid();
+    cleanups.push(
+      setDoc(doc(firestore, "auditLogs", auditId), {
+        id: auditId,
+        actorId: actor.userId,
+        actingTeacherId: actor.actingTeacherId || null,
+        action: "Deleted student",
+        entityType: "students",
+        entityId: id,
+        timestamp: new Date().toISOString(),
+        previous: {
+          name: student.name || "",
+          studentId: student.studentId || "",
+          admission: student.admission || "",
+        },
+        updated: null,
+        reason: reason.trim(),
+      }).catch(() => {}),
+    );
+    await Promise.all(cleanups);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mta-workspace-change"));
+    }
+    return;
+  }
+
   await transaction((db) => {
     const actor = requireAdmin(db);
     check(reason?.trim(), "Enter a reason to delete this student.");
     const student = ref(db, "students", id);
-    removedStudent = { ...student };
-    removedUser =
-      db.users.find((u) => u.profileId === id && u.role === "student") || null;
-    removedEnrollmentIds = (db.studentEnrollments || [])
-      .filter((e) => e.studentId === id)
-      .map((e) => e.id);
-    removedGuardianIds = (db.guardianRelationships || [])
-      .filter((g) => g.studentId === id)
-      .map((g) => g.id);
+    const removedStudent = { ...student };
 
     db.students = db.students.filter((s) => s.id !== id);
     db.users = db.users.filter(
@@ -1379,36 +1433,6 @@ export async function deleteStudent(id, reason) {
       reason.trim(),
     );
   });
-
-  if (isFirebaseConfigured()) {
-    const firestore = getFirestoreDb();
-    const cleanups = [
-      deleteDoc(doc(firestore, "students", id)),
-      ...removedEnrollmentIds.map((eid) =>
-        deleteDoc(doc(firestore, "studentEnrollments", eid)).catch(() => {}),
-      ),
-      ...removedGuardianIds.map((gid) =>
-        deleteDoc(doc(firestore, "guardianRelationships", gid)).catch(() => {}),
-      ),
-    ];
-    if (removedUser?.id) {
-      cleanups.push(deleteDoc(doc(firestore, "users", removedUser.id)));
-    }
-    const keys = new Set(
-      [removedUser?.loginId, removedStudent?.studentId, removedStudent?.admission]
-        .map((v) => String(v || "").trim().toLowerCase())
-        .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
-    );
-    for (const loginKey of keys) {
-      cleanups.push(
-        deleteDoc(doc(firestore, "usernames", loginKey)).catch(() => {}),
-      );
-    }
-    await Promise.all(cleanups);
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("mta-workspace-change"));
-    }
-  }
 }
 export const approvalTypes = {
   tasks: "Task",

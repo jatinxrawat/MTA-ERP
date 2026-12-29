@@ -6,6 +6,7 @@ import {
   getFirebaseAuth,
   isFirebaseConfigured,
 } from "../../config/firebase/index.js";
+import { readEnv } from "../utils/env.js";
 import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import {
   requireAdmin,
@@ -93,7 +94,7 @@ function requireAdminOrPermittedClerk(db, clerkPermission) {
  */
 export async function resetStudentPassword(
   studentProfileId,
-  { reason = "", identityVerified = false } = {},
+  { reason = "", identityVerified = false, newPassword = "" } = {},
 ) {
   check(identityVerified === true, "Confirm student or guardian identity verification first.");
   check(String(reason || "").trim().length >= 3, "Enter a brief audit reason for the password reset.");
@@ -104,11 +105,47 @@ export async function resetStudentPassword(
   checkRateLimit(rateKey, 8, 15 * 60 * 1000);
   recordRateLimitAttempt(rateKey, 15 * 60 * 1000);
 
-  if (isFirebaseConfigured()) return {...await callBackend("adminResetStudentPassword", {
-    profileId: studentProfileId,
-    reason: String(reason).trim(),
-    identityVerified: true,
-  }), profileId:studentProfileId,role:"student",studentName:currentDb.students.find(s=>s.id===studentProfileId)?.name};
+  if (isFirebaseConfigured()) {
+    const studentName = currentDb.students.find((s) => s.id === studentProfileId)?.name;
+    if (readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true") {
+      return {
+        ...(await callBackend("adminResetStudentPassword", {
+          profileId: studentProfileId,
+          reason: String(reason).trim(),
+          identityVerified: true,
+        })),
+        profileId: studentProfileId,
+        role: "student",
+        studentName,
+      };
+    }
+    const authUser = getFirebaseAuth()?.currentUser;
+    if (!authUser) throw Error("Sign in to reset student passwords.");
+    const idToken = await authUser.getIdToken();
+    const response = await fetch("/api/reset-student-password", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        profileId: studentProfileId,
+        reason: String(reason).trim(),
+        identityVerified: true,
+        ...(newPassword ? { newPassword } : {}),
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw Error(payload.error || "Failed to reset student password.");
+    }
+    return {
+      ...payload,
+      profileId: studentProfileId,
+      role: "student",
+      studentName,
+    };
+  }
 
   return transaction(async (db) => {
     const actor = requireAdminOrPermittedClerk(db, "students.resetPassword");

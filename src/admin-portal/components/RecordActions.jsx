@@ -27,6 +27,7 @@ import {
   publishResults,
   correctMark,
 } from "../../shared/services/adminService.js";
+import { resetStudentPassword } from "../../shared/services/studentAccountService.js";
 import {
   CLERK_PERMISSION_LABELS,
   DEFAULT_CLERK_PERMISSIONS,
@@ -440,8 +441,20 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
           { status, studentId: student, ...times },
           reason,
         );
-      if (action === "reset")
-        result = await manageAccount(u.id, "reset", password, reason);
+      if (action === "reset") {
+        if (page === "students" || u.role === "student") {
+          result = await resetStudentPassword(
+            page === "students" ? row.id : u.profileId,
+            {
+              reason,
+              identityVerified: true,
+              newPassword: password || "",
+            },
+          );
+        } else {
+          result = await manageAccount(u.id, "reset", password, reason);
+        }
+      }
       if (action === "account")
         await updateAccount(u.id, { permissions, status, role, monthlySalary }, reason);
       if (action === "provision")
@@ -457,6 +470,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       onSaved(result);
     } catch (e) {
       setError(e.message);
+      notify(e.message, true);
     } finally {
       setBusy(false);
     }
