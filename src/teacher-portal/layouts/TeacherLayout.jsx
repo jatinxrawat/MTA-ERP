@@ -465,9 +465,6 @@ export function TeacherLayout() {
   const close = () => open("");
   return (
     <div className={"shell " + (compact ? "collapsed" : "")}>
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
       <aside className="sidebar">
         <Sidebar
           collapse={compact}

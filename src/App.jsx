@@ -2,6 +2,7 @@ import { AuthProvider } from "@/shared/context/AuthContext.jsx";
 import { ThemeProvider } from "@/shared/context/ThemeContext.jsx";
 import { ToastProvider } from "@/shared/context/ToastContext.jsx";
 import { Toast } from "@/shared/components/ui/index.jsx";
+import OverscrollStrip from "@/shared/components/OverscrollStrip.jsx";
 import AppRoutes from "./routes/AppRoutes.jsx";
 
 export default function App() {
@@ -9,7 +10,9 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <ToastProvider>
-          <AppRoutes />
+          <OverscrollStrip>
+            <AppRoutes />
+          </OverscrollStrip>
           <Toast />
         </ToastProvider>
       </AuthProvider>

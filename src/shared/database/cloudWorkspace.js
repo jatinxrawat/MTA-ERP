@@ -1,6 +1,7 @@
 import {
   collection,
   doc,
+  getDoc,
   getDocFromServer,
   onSnapshot,
   query,
@@ -138,7 +139,11 @@ const clerkModules = {
 async function open(uid, version) {
   const db = getFirestoreDb(),
     own = doc(db, "users", uid);
-  const account = (await getDocFromServer(own)).data();
+  let accountSnap = await getDoc(own).catch(() => null);
+  if (!accountSnap?.exists()) {
+    accountSnap = await getDocFromServer(own);
+  }
+  const account = accountSnap.data();
   if (account?.status !== "Active" || account.accountStatus === "Disabled")
     throw Error("School account is unavailable.");
   const data = {
@@ -173,7 +178,7 @@ async function open(uid, version) {
         };
         const timer = setTimeout(() => {
           finishResolve();
-        }, 8000);
+        }, 1500);
         const stop = onSnapshot(
           ref,
           { includeMetadataChanges: true },
@@ -184,9 +189,9 @@ async function open(uid, version) {
             }
             if (snap.metadata.hasPendingWrites) return;
             apply(snap);
-            if (!snap.metadata.fromCache) {
-              finishResolve();
-            }
+            // Render immediately on first snapshot (cache or server);
+            // live listener continues streaming fresh server updates below.
+            finishResolve();
             if (active === data) changed();
           },
           (err) => {

@@ -189,9 +189,6 @@ function AdminWorkspace() {
     .slice(0, 14);
   return (
     <div className={"admin-shell " + (compact ? "compact" : "")}>
-      <a className="skip" href="#admin-main">
-        Skip to content
-      </a>
       <aside className="admin-rail">
         <AdminNav {...navProps} />
       </aside>
