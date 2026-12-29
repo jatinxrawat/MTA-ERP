@@ -25,15 +25,30 @@ service cloud.firestore {
     function ownSecurityUpdate(id) {
       return request.auth != null
         && request.auth.uid == id
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['loginId','authEmail','googleLinked','googleEmail','googleProviderUid','recoveryEmail','googleLinkedAt','passwordChangedAt','updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['loginId','googleLinked','googleEmail','googleProviderUid','recoveryEmail','googleLinkedAt','passwordChangedAt','updatedAt']);
+    }
+    match /usernames/{loginId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if (request.auth != null
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.authEmail == request.auth.token.email
+          && request.resource.data.loginId == loginId)
+        || (admin() && request.resource.data.loginId == loginId && request.resource.data.uid is string && request.resource.data.authEmail is string)
+        || (clerk('students.create') && request.resource.data.loginId == loginId && request.resource.data.uid is string && request.resource.data.authEmail is string);
+      allow update: if admin() && request.resource.data.loginId == loginId;
+      allow delete: if (request.auth != null
+          && resource.data.uid == request.auth.uid)
+        || admin();
     }
     match /users/{id} {
       allow read: if request.auth != null && (request.auth.uid == id || admin());
       allow create: if (bootstrapping() && request.auth.uid == id && request.resource.data.role == 'admin')
         || admin()
         || (clerk('students.create') && request.resource.data.role == 'student');
-      allow update: if (admin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','uid','authUid','profileId','studentId','loginId','email','salt','verifier','role']))
+      allow update: if (admin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','uid','authUid','profileId','studentId','loginId','authEmail','email','salt','verifier','role','permissions']))
         || ownSecurityUpdate(id);
+      allow delete: if admin() && resource.data.role != 'admin';
     }
     match /teacherAccess/{id} {
       allow read: if admin() || (teacher() && profile()==id);

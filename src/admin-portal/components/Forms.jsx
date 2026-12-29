@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Check, Copy, Plus, ChevronLeft } from "lucide-react";
+import { ClassFormModal } from "./ClassFormModal.jsx";
 import { Button, Field, Modal } from "../../shared/components/ui/index.jsx";
 import { today, days } from "../../shared/utils/dates.js";
+import { DEFAULT_SECTIONS } from "../../shared/database/defaults.js";
 import { uploadFiles, uploadImage } from "../../shared/services/fileService.js";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import {
@@ -43,7 +45,18 @@ export function FieldEditor({ spec, form, set, db, role }) {
     { notify } = useToast();
   if (typeof type === "string" && type.startsWith("@")) {
     const table = type.slice(1);
-    const rows = db[table]
+    const sourceRows =
+      table === "sections"
+        ? [
+            ...(db.sections || []),
+            ...DEFAULT_SECTIONS.filter(
+              (ds) => !(db.sections || []).some((s) => s.id === ds.id),
+            ),
+          ].sort((a, b) =>
+            String(a.name || "").localeCompare(String(b.name || "")),
+          )
+        : db[table];
+    const rows = sourceRows
       .filter((r) => r.status !== "Archived" || r.id === val)
       .filter(
         (r) =>
@@ -453,6 +466,13 @@ export function Credentials({ data, onClose, onViewProfile, onRegisterAnother })
   );
 }
 export function RecordForm({ page, db, sessionId, row, onClose, onSaved }) {
+  if (page === "classes") {
+    return <ClassFormModal {...{ db, sessionId, row, onClose, onSaved }} />;
+  }
+  return <GenericRecordForm {...{ page, db, sessionId, row, onClose, onSaved }} />;
+}
+
+function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
   const person = roleFor[page],
     type = collections[page];
   const steps = person

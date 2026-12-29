@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   CalendarRange,
   School,
-  Layers3,
   BookOpen,
   Network,
   CalendarClock,
@@ -56,7 +55,6 @@ export const groups = [
     [
       ["academic-sessions", "Academic sessions", CalendarRange],
       ["classes", "Classes", School],
-      ["sections", "Sections", Layers3],
       ["subjects", "Subjects", BookOpen],
       ["teacher-allocation", "Teacher allocation", Network],
       ["timetable", "Timetable", CalendarClock],

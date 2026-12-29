@@ -185,12 +185,7 @@ export function Settings({ db, account }) {
   const { notify } = useToast(),
     [error, setError] = useState("");
   if (account) {
-    return (
-      <>
-        <PageHeader title="Account settings" />
-        <AccountSecuritySection />
-      </>
-    );
+    return <AccountSecuritySection />;
   }
   return (
     <>

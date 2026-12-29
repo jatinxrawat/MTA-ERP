@@ -1,4 +1,5 @@
 import {PasswordForm} from "../../shared/components/PasswordForm.jsx";
+import { useAuth } from "../../shared/context/AuthContext.jsx";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -51,13 +52,59 @@ export default function Profile() {
         </Link>
       </PageHeader>
       <div className="profile-banner">
-        <img src={photo || t.photo} alt={t.name} />
+        <label
+          className="profile-avatar-upload"
+          data-busy={busy ? "true" : undefined}
+          title={busy ? "Uploading photo…" : "Change profile photo"}
+        >
+          <img
+            src={photo || t.photo || "/crest.svg"}
+            alt={t.name}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = "/crest.svg";
+            }}
+          />
+          <span className="profile-avatar-badge" aria-hidden="true">
+            <Camera size={14} />
+          </span>
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif"
+            disabled={busy}
+            aria-label="Upload profile photo"
+            onChange={async (e) => {
+              const f = e.target.files[0];
+              e.target.value = "";
+              if (!f) return;
+              setBusy(true);
+              try {
+                const uploaded = await uploadImage(f, {
+                  folder: "mta-erp/profiles",
+                });
+                const url = uploaded.secureUrl || uploaded.url;
+                if (!url) throw Error("Choose a supported image.");
+                setPhoto(url);
+                await run(
+                  teacherService.updatePhoto(url),
+                  isCloudinaryConfigured()
+                    ? "Profile photo uploaded to Cloudinary"
+                    : "Profile photo updated (local preview)",
+                );
+              } catch (err) {
+                notify(err.message, true);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+        </label>
         <div>
           <span className="hero-label">FACULTY PROFILE</span>
           <h2>{t.name}</h2>
-          <p>{t.designation}</p>
+          {t.designation && <p>{t.designation}</p>}
           <small>
-            {t.employeeId} · {t.department}
+            {[t.employeeId, t.department].filter(Boolean).join(" · ")}
           </small>
         </div>
       </div>
@@ -118,48 +165,6 @@ export default function Profile() {
                 <dd>{t.phone}</dd>
               </div>
             </dl>
-          </Panel>
-          <Panel title="Profile photograph" icon={Camera}>
-            <div className="padded">
-              <label className="file-pick">
-                <Camera size={16} />
-                {busy ? "Uploading image…" : "Upload profile image"}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  disabled={busy}
-                  onChange={async (e) => {
-                    const f = e.target.files[0];
-                    e.target.value = "";
-                    if (!f) return;
-                    setBusy(true);
-                    try {
-                      const uploaded = await uploadImage(f, {
-                        folder: "mta-erp/profiles",
-                      });
-                      const url = uploaded.secureUrl || uploaded.url;
-                      if (!url) throw Error("Choose a supported image.");
-                      setPhoto(url);
-                      await run(
-                        teacherService.updatePhoto(url),
-                        isCloudinaryConfigured()
-                          ? "Profile image uploaded to Cloudinary"
-                          : "Profile image preview updated",
-                      );
-                    } catch (err) {
-                      notify(err.message, true);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                />
-              </label>
-              <small>
-                {isCloudinaryConfigured()
-                  ? "Images are uploaded to Cloudinary and saved to your profile."
-                  : "Local preview for this session. Configure Cloudinary in .env.local for permanent uploads."}
-              </small>
-            </div>
           </Panel>
         </div>
         <Panel title="Teaching assignments" icon={BookOpen}>
@@ -222,6 +227,7 @@ export default function Profile() {
 
 export function Settings() {
   const { db, run, theme, setTheme } = useTeacherPortal(),
+    { session } = useAuth(),
     [params, setParams] = useSearchParams();
   const teacher = db.teachers[0] || { name: "Teacher", employeeId: "", email: "", phone: "" };
 
@@ -325,8 +331,7 @@ export function Settings() {
             <h3>Active session</h3>
             <small>
               Signed in as {teacher.name} ({teacher.employeeId}) · Session{" "}
-              {db.academicSessions[0]?.name || "Current"}. Sign-in is stored locally until
-              Firebase Auth is connected.
+              {db.academicSessions[0]?.name || "Current"}
             </small>
           </div>
           <Button icon={KeyRound} onClick={() => setParams({ password: "1" })}>
@@ -335,9 +340,23 @@ export function Settings() {
         </div>
         <div className="setting-row">
           <div>
+            <h3>Connected Google account</h3>
+            <small>
+              {session?.googleLinked
+                ? session.googleEmail || "Google recovery account linked"
+                : "Not linked yet"}
+            </small>
+          </div>
+          <Link className="text-btn" to="/google-setup">
+            {session?.googleLinked ? "Manage" : "Link Google"}
+          </Link>
+        </div>
+        <div className="setting-row">
+          <div>
             <h3>Personal contact information</h3>
             <small>
-              {teacher.email} · {teacher.phone}
+              {[teacher.email, teacher.phone].filter(Boolean).join(" · ") ||
+                "Not added yet"}
             </small>
           </div>
           <Link className="text-btn" to="/teacher/profile">

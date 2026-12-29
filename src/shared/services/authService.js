@@ -12,7 +12,7 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   updatePassword,
-  updateEmail,
+  unlink,
   GoogleAuthProvider,
   linkWithPopup,
   linkWithRedirect,
@@ -23,7 +23,9 @@ import {
 import { getApps, initializeApp } from "firebase/app";
 import {
   doc,
+  getDoc,
   getDocFromServer,
+  runTransaction,
   serverTimestamp,
   setDoc,
 } from "firebase/firestore";
@@ -66,6 +68,69 @@ export const isBootstrappingAdmin = () => bootstrappingAdmin;
 const contextKey = "mta.portal.context";
 const isCloudFunctionsEnabled = () => readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true";
 
+const USERNAME_PATTERN = /^[a-z0-9._-]+$/;
+
+export function normalizeUsername(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+export function isValidUsername(value) {
+  const clean = normalizeUsername(value);
+  return clean.length >= 3 && clean.length <= 30 && USERNAME_PATTERN.test(clean);
+}
+
+export function humanizeAuthError(err, fallback = "Something went wrong. Please try again.") {
+  const code = err?.code || "";
+  switch (code) {
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+      return "Your current password is incorrect. Please check and try again.";
+    case "auth/weak-password":
+      return "Choose a stronger password (at least 8 characters with letters and numbers).";
+    case "auth/too-many-requests":
+      return "Too many attempts. Please wait a few minutes and try again.";
+    case "auth/requires-recent-login":
+      return "For security, please sign out and sign back in before trying again.";
+    case "auth/network-request-failed":
+      return "Network error. Check your internet connection and try again.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google sign-in popup. Redirecting instead…";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in was cancelled. No changes were made.";
+    case "auth/credential-already-in-use":
+    case "auth/account-exists-with-different-credential":
+      return "This Google account is already linked to another ERP account. Choose a different Google account.";
+    case "auth/provider-already-linked":
+      return "A Google account is already linked. Use “Change account” to replace it.";
+    case "permission-denied":
+      return "Permission denied. Please refresh the page or sign in again.";
+    default:
+      return err?.message || fallback;
+  }
+}
+
+async function ensureUsernameMapping(auth, db, userData) {
+  try {
+    const loginId = normalizeUsername(userData?.loginId);
+    const uidVal = auth?.currentUser?.uid;
+    const authEmail = String(auth?.currentUser?.email || "").trim().toLowerCase();
+    if (!uidVal || !authEmail || !isValidUsername(loginId)) return;
+    const ref = doc(db, "usernames", loginId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: uidVal,
+        authEmail,
+        loginId,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch {
+    // Non-fatal: login fallback still works for legacy accounts.
+  }
+}
+
 function resolveLoginEmailCandidates(identifier) {
   const clean = String(identifier || "").trim();
   if (!clean) return [];
@@ -104,7 +169,26 @@ export async function provisionFirebaseAuthUser({
         displayName: String(displayName).trim(),
       });
     }
-    return { uid: cred.user.uid, email: cred.user.email };
+    return {
+      uid: cred.user.uid,
+      email: cred.user.email,
+      rollback: async () => {
+        try {
+          if (secondaryAuth.currentUser?.uid === cred.user.uid) {
+            await deleteUser(cred.user);
+          }
+        } catch {
+          // Best-effort cleanup
+        }
+      },
+    };
+  } catch (err) {
+    if (err?.code === "auth/email-already-in-use") {
+      throw Error(
+        `A login account for "${String(email).trim().toLowerCase()}" already exists in Firebase Authentication. Use a different login ID / phone, or delete the old account in Firebase Console → Authentication → Users.`,
+      );
+    }
+    throw Error(humanizeAuthError(err, "Could not create login account."));
   } finally {
     await firebaseSignOut(secondaryAuth).catch(() => {});
   }
@@ -299,7 +383,22 @@ export const authService = {
         });
         await signInWithCustomToken(auth, token);
       } else {
-        const candidates = resolveLoginEmailCandidates(identifier);
+        const cleanId = normalizeUsername(identifier);
+        const candidates = [];
+        if (cleanId && !cleanId.includes("@") && isValidUsername(cleanId)) {
+          try {
+            const mapSnap = await getDoc(doc(getFirestoreDb(), "usernames", cleanId));
+            const mappedEmail = mapSnap.exists()
+              ? String(mapSnap.data()?.authEmail || "").trim().toLowerCase()
+              : "";
+            if (mappedEmail) candidates.push(mappedEmail);
+          } catch {
+            // Fall through to legacy candidates if mapping lookup is unavailable.
+          }
+        }
+        for (const candidate of resolveLoginEmailCandidates(identifier)) {
+          if (!candidates.includes(candidate)) candidates.push(candidate);
+        }
         if (!candidates.length || !password) {
           throw Error("Invalid login ID or password.");
         }
@@ -320,7 +419,7 @@ export const authService = {
                 "auth/invalid-email",
               ].includes(err?.code)
             ) {
-              throw err;
+              throw Error(humanizeAuthError(err, "Unable to sign in right now."));
             }
           }
         }
@@ -343,6 +442,7 @@ export const authService = {
           await firebaseSignOut(auth);
           throw Error("Account is inactive or not registered.");
         }
+        await ensureUsernameMapping(auth, getFirestoreDb(), userData);
       }
       await hydrateDatabaseFromFirestore();
       notify();
@@ -522,6 +622,9 @@ export const authService = {
     const preUser = preDb.users.find((x) => x.id === preActor.userId);
     if (!preUser) throw Error("Account record not found.");
 
+    if (oldPassword === newPassword) {
+      throw Error("Choose a new password that differs from your current password.");
+    }
     if (preUser.role === "student") {
       assertPasswordPolicy(newPassword, {
         minLength: 12,
@@ -537,29 +640,33 @@ export const authService = {
       if (!auth.currentUser?.email) {
         throw Error("Sign in to your own account.");
       }
-      const credential = EmailAuthProvider.credential(
-        auth.currentUser.email,
-        oldPassword,
-      );
-      await reauthenticateWithCredential(auth.currentUser, credential);
-      await updatePassword(auth.currentUser, newPassword);
-      if (isCloudFunctionsEnabled()) {
-        await callBackend("recordPasswordChangeMetadata", {});
-      } else {
-        await setDoc(
-          doc(getFirestoreDb(), "users", auth.currentUser.uid),
-          {
-            passwordChangedAt: new Date().toISOString(),
-            mustChangePassword: false,
-            passwordChangeRequired: false,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true },
+      try {
+        const credential = EmailAuthProvider.credential(
+          auth.currentUser.email,
+          oldPassword,
         );
+        await reauthenticateWithCredential(auth.currentUser, credential);
+        await updatePassword(auth.currentUser, newPassword);
+        if (isCloudFunctionsEnabled()) {
+          await callBackend("recordPasswordChangeMetadata", {});
+        } else {
+          await setDoc(
+            doc(getFirestoreDb(), "users", auth.currentUser.uid),
+            {
+              passwordChangedAt: new Date().toISOString(),
+              mustChangePassword: false,
+              passwordChangeRequired: false,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
+        await hydrateDatabaseFromFirestore();
+        notify();
+        return;
+      } catch (err) {
+        throw Error(humanizeAuthError(err, "Could not update your password. Please try again."));
       }
-      await hydrateDatabaseFromFirestore();
-      notify();
-      return;
     }
     const now = new Date().toISOString();
     const token = await transaction(async (db) => {
@@ -593,12 +700,10 @@ export const authService = {
   },
 
   async changeUsername(newUsername, currentPassword) {
-    const clean = String(newUsername || "")
-      .trim()
-      .toLowerCase();
-    if (!clean || clean.length < 3 || !/^[a-z0-9._-]+$/.test(clean)) {
+    const clean = normalizeUsername(newUsername);
+    if (!isValidUsername(clean)) {
       throw Error(
-        "Use at least 3 characters (letters, numbers, dots, hyphens, or underscores).",
+        "Use 3–30 characters: lowercase letters, numbers, dots, hyphens, or underscores.",
       );
     }
     if (!currentPassword) {
@@ -606,32 +711,58 @@ export const authService = {
     }
     if (isFirebaseConfigured()) {
       const auth = getFirebaseAuth();
-      if (!auth.currentUser?.email) {
+      const db = getFirestoreDb();
+      const currentUser = auth.currentUser;
+      if (!currentUser?.email) {
         throw Error("Sign in to your own account.");
       }
-      const credential = EmailAuthProvider.credential(
-        auth.currentUser.email,
-        currentPassword,
-      );
-      await reauthenticateWithCredential(auth.currentUser, credential);
-      const nextEmail = auth.currentUser.email.endsWith("@student.mta.local")
-        ? `${clean}@student.mta.local`
-        : auth.currentUser.email.endsWith("@staff.mta.local")
-          ? `${clean}@staff.mta.local`
-          : `${clean}@mta.local`;
-      await updateEmail(auth.currentUser, nextEmail);
-      await setDoc(
-        doc(getFirestoreDb(), "users", auth.currentUser.uid),
-        {
-          loginId: clean,
-          authEmail: nextEmail,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
-      await hydrateDatabaseFromFirestore();
-      notify();
-      return { ok: true, loginId: clean };
+      const authEmail = String(currentUser.email).trim().toLowerCase();
+      try {
+        const credential = EmailAuthProvider.credential(
+          currentUser.email,
+          currentPassword,
+        );
+        await reauthenticateWithCredential(currentUser, credential);
+        await runTransaction(db, async (tx) => {
+          const userRef = doc(db, "users", currentUser.uid);
+          const userSnap = await tx.get(userRef);
+          if (!userSnap.exists()) {
+            throw Error("Account record not found.");
+          }
+          const userData = userSnap.data() || {};
+          const oldLoginId = normalizeUsername(userData.loginId);
+          if (oldLoginId === clean) {
+            throw Error("That is already your current username.");
+          }
+          const newMapRef = doc(db, "usernames", clean);
+          const newMapSnap = await tx.get(newMapRef);
+          if (newMapSnap.exists() && newMapSnap.data()?.uid !== currentUser.uid) {
+            throw Error("That username is already taken. Choose another one.");
+          }
+          if (oldLoginId && oldLoginId !== clean && isValidUsername(oldLoginId)) {
+            const oldMapRef = doc(db, "usernames", oldLoginId);
+            const oldMapSnap = await tx.get(oldMapRef);
+            if (oldMapSnap.exists() && oldMapSnap.data()?.uid === currentUser.uid) {
+              tx.delete(oldMapRef);
+            }
+          }
+          tx.set(newMapRef, {
+            uid: currentUser.uid,
+            authEmail,
+            loginId: clean,
+            updatedAt: serverTimestamp(),
+          });
+          tx.update(userRef, {
+            loginId: clean,
+            updatedAt: serverTimestamp(),
+          });
+        });
+        await hydrateDatabaseFromFirestore();
+        notify();
+        return { ok: true, loginId: clean };
+      } catch (err) {
+        throw Error(humanizeAuthError(err, "Could not update your username. Please try again."));
+      }
     }
     const token = await transaction(async (db) => {
       const actor = sessionFor(db);
@@ -662,22 +793,50 @@ export const authService = {
     return { ok: true, loginId: clean };
   },
 
-  async linkGoogleAccount({ googleEmail = "", googleProviderUid = "" } = {}) {
+  async linkGoogleAccount({
+    googleEmail = "",
+    googleProviderUid = "",
+    replace = false,
+  } = {}) {
     if (isFirebaseConfigured()) {
       const auth = getFirebaseAuth();
+      const db = getFirestoreDb();
       if (!auth.currentUser) {
         throw Error("Sign in to your ERP account first.");
       }
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
+      const alreadyLinked = (auth.currentUser.providerData || []).some(
+        (p) => p.providerId === "google.com",
+      );
       try {
-        await linkWithPopup(auth.currentUser, provider);
-      } catch (err) {
-        if (err?.code === "auth/popup-blocked") {
-          await linkWithRedirect(auth.currentUser, provider);
-          return { ok: true, redirected: true };
+        if (replace && alreadyLinked) {
+          await unlink(auth.currentUser, "google.com");
+          await setDoc(
+            doc(db, "users", auth.currentUser.uid),
+            {
+              googleLinked: false,
+              googleEmail: "",
+              googleProviderUid: "",
+              googleLinkedAt: null,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
         }
-        throw err;
+        try {
+          await linkWithPopup(auth.currentUser, provider);
+        } catch (err) {
+          if (err?.code === "auth/popup-blocked") {
+            await linkWithRedirect(auth.currentUser, provider);
+            return { ok: true, redirected: true };
+          }
+          throw err;
+        }
+      } catch (err) {
+        await hydrateDatabaseFromFirestore().catch(() => {});
+        notify();
+        throw Error(humanizeAuthError(err, "Could not link Google account. Please try again."));
       }
       if (isCloudFunctionsEnabled()) {
         const result = await callBackend("completeGoogleAccountLink", {});
@@ -692,7 +851,7 @@ export const authService = {
       const linkedUid = String(googleProvider?.uid || "").trim();
       const nowIso = new Date().toISOString();
       await setDoc(
-        doc(getFirestoreDb(), "users", auth.currentUser.uid),
+        doc(db, "users", auth.currentUser.uid),
         {
           authUid: auth.currentUser.uid,
           googleLinked: true,
@@ -746,8 +905,9 @@ export const authService = {
     googleEmail = "",
     googleProviderUid = "",
   } = {}) {
-    const normalizedMobile = normalizeStudentMobile(mobile);
-    if (!isValidStudentMobile(normalizedMobile)) {
+    const hasMobile = String(mobile || "").trim().length > 0;
+    const normalizedMobile = hasMobile ? normalizeStudentMobile(mobile) : "";
+    if (hasMobile && !isValidStudentMobile(normalizedMobile)) {
       throw Error("Enter a valid 10-digit registered mobile number.");
     }
     if (isFirebaseConfigured()) {
@@ -759,11 +919,13 @@ export const authService = {
         signInRes = await signInWithPopup(auth, provider);
       } catch (err) {
         if (err?.code === "auth/popup-blocked") {
-          sessionStorage.setItem("mta.pending.recovery.mobile", normalizedMobile);
+          if (normalizedMobile) {
+            sessionStorage.setItem("mta.pending.recovery.mobile", normalizedMobile);
+          }
           await signInWithRedirect(auth, provider);
           return { ok: true, redirected: true };
         }
-        throw err;
+        throw Error(humanizeAuthError(err, "Google verification failed. Please try again."));
       }
       if (isCloudFunctionsEnabled()) {
         return await callBackend("verifyGoogleRecovery", {
@@ -779,7 +941,7 @@ export const authService = {
           await deleteUser(auth.currentUser).catch(() => {});
         }
         await firebaseSignOut(auth);
-        throw Error("This Google account does not match the registered ERP account.");
+        throw Error("This Google account is not linked to an active ERP account.");
       }
       const userData = snap.data() || {};
       const userMobile = normalizeStudentMobile(
@@ -789,25 +951,33 @@ export const authService = {
         !userData.googleLinked ||
         userData.status !== "Active" ||
         userData.accountStatus === "Disabled" ||
-        userMobile !== normalizedMobile
+        (hasMobile && userMobile !== normalizedMobile)
       ) {
         await firebaseSignOut(auth);
-        throw Error("This Google account does not match the registered ERP account.");
+        throw Error("This Google account is not linked to an active ERP account.");
       }
       return { ok: true, verified: true };
     }
 
     const cleanEmail = String(googleEmail || "").trim().toLowerCase();
     const db = await transaction(async (d) => d);
-    const user = (db.users || []).find(
-      (u) =>
-        (u.loginMobile === normalizedMobile ||
+    const user = (db.users || []).find((u) => {
+      if (u.status !== "Active" || u.accountStatus === "Disabled" || !u.googleLinked) {
+        return false;
+      }
+      if (hasMobile) {
+        return (
+          u.loginMobile === normalizedMobile ||
           u.studentId === normalizedMobile ||
-          normalizeStudentMobile(u.mobile || "") === normalizedMobile) &&
-        u.status === "Active" &&
-        u.accountStatus !== "Disabled",
-    );
-    if (!user || !user.googleLinked) {
+          normalizeStudentMobile(u.mobile || "") === normalizedMobile
+        );
+      }
+      return (
+        (cleanEmail && u.googleEmail?.toLowerCase() === cleanEmail) ||
+        (googleProviderUid && u.googleProviderUid === googleProviderUid)
+      );
+    });
+    if (!user) {
       throw Error("This Google account does not match the registered ERP account.");
     }
     const emailMatches =
@@ -856,10 +1026,11 @@ export const authService = {
       return { ok: true };
     }
 
-    const normalizedMobile = normalizeStudentMobile(mobile);
+    const hasMobile = String(mobile || "").trim().length > 0;
+    const normalizedMobile = hasMobile ? normalizeStudentMobile(mobile) : "";
     if (
       !pendingRecovery ||
-      pendingRecovery.mobile !== normalizedMobile ||
+      (hasMobile && pendingRecovery.mobile !== normalizedMobile) ||
       Date.now() - pendingRecovery.verifiedAt > 10 * 60 * 1000
     ) {
       throw Error("Google recovery verification has expired. Please verify again.");
@@ -917,13 +1088,16 @@ export const authService = {
     }
     const mobile = sessionStorage.getItem("mta.pending.recovery.mobile") || "";
     sessionStorage.removeItem("mta.pending.recovery.mobile");
-    if (!mobile) return null;
     if (isCloudFunctionsEnabled()) {
       const out = await callBackend("verifyGoogleRecovery", { mobile });
       return { ok: true, mode: "recovery", mobile, ...out };
     }
     const snap = await getDocFromServer(doc(getFirestoreDb(), "users", res.user.uid));
     if (!snap.exists()) {
+      const meta = res?.user?.metadata;
+      if (meta?.creationTime && meta.creationTime === meta.lastSignInTime) {
+        await deleteUser(res.user).catch(() => {});
+      }
       await firebaseSignOut(auth);
       throw Error("This Google account does not match the registered ERP account.");
     }

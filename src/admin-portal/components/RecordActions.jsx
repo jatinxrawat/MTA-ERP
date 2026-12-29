@@ -11,6 +11,7 @@ import { PasswordInput } from "../../shared/components/PasswordInput.jsx";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
   archiveRecord,
+  deleteTeacher,
   manageAccount,
   review,
   correctAttendance,
@@ -190,6 +191,18 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
         {canEdit && (
           <Button onClick={() => onAction("archive")}>Archive</Button>
         )}
+        {page === "teachers" && (
+          <Button
+            onClick={() => onAction("delete")}
+            style={{
+              borderColor: "#dc2626",
+              color: "#dc2626",
+              background: "transparent",
+            }}
+          >
+            Delete teacher
+          </Button>
+        )}
         {page === "students" && (
           <Button
             onClick={async () => {
@@ -349,6 +362,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
   const titles = {
     review: "Review submission",
     archive: "Archive record",
+    delete: "Delete teacher",
     correct: "Correct attendance",
     account: "Manage account",
     reset: "Reset account credentials",
@@ -363,6 +377,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     try {
       let result;
       if (action === "archive") await archiveRecord(type, row.id, reason);
+      if (action === "delete") await deleteTeacher(row.id, reason);
       if (action === "review")
         await review(type, row.id, decision, reason, { status, ...times });
       if (action === "correct")
@@ -591,8 +606,21 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             </div>
           </>
         )}
+        {action === "delete" && (
+          <p className="error" style={{ margin: 0 }}>
+            This permanently removes <strong>{row.name}</strong>, their login
+            account record, username mapping, and class assignments from the
+            ERP. They will immediately lose portal access.
+          </p>
+        )}
         <Field
-          label={action === "review" ? "Review remarks" : "Reason for change"}
+          label={
+            action === "review"
+              ? "Review remarks"
+              : action === "delete"
+                ? "Reason for deletion"
+                : "Reason for change"
+          }
         >
           <textarea
             required

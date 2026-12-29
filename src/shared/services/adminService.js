@@ -1,9 +1,11 @@
 import { schoolConfiguration } from "../database/defaults.js";
-import { callBackend, isFirebaseConfigured } from "../../config/firebase/index.js";
+import { callBackend, getFirestoreDb, isFirebaseConfigured } from "../../config/firebase/index.js";
+import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
 import {
   DEFAULT_CLERK_PERMISSIONS,
   teachingPermissions,
 } from "../constants/permissions.js";
+import { DEFAULT_SECTIONS } from "../database/defaults.js";
 import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import {
   requireAdmin,
@@ -254,6 +256,7 @@ export async function registerPerson(role, input) {
     nextInput.authUid = createdAuth.uid;
     nextInput.authEmail = createdAuth.email;
     nextInput.temporaryPassword = tempPassword;
+    nextInput._rollbackAuth = createdAuth.rollback;
   }
   return transaction(async (db) => {
     const actor = requireAdmin(db);
@@ -380,6 +383,35 @@ export async function registerPerson(role, input) {
       role,
       profileId: profile.id,
     });
+    return credentials;
+  }).catch(async (err) => {
+    if (typeof nextInput._rollbackAuth === "function") {
+      await nextInput._rollbackAuth();
+    }
+    throw err;
+  }).then(async (credentials) => {
+    if (isFirebaseConfigured() && nextInput.authUid && nextInput.authEmail) {
+      const firestore = getFirestoreDb();
+      const keys = new Set(
+        [credentials?.loginId, nextInput.employeeId]
+          .map((v) => String(v || "").trim().toLowerCase())
+          .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
+      );
+      await Promise.all(
+        [...keys].map((loginKey) =>
+          setDoc(
+            doc(firestore, "usernames", loginKey),
+            {
+              uid: nextInput.authUid,
+              authEmail: String(nextInput.authEmail).trim().toLowerCase(),
+              loginId: loginKey,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          ).catch(() => {}),
+        ),
+      );
+    }
     return credentials;
   });
 }
@@ -649,15 +681,34 @@ function saveAcademic(db, type, input, existing) {
   }
   if (type === "classes") {
     r.status ||= "Active";
+    r.name = String(r.name || "").trim().replace(/\s+/g, " ");
+    check(r.name, "Enter a class name.");
+    check(r.sectionId, "Select a section.");
+    if (
+      !db.sections.some((s) => s.id === r.sectionId) &&
+      DEFAULT_SECTIONS.some((s) => s.id === r.sectionId)
+    ) {
+      db.sections.push({
+        ...DEFAULT_SECTIONS.find((s) => s.id === r.sectionId),
+      });
+    }
     ref(db, "sections", r.sectionId);
+    const normalizeClassName = (val) =>
+      String(val || "")
+        .trim()
+        .toLowerCase()
+        .replace(/^class\s+/i, "")
+        .replace(/\s+/g, " ");
+    const targetName = normalizeClassName(r.name);
     check(
       !peers.some(
         (c) =>
+          c.status !== "Archived" &&
           c.sessionId === r.sessionId &&
           c.sectionId === r.sectionId &&
-          c.name.toLowerCase() === r.name.toLowerCase(),
+          normalizeClassName(c.name) === targetName,
       ),
-      "This class and section already exist.",
+      "This class and section already exist in the selected academic session.",
     );
     r.grade = r.name.replace(/^Class\s+/i, "");
     r.capacity = Number(r.capacity) || 0;
@@ -1042,6 +1093,70 @@ export function archiveRecord(type, id, reason) {
     }
     audit(db, actor, "Archived record", type, id, before, row, reason);
   });
+}
+
+export async function deleteTeacher(id, reason) {
+  let removedUser = null;
+  let removedTeacher = null;
+  let removedAssignmentIds = [];
+  await transaction((db) => {
+    const actor = requireAdmin(db);
+    check(reason?.trim(), "Enter a reason to delete this teacher.");
+    const teacher = ref(db, "teachers", id);
+    removedTeacher = { ...teacher };
+    removedUser =
+      db.users.find((u) => u.profileId === id && u.role === "teacher") || null;
+    removedAssignmentIds = db.teacherAssignments
+      .filter((a) => a.teacherId === id)
+      .map((a) => a.id);
+
+    db.teachers = db.teachers.filter((t) => t.id !== id);
+    db.users = db.users.filter(
+      (u) => !(u.profileId === id && u.role === "teacher"),
+    );
+    db.teacherAssignments = db.teacherAssignments.filter(
+      (a) => a.teacherId !== id,
+    );
+
+    audit(
+      db,
+      actor,
+      "Deleted teacher",
+      "teachers",
+      id,
+      removedTeacher,
+      null,
+      reason.trim(),
+    );
+  });
+
+  if (isFirebaseConfigured()) {
+    const firestore = getFirestoreDb();
+    const cleanups = [
+      deleteDoc(doc(firestore, "teachers", id)),
+      deleteDoc(doc(firestore, "teacherAccess", id)).catch(() => {}),
+      ...removedAssignmentIds.map((aid) =>
+        deleteDoc(doc(firestore, "teacherAssignments", aid)).catch(() => {}),
+      ),
+    ];
+    if (removedUser?.id) {
+      cleanups.push(deleteDoc(doc(firestore, "users", removedUser.id)));
+    }
+    const keys = new Set(
+      [removedUser?.loginId, removedTeacher?.employeeId]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
+    );
+    for (const loginKey of keys) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "usernames", loginKey)).catch(() => {}),
+      );
+    }
+    await Promise.all(cleanups);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mta-workspace-change"));
+    }
+  }
 }
 export const approvalTypes = {
   tasks: "Task",

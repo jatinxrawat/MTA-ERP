@@ -1,26 +1,64 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  ShieldCheck,
+  AlertCircle,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
   KeyRound,
   Mail,
+  Phone,
+  ShieldCheck,
   UserCog,
-  CheckCircle2,
-  AlertCircle,
+  X,
 } from "lucide-react";
-import { Panel } from "@/shared/components/ui/index.jsx";
 import { PasswordInput } from "@/shared/components/PasswordInput.jsx";
 import { useAuth } from "@/shared/context/AuthContext.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
-import { authService } from "@/shared/services/authService.js";
+import {
+  authService,
+  humanizeAuthError,
+  isValidUsername,
+  normalizeUsername,
+} from "@/shared/services/authService.js";
 import { isFirebaseConfigured } from "@/config/firebase/index.js";
 import { evaluatePasswordStrength } from "@/shared/utils/passwordPolicy.js";
+
+function formatDate(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function getInitials(name, fallback) {
+  const src = String(name || fallback || "A").trim();
+  const parts = src.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return src.slice(0, 2).toUpperCase();
+}
 
 export default function AccountSecuritySection() {
   const { session, refresh } = useAuth();
   const { notify } = useToast();
+  const navigate = useNavigate();
+  const passwordInputRef = useRef(null);
+
+  const currentUsername = normalizeUsername(
+    session?.loginId || session?.studentId || "",
+  );
+
+  // Collapsible card state — both start collapsed until user clicks
+  const [openSection, setOpenSection] = useState(null); // "username" | "password" | null
 
   // Username change state
-  const [newUsername, setNewUsername] = useState(session?.loginId || "");
+  const [newUsername, setNewUsername] = useState(currentUsername);
   const [usernamePassword, setUsernamePassword] = useState("");
   const [usernameBusy, setUsernameBusy] = useState(false);
   const [usernameError, setUsernameError] = useState("");
@@ -30,31 +68,136 @@ export default function AccountSecuritySection() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
+
+  // Google recovery state
   const [demoGoogleEmail, setDemoGoogleEmail] = useState(
     session?.googleEmail || "",
   );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+  const [googleSuccess, setGoogleSuccess] = useState("");
+  const [confirmReplaceGoogle, setConfirmReplaceGoogle] = useState(false);
+
+  useEffect(() => {
+    setNewUsername(currentUsername);
+  }, [currentUsername]);
+
+  useEffect(() => {
+    if (!isFirebaseConfigured()) return;
+    let active = true;
+    authService
+      .consumeGoogleRedirectResult("link")
+      .then(async (res) => {
+        if (!active || !res?.ok) return;
+        await refresh();
+        setGoogleSuccess(
+          res.googleEmail
+            ? `Google account ${res.googleEmail} linked successfully.`
+            : "Google recovery account linked successfully.",
+        );
+        notify("Google recovery account linked.", "success");
+      })
+      .catch((err) => {
+        if (active) setGoogleError(humanizeAuthError(err));
+      });
+    return () => {
+      active = false;
+    };
+  }, [notify, refresh]);
+
+  const normalizedDraft = normalizeUsername(newUsername);
+  const usernameChanged = normalizedDraft !== currentUsername;
+  const usernameValid = isValidUsername(normalizedDraft);
+  const canSubmitUsername =
+    usernameChanged &&
+    usernameValid &&
+    usernamePassword.length > 0 &&
+    !usernameBusy;
+
+  const strength = useMemo(
+    () =>
+      evaluatePasswordStrength(newPassword, {
+        minLength: session?.role === "student" ? 12 : 8,
+        currentPassword,
+        forbidValues: [session?.name, session?.loginId],
+      }),
+    [newPassword, currentPassword, session?.role, session?.name, session?.loginId],
+  );
+
+  const minPwLength = session?.role === "student" ? 12 : 8;
+  const pwRules = [
+    {
+      label: `At least ${minPwLength} characters`,
+      met: newPassword.length >= minPwLength,
+    },
+    {
+      label: "Uppercase and lowercase letters",
+      met: /[A-Z]/.test(newPassword) && /[a-z]/.test(newPassword),
+    },
+    {
+      label: "At least one number or symbol",
+      met: /[\d\W]/.test(newPassword),
+    },
+    {
+      label: "Different from current password",
+      met: Boolean(newPassword) && newPassword !== currentPassword,
+    },
+  ];
+  const confirmMatches =
+    confirmPassword.length > 0 && newPassword === confirmPassword;
+  const confirmMismatch =
+    confirmPassword.length > 0 && newPassword !== confirmPassword;
+
+  const canSubmitPassword =
+    currentPassword.length > 0 &&
+    newPassword.length >= minPwLength &&
+    newPassword !== currentPassword &&
+    confirmMatches &&
+    !pwBusy;
 
   if (!session) return null;
 
-  const strength = evaluatePasswordStrength(newPassword);
+  const handleJumpToPassword = () => {
+    setOpenSection("password");
+    setTimeout(() => {
+      const el = document.getElementById("acct-password-card");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+      passwordInputRef.current?.focus();
+    }, 60);
+  };
 
   const handleChangeUsername = async (e) => {
     e.preventDefault();
     setUsernameError("");
     setUsernameSuccess("");
+    if (!usernameChanged) {
+      setUsernameError("Enter a different username than your current one.");
+      return;
+    }
+    if (!usernameValid) {
+      setUsernameError(
+        "Use 3–30 characters: lowercase letters, numbers, dots, hyphens, or underscores.",
+      );
+      return;
+    }
     setUsernameBusy(true);
     try {
-      const res = await authService.changeUsername(newUsername, usernamePassword);
+      const res = await authService.changeUsername(
+        normalizedDraft,
+        usernamePassword,
+      );
       setUsernamePassword("");
       setNewUsername(res.loginId);
       await refresh();
-      setUsernameSuccess(`Username updated to "${res.loginId}".`);
+      setUsernameSuccess(
+        `Username updated to "${res.loginId}". Use it next time you sign in.`,
+      );
       notify("Username updated successfully.", "success");
     } catch (err) {
-      setUsernameError(err?.message || "Failed to update username.");
+      setUsernameError(humanizeAuthError(err, "Failed to update username."));
     } finally {
       setUsernameBusy(false);
     }
@@ -62,346 +205,635 @@ export default function AccountSecuritySection() {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
-    if (newPassword.length < 8) {
-      setError("New password must be at least 8 characters.");
+    setPwError("");
+    setPwSuccess("");
+    if (newPassword === currentPassword) {
+      setPwError("Choose a new password that differs from your current one.");
+      return;
+    }
+    if (newPassword.length < minPwLength) {
+      setPwError(`New password must be at least ${minPwLength} characters.`);
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("New passwords do not match.");
+      setPwError("New passwords do not match.");
       return;
     }
-    setBusy(true);
+    setPwBusy(true);
     try {
       await authService.changePassword(currentPassword, newPassword);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       await refresh();
-      setSuccess("Password updated successfully.");
+      setPwSuccess("Password updated successfully.");
       notify("Password updated successfully.", "success");
     } catch (err) {
-      setError(err?.message || "Failed to update password.");
+      setPwError(humanizeAuthError(err, "Failed to update password."));
     } finally {
-      setBusy(false);
+      setPwBusy(false);
     }
   };
 
-  const handleLinkOrUpdateGoogle = async () => {
-    setError("");
-    setSuccess("");
-    setBusy(true);
+  const handleLinkGoogle = async (replace = false) => {
+    setGoogleError("");
+    setGoogleSuccess("");
+    setConfirmReplaceGoogle(false);
+    setGoogleBusy(true);
     try {
-      await authService.linkGoogleAccount(
-        isFirebaseConfigured() ? {} : { googleEmail: demoGoogleEmail },
+      const res = await authService.linkGoogleAccount(
+        isFirebaseConfigured()
+          ? { replace }
+          : { googleEmail: demoGoogleEmail, replace },
       );
+      if (res?.redirected) {
+        setGoogleSuccess("Redirecting to Google to complete linking…");
+        return;
+      }
       await refresh();
-      setSuccess("Google recovery account updated.");
+      setGoogleSuccess(
+        res?.googleEmail
+          ? `Google recovery account updated to ${res.googleEmail}.`
+          : "Google recovery account updated.",
+      );
       notify("Google recovery account updated.", "success");
     } catch (err) {
-      setError(err?.message || "Failed to link Google account.");
+      setGoogleError(humanizeAuthError(err, "Failed to link Google account."));
     } finally {
-      setBusy(false);
+      setGoogleBusy(false);
     }
   };
 
+  const strengthPercent = Math.min(100, Math.round((strength.score / 6) * 100));
+  const strengthTone =
+    strength.score >= 5
+      ? "strong"
+      : strength.score >= 3
+        ? "good"
+        : strength.score >= 2
+          ? "fair"
+          : "weak";
+
+  const roleLabel =
+    session.role === "admin"
+      ? "Super Admin"
+      : session.role
+        ? session.role[0].toUpperCase() + session.role.slice(1)
+        : "User";
+
   return (
-    <Panel>
-      <div className="padded" style={{ display: "grid", gap: "1.25rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-          <ShieldCheck size={20} />
-          <h3 style={{ margin: 0 }}>Account Security & Recovery</h3>
+    <div className="acct-page">
+      {/* Profile Summary Card */}
+      <section className="acct-card acct-summary" aria-label="Account overview">
+        <div className="acct-identity">
+          <div className="acct-avatar" aria-hidden="true">
+            {getInitials(session.name, session.loginId)}
+          </div>
+          <div className="acct-identity-text">
+            <div className="acct-title-row">
+              <h1 className="acct-name">{session.name || roleLabel}</h1>
+              <span className="acct-role-badge">
+                <ShieldCheck size={13} aria-hidden="true" />
+                {roleLabel}
+              </span>
+            </div>
+            <p className="acct-subtitle">
+              Manage your sign-in username, password, and Google account recovery
+              for Mother Teresa Academy.
+            </p>
+          </div>
         </div>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-            gap: "0.75rem",
-          }}
-        >
-          <div>
-            <small className="muted">Username</small>
-            <div>
-              <strong>{session.loginId || session.studentId || "—"}</strong>
-            </div>
+        <dl className="acct-meta-grid">
+          <div className="acct-meta-item">
+            <dt>Username</dt>
+            <dd title={session.loginId || ""}>
+              {session.loginId || session.studentId || "—"}
+            </dd>
           </div>
-          <div>
-            <small className="muted">Registered Mobile</small>
-            <div>
-              <strong>{session.loginMobile || session.studentId || "—"}</strong>
-            </div>
+          <div className="acct-meta-item">
+            <dt>Registered mobile</dt>
+            <dd className={!session.loginMobile ? "is-muted" : ""}>
+              {session.loginMobile || "Not added"}
+            </dd>
           </div>
-          <div>
-            <small className="muted">Role</small>
-            <div style={{ textTransform: "capitalize" }}>
-              <strong>{session.role}</strong>
-            </div>
-          </div>
-          <div>
-            <small className="muted">Google Recovery</small>
-            <div>
+          <div className="acct-meta-item">
+            <dt>Google recovery</dt>
+            <dd title={session.googleEmail || ""}>
               {session.googleLinked ? (
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "0.25rem",
-                  }}
-                >
-                  <CheckCircle2 size={14} />
-                  {session.googleEmail || "Linked"}
+                <span className="acct-status-ok">
+                  <CheckCircle2 size={14} aria-hidden="true" />
+                  <span className="acct-truncate">
+                    {session.googleEmail || "Linked"}
+                  </span>
                 </span>
               ) : (
-                <span className="muted">Pending</span>
+                <span className="acct-status-warn">
+                  <AlertTriangle size={14} aria-hidden="true" />
+                  Not linked
+                </span>
+              )}
+            </dd>
+          </div>
+          <div className="acct-meta-item">
+            <dt>Last password change</dt>
+            <dd>
+              {session.passwordChangedAt ? (
+                formatDate(session.passwordChangedAt)
+              ) : (
+                <span className="acct-status-warn-wrap">
+                  <span className="acct-status-warn">
+                    <AlertTriangle size={14} aria-hidden="true" />
+                    Initial password active
+                  </span>
+                  <button
+                    type="button"
+                    className="acct-inline-link"
+                    onClick={handleJumpToPassword}
+                  >
+                    Change now
+                  </button>
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      {/* Two-column Settings Grid */}
+      <div className="acct-grid">
+        <div className="acct-stack">
+          {/* Change Username Card */}
+          <section className="acct-card" aria-labelledby="acct-username-title">
+            <div className="acct-card-head">
+              <div className="acct-card-icon">
+                <UserCog size={18} aria-hidden="true" />
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2 id="acct-username-title">Change username</h2>
+                <p>
+                  Current username: <strong>{currentUsername || "—"}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                className="acct-btn acct-btn-secondary acct-toggle-btn"
+                aria-expanded={openSection === "username"}
+                aria-controls="acct-username-form"
+                onClick={() => {
+                  setUsernameError("");
+                  setUsernameSuccess("");
+                  setOpenSection((prev) =>
+                    prev === "username" ? null : "username",
+                  );
+                }}
+              >
+                {openSection === "username" ? "Close" : "Change username"}
+              </button>
+            </div>
+
+            {openSection !== "username" && usernameSuccess && (
+              <div className="acct-alert is-success" role="status">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>{usernameSuccess}</span>
+              </div>
+            )}
+
+            {openSection === "username" && (
+              <form
+                id="acct-username-form"
+                className="acct-form acct-expanded-body"
+                onSubmit={handleChangeUsername}
+                autoComplete="off"
+                noValidate
+              >
+                <p className="acct-hint" style={{ margin: 0 }}>
+                  Choose a unique sign-in name. Your underlying account email
+                  stays permanent so login never breaks.
+                </p>
+                <div className="acct-field">
+                  <label htmlFor="acct-new-username">New username</label>
+                  <input
+                    id="acct-new-username"
+                    name="new-username"
+                    type="text"
+                    autoComplete="username"
+                    spellCheck="false"
+                    autoCapitalize="none"
+                    minLength={3}
+                    maxLength={30}
+                    placeholder="e.g. principal.mta"
+                    value={newUsername}
+                    onChange={(e) => {
+                      setNewUsername(e.target.value);
+                      setUsernameError("");
+                      setUsernameSuccess("");
+                    }}
+                    disabled={usernameBusy}
+                  />
+                  <small className="acct-hint">
+                    3–30 characters: lowercase letters, numbers, dots, hyphens,
+                    or underscores.
+                  </small>
+                  {usernameChanged && normalizedDraft && !usernameValid && (
+                    <small className="acct-field-err">
+                      Invalid characters or length (use 3–30 characters).
+                    </small>
+                  )}
+                </div>
+
+                <div className="acct-field">
+                  <label htmlFor="acct-username-password">
+                    Current password to confirm
+                  </label>
+                  <PasswordInput
+                    id="acct-username-password"
+                    name="username-confirm-password"
+                    autoComplete="current-password"
+                    placeholder="Enter your current password"
+                    value={usernamePassword}
+                    onChange={(e) => {
+                      setUsernamePassword(e.target.value);
+                      setUsernameError("");
+                    }}
+                    disabled={usernameBusy}
+                  />
+                </div>
+
+                {usernameError && (
+                  <div className="acct-alert is-error" role="alert">
+                    <AlertCircle size={16} aria-hidden="true" />
+                    <span>{usernameError}</span>
+                  </div>
+                )}
+                {usernameSuccess && (
+                  <div className="acct-alert is-success" role="status">
+                    <CheckCircle2 size={16} aria-hidden="true" />
+                    <span>{usernameSuccess}</span>
+                  </div>
+                )}
+
+                <div className="acct-actions">
+                  <button
+                    type="submit"
+                    className="acct-btn acct-btn-primary"
+                    disabled={!canSubmitUsername}
+                  >
+                    {usernameBusy ? "Updating username…" : "Update username"}
+                  </button>
+                  <button
+                    type="button"
+                    className="acct-btn acct-btn-secondary"
+                    onClick={() => {
+                      setNewUsername(currentUsername);
+                      setUsernamePassword("");
+                      setUsernameError("");
+                      setOpenSection(null);
+                    }}
+                    disabled={usernameBusy}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+
+          {/* Google Recovery Card */}
+          <section className="acct-card" aria-labelledby="acct-google-title">
+            <div className="acct-card-head">
+              <div className="acct-card-icon acct-icon-sage">
+                <Mail size={18} aria-hidden="true" />
+              </div>
+              <div>
+                <h2 id="acct-google-title">Google recovery account</h2>
+                <p>
+                  Used solely to verify your identity if you forget your
+                  password — no OTP or SMS required.
+                </p>
+              </div>
+            </div>
+
+            <div className="acct-google-status">
+              <div className="acct-google-row">
+                <span className="acct-google-label">Status</span>
+                {session.googleLinked ? (
+                  <span className="acct-pill is-linked">
+                    <CheckCircle2 size={13} aria-hidden="true" />
+                    Linked
+                  </span>
+                ) : (
+                  <span className="acct-pill is-pending">
+                    <AlertTriangle size={13} aria-hidden="true" />
+                    Not linked
+                  </span>
+                )}
+              </div>
+
+              {session.googleLinked && (
+                <>
+                  <div className="acct-google-row">
+                    <span className="acct-google-label">Verified email</span>
+                    <strong
+                      className="acct-google-email"
+                      title={session.googleEmail || ""}
+                    >
+                      {session.googleEmail || "Google account linked"}
+                    </strong>
+                  </div>
+                  {session.googleLinkedAt && (
+                    <div className="acct-google-row">
+                      <span className="acct-google-label">Linked on</span>
+                      <span>{formatDate(session.googleLinkedAt)}</span>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {!session.loginMobile && (
+                <div className="acct-google-note">
+                  <Phone size={14} aria-hidden="true" />
+                  <span>
+                    Registered mobile is not added yet. Add it with an admin if
+                    needed for mobile-based recovery.
+                  </span>
+                </div>
               )}
             </div>
-          </div>
-          <div>
-            <small className="muted">Last Password Change</small>
-            <div>
-              {session.passwordChangedAt
-                ? new Date(session.passwordChangedAt).toLocaleDateString()
-                : "Initial password active"}
-            </div>
-          </div>
+
+            {!isFirebaseConfigured() && (
+              <div className="acct-field" style={{ marginTop: 12 }}>
+                <label htmlFor="acct-demo-google">
+                  Google email (Local / Test mode)
+                </label>
+                <input
+                  id="acct-demo-google"
+                  type="email"
+                  placeholder="recovery@gmail.com"
+                  value={demoGoogleEmail}
+                  onChange={(e) => setDemoGoogleEmail(e.target.value)}
+                  disabled={googleBusy}
+                />
+              </div>
+            )}
+
+            {googleError && (
+              <div className="acct-alert is-error" role="alert">
+                <AlertCircle size={16} aria-hidden="true" />
+                <span>{googleError}</span>
+              </div>
+            )}
+            {googleSuccess && (
+              <div className="acct-alert is-success" role="status">
+                <CheckCircle2 size={16} aria-hidden="true" />
+                <span>{googleSuccess}</span>
+              </div>
+            )}
+
+            {confirmReplaceGoogle ? (
+              <div className="acct-confirm-box">
+                <p>
+                  This will unlink{" "}
+                  <strong>{session.googleEmail || "your current Google account"}</strong>{" "}
+                  and open Google to choose a new one. Continue?
+                </p>
+                <div className="acct-actions">
+                  <button
+                    type="button"
+                    className="acct-btn acct-btn-primary"
+                    onClick={() => handleLinkGoogle(true)}
+                    disabled={googleBusy}
+                  >
+                    {googleBusy ? "Opening Google…" : "Yes, change account"}
+                  </button>
+                  <button
+                    type="button"
+                    className="acct-btn acct-btn-secondary"
+                    onClick={() => setConfirmReplaceGoogle(false)}
+                    disabled={googleBusy}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="acct-actions">
+                <button
+                  type="button"
+                  className="acct-btn acct-btn-secondary"
+                  onClick={() =>
+                    session.googleLinked
+                      ? setConfirmReplaceGoogle(true)
+                      : handleLinkGoogle(false)
+                  }
+                  disabled={googleBusy}
+                >
+                  {googleBusy
+                    ? "Connecting to Google…"
+                    : session.googleLinked
+                      ? "Change account"
+                      : "Link Google account"}
+                </button>
+              </div>
+            )}
+          </section>
         </div>
 
-        <form
-          onSubmit={handleChangeUsername}
-          style={{
-            borderTop: "1px solid var(--border, #e2e8f0)",
-            paddingTop: "1rem",
-          }}
+        {/* Change Password Card */}
+        <section
+          id="acct-password-card"
+          className="acct-card"
+          aria-labelledby="acct-password-title"
         >
-          <h4
-            style={{
-              margin: "0 0 0.75rem 0",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-            }}
-          >
-            <UserCog size={16} />
-            Change Username
-          </h4>
-          <div style={{ display: "grid", gap: "0.75rem", maxWidth: 360 }}>
-            <div className="field">
-              <label htmlFor="sec-new-username">New Username</label>
-              <input
-                id="sec-new-username"
-                type="text"
-                required
-                minLength={3}
-                autoComplete="username"
-                placeholder="e.g. principal.mta"
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                disabled={usernameBusy}
-              />
+          <div className="acct-card-head">
+            <div className="acct-card-icon">
+              <KeyRound size={18} aria-hidden="true" />
             </div>
-            <div className="field">
-              <label htmlFor="sec-username-password">
-                Current Password (required to confirm)
-              </label>
-              <PasswordInput
-                id="sec-username-password"
-                required
-                autoComplete="current-password"
-                value={usernamePassword}
-                onChange={(e) => setUsernamePassword(e.target.value)}
-                disabled={usernameBusy}
-              />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2 id="acct-password-title">Change password</h2>
+              <p>
+                {session.passwordChangedAt
+                  ? `Last changed ${formatDate(session.passwordChangedAt)}.`
+                  : "Initial password active — update it anytime."}
+              </p>
             </div>
+            <button
+              type="button"
+              className="acct-btn acct-btn-secondary acct-toggle-btn"
+              aria-expanded={openSection === "password"}
+              aria-controls="acct-password-form"
+              onClick={() => {
+                setPwError("");
+                setPwSuccess("");
+                setOpenSection((prev) =>
+                  prev === "password" ? null : "password",
+                );
+              }}
+            >
+              {openSection === "password" ? "Close" : "Change password"}
+            </button>
           </div>
-          {usernameError && (
-            <div
-              className="alert error"
-              role="alert"
-              style={{
-                marginTop: "0.75rem",
-                display: "flex",
-                gap: "0.5rem",
-                alignItems: "center",
-              }}
-            >
-              <AlertCircle size={16} />
-              <span>{usernameError}</span>
-            </div>
-          )}
-          {usernameSuccess && (
-            <div
-              className="alert success"
-              role="status"
-              style={{
-                marginTop: "0.75rem",
-                display: "flex",
-                gap: "0.5rem",
-                alignItems: "center",
-              }}
-            >
-              <CheckCircle2 size={16} />
-              <span>{usernameSuccess}</span>
-            </div>
-          )}
-          <button
-            type="submit"
-            className="btn secondary"
-            style={{ marginTop: "0.75rem" }}
-            disabled={usernameBusy}
-          >
-            {usernameBusy ? "Updating..." : "Update Username"}
-          </button>
-        </form>
 
-        <div
-          style={{
-            borderTop: "1px solid var(--border, #e2e8f0)",
-            paddingTop: "1rem",
-          }}
-        >
-          <h4
-            style={{
-              margin: "0 0 0.5rem 0",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-            }}
-          >
-            <Mail size={16} />
-            Google Recovery Account
-          </h4>
-          {!isFirebaseConfigured() && (
-            <div
-              className="field"
-              style={{ maxWidth: 360, marginBottom: "0.75rem" }}
-            >
-              <label htmlFor="security-google-email">
-                Google Email (Local / Test Mode)
-              </label>
-              <input
-                id="security-google-email"
-                type="email"
-                placeholder="recovery@gmail.com"
-                value={demoGoogleEmail}
-                onChange={(e) => setDemoGoogleEmail(e.target.value)}
-                disabled={busy}
-              />
+          {openSection !== "password" && pwSuccess && (
+            <div className="acct-alert is-success" role="status">
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{pwSuccess}</span>
             </div>
           )}
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={handleLinkOrUpdateGoogle}
-            disabled={busy}
-          >
-            {session.googleLinked
-              ? "Manage Recovery Account"
-              : "Link Google Account"}
-          </button>
-        </div>
 
-        <form
-          onSubmit={handleChangePassword}
-          style={{
-            borderTop: "1px solid var(--border, #e2e8f0)",
-            paddingTop: "1rem",
-          }}
-        >
-          <h4
-            style={{
-              margin: "0 0 0.75rem 0",
-              display: "flex",
-              alignItems: "center",
-              gap: "0.4rem",
-            }}
-          >
-            <KeyRound size={16} />
-            Change Password
-          </h4>
-          <div style={{ display: "grid", gap: "0.75rem", maxWidth: 360 }}>
-            <div className="field">
-              <label htmlFor="sec-current-password">Current Password</label>
-              <PasswordInput
-                id="sec-current-password"
-                required
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="sec-new-password">New Password</label>
-              <PasswordInput
-                id="sec-new-password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                disabled={busy}
-              />
-              {newPassword && (
-                <small className="muted">Strength: {strength.label}</small>
+          {openSection === "password" && (
+            <form
+              id="acct-password-form"
+              className="acct-form acct-expanded-body"
+              onSubmit={handleChangePassword}
+              noValidate
+            >
+              <p className="acct-hint" style={{ margin: 0 }}>
+                You will remain signed in on this device after saving.
+              </p>
+              <div className="acct-field">
+                <label htmlFor="acct-current-password">Current password</label>
+                <PasswordInput
+                  ref={passwordInputRef}
+                  id="acct-current-password"
+                  name="current-password"
+                  autoComplete="current-password"
+                  placeholder="Enter your current password"
+                  value={currentPassword}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setPwError("");
+                    setPwSuccess("");
+                  }}
+                  disabled={pwBusy}
+                />
+              </div>
+
+              <div className="acct-field">
+                <label htmlFor="acct-new-password">New password</label>
+                <PasswordInput
+                  id="acct-new-password"
+                  name="new-password"
+                  autoComplete="new-password"
+                  placeholder={`At least ${minPwLength} characters`}
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPwError("");
+                    setPwSuccess("");
+                  }}
+                  disabled={pwBusy}
+                />
+                {newPassword && (
+                  <div className="acct-strength">
+                    <div className="acct-strength-bar" aria-hidden="true">
+                      <span
+                        className={`is-${strengthTone}`}
+                        style={{ width: `${strengthPercent}%` }}
+                      />
+                    </div>
+                    <small className={`acct-strength-label is-${strengthTone}`}>
+                      Strength: {strength.label}
+                    </small>
+                  </div>
+                )}
+              </div>
+
+              {newPassword.length > 0 && !pwRules.every((r) => r.met) && (
+                <ul className="acct-rules" aria-label="Password requirements">
+                  {pwRules.map((rule) => (
+                    <li key={rule.label} className={rule.met ? "is-met" : ""}>
+                      {rule.met ? (
+                        <Check size={14} aria-hidden="true" />
+                      ) : (
+                        <span className="acct-rule-dot" aria-hidden="true" />
+                      )}
+                      <span>{rule.label}</span>
+                    </li>
+                  ))}
+                </ul>
               )}
-            </div>
-            <div className="field">
-              <label htmlFor="sec-confirm-password">Confirm New Password</label>
-              <PasswordInput
-                id="sec-confirm-password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                disabled={busy}
-              />
-            </div>
-          </div>
 
-          {error && (
-            <div
-              className="alert error"
-              role="alert"
-              style={{
-                marginTop: "0.75rem",
-                display: "flex",
-                gap: "0.5rem",
-                alignItems: "center",
-              }}
-            >
-              <AlertCircle size={16} />
-              <span>{error}</span>
-            </div>
-          )}
-          {success && (
-            <div
-              className="alert success"
-              role="status"
-              style={{
-                marginTop: "0.75rem",
-                display: "flex",
-                gap: "0.5rem",
-                alignItems: "center",
-              }}
-            >
-              <CheckCircle2 size={16} />
-              <span>{success}</span>
-            </div>
-          )}
+              <div className="acct-field">
+                <label htmlFor="acct-confirm-password">
+                  Confirm new password
+                </label>
+                <PasswordInput
+                  id="acct-confirm-password"
+                  name="confirm-new-password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter new password"
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPwError("");
+                  }}
+                  disabled={pwBusy}
+                />
+                {confirmMatches && (
+                  <small className="acct-match-ok">
+                    <CheckCircle2 size={13} aria-hidden="true" /> Passwords
+                    match
+                  </small>
+                )}
+                {confirmMismatch && (
+                  <small className="acct-field-err">
+                    <X size={13} aria-hidden="true" /> Passwords do not match
+                  </small>
+                )}
+              </div>
 
-          <button
-            type="submit"
-            className="btn primary"
-            style={{ marginTop: "0.75rem" }}
-            disabled={busy}
-          >
-            {busy ? "Updating..." : "Update Password"}
-          </button>
-        </form>
+              {pwError && (
+                <div className="acct-alert is-error" role="alert">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{pwError}</span>
+                </div>
+              )}
+              {pwSuccess && (
+                <div className="acct-alert is-success" role="status">
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                  <span>{pwSuccess}</span>
+                </div>
+              )}
+
+              <div className="acct-actions">
+                <button
+                  type="submit"
+                  className="acct-btn acct-btn-primary"
+                  disabled={!canSubmitPassword}
+                >
+                  {pwBusy ? "Updating password…" : "Update password"}
+                </button>
+                <button
+                  type="button"
+                  className="acct-btn acct-btn-secondary"
+                  onClick={() => {
+                    setCurrentPassword("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setPwError("");
+                    setOpenSection(null);
+                  }}
+                  disabled={pwBusy}
+                >
+                  Cancel
+                </button>
+              </div>
+              {session.googleLinked && (
+                <div style={{ marginTop: 2 }}>
+                  <button
+                    type="button"
+                    className="acct-text-link"
+                    onClick={() => navigate("/forgot-password")}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
+            </form>
+          )}
+        </section>
       </div>
-    </Panel>
+    </div>
   );
 }

@@ -6,10 +6,12 @@ export const DEFAULT_SETTINGS = Object.freeze({
   workingDays: "Monday–Saturday",
 });
 
-export const DEFAULT_SECTIONS = Object.freeze([
-  { id: "section-A", name: "A" },
-  { id: "section-B", name: "B" },
-]);
+export const DEFAULT_SECTIONS = Object.freeze(
+  Array.from({ length: 26 }, (_, i) => {
+    const letter = String.fromCharCode(65 + i);
+    return { id: `section-${letter}`, name: letter };
+  }),
+);
 
 export const DEFAULT_STAFF_ATTENDANCE_POLICY = Object.freeze({
   scheduledStart: "08:00",

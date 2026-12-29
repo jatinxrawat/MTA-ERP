@@ -167,6 +167,8 @@ function AdminWorkspace() {
   if (!db) return <Skeleton />;
   if (!path || path === "login")
     return <Navigate to="/admin/dashboard" replace />;
+  if (path === "sections")
+    return <Navigate to="/admin/classes" replace />;
   const sessionId = selected || db.sessionId,
     close = () => setOverlay(""),
     navProps = { compact, setCompact, logout, page, onGo: close };
@@ -194,7 +196,8 @@ function AdminWorkspace() {
         <AdminNav {...navProps} />
       </aside>
       <div className="admin-workspace">
-        <header className="admin-top">
+        <div className="admin-top-wrap">
+          <header className="admin-top">
           <button
             className="admin-open-nav iconbtn"
             aria-label="Open navigation"
@@ -249,6 +252,7 @@ function AdminWorkspace() {
             </IconButton>
           </div>
         </header>
+        </div>
         <main id="admin-main" className="admin-main">
           {page === "dashboard" ? (
             <Dashboard {...{ db, sessionId }} />

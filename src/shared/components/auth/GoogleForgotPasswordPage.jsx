@@ -4,7 +4,7 @@ import { KeyRound, Mail, AlertCircle, CheckCircle2, ArrowLeft } from "lucide-rea
 import { Brand, Panel, ThemeToggle } from "@/shared/components/ui/index.jsx";
 import { PasswordInput } from "@/shared/components/PasswordInput.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
-import { authService } from "@/shared/services/authService.js";
+import { authService, humanizeAuthError } from "@/shared/services/authService.js";
 import { isFirebaseConfigured } from "@/config/firebase/index.js";
 import { evaluatePasswordStrength } from "@/shared/utils/passwordPolicy.js";
 
@@ -12,7 +12,6 @@ export default function GoogleForgotPasswordPage() {
   const { notify } = useToast();
   const navigate = useNavigate();
   const [step, setStep] = useState("verify"); // "verify" | "reset" | "done"
-  const [mobile, setMobile] = useState("");
   const [demoGoogleEmail, setDemoGoogleEmail] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -27,14 +26,15 @@ export default function GoogleForgotPasswordPage() {
       .consumeGoogleRedirectResult("recovery")
       .then((res) => {
         if (!active || !res?.ok) return;
-        if (res.mobile) setMobile(res.mobile);
         setStep("reset");
       })
       .catch((err) => {
         if (active) {
           setError(
-            err?.message ||
-              "This Google account does not match the registered ERP account.",
+            humanizeAuthError(
+              err,
+              "This Google account is not linked to an active ERP account.",
+            ),
           );
         }
       });
@@ -49,15 +49,16 @@ export default function GoogleForgotPasswordPage() {
     setBusy(true);
     try {
       const res = await authService.verifyGoogleForRecovery({
-        mobile,
         googleEmail: isFirebaseConfigured() ? "" : demoGoogleEmail,
       });
       if (res?.redirected) return;
       setStep("reset");
     } catch (err) {
       setError(
-        err?.message ||
-          "This Google account does not match the registered ERP account.",
+        humanizeAuthError(
+          err,
+          "This Google account is not linked to an active ERP account.",
+        ),
       );
     } finally {
       setBusy(false);
@@ -77,17 +78,14 @@ export default function GoogleForgotPasswordPage() {
     }
     setBusy(true);
     try {
-      await authService.resetPasswordAfterGoogleRecovery({
-        mobile,
-        newPassword,
-      });
+      await authService.resetPasswordAfterGoogleRecovery({ newPassword });
       setStep("done");
       notify("Password updated successfully. Please sign in.", "success");
       setTimeout(() => {
         navigate("/teacher/login", { replace: true });
       }, 1500);
     } catch (err) {
-      setError(err?.message || "Failed to reset password.");
+      setError(humanizeAuthError(err, "Failed to reset password."));
     } finally {
       setBusy(false);
     }
@@ -110,21 +108,9 @@ export default function GoogleForgotPasswordPage() {
             {step === "verify" && (
               <form onSubmit={handleVerifyGoogle}>
                 <p className="muted" style={{ marginBottom: "1rem" }}>
-                  Enter your registered 10-digit mobile number and verify with
-                  your linked Google account.
+                  Verify with the Google account linked to your ERP profile to
+                  set a new password.
                 </p>
-                <div className="field" style={{ marginBottom: "1rem" }}>
-                  <label htmlFor="recovery-mobile">Registered Mobile Number</label>
-                  <input
-                    id="recovery-mobile"
-                    type="tel"
-                    required
-                    placeholder="10-digit mobile number"
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value)}
-                    disabled={busy}
-                  />
-                </div>
                 {!isFirebaseConfigured() && (
                   <div className="field" style={{ marginBottom: "1rem" }}>
                     <label htmlFor="recovery-google-email">
