@@ -7,6 +7,7 @@ import {
   Field,
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
+import { PasswordInput } from "../../shared/components/PasswordInput.jsx";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
   archiveRecord,
@@ -512,8 +513,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             ))}
         {["reset", "provision"].includes(action) && (
           <Field label="New temporary password (auto-generated if blank)">
-            <input
-              type="password"
+            <PasswordInput
               minLength="8"
               autoComplete="new-password"
               value={password}

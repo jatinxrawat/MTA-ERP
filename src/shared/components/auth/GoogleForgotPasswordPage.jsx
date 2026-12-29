@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { KeyRound, Mail, AlertCircle, CheckCircle2, ArrowLeft } from "lucide-react";
 import { Brand, Panel, ThemeToggle } from "@/shared/components/ui/index.jsx";
+import { PasswordInput } from "@/shared/components/PasswordInput.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
 import { authService } from "@/shared/services/authService.js";
 import { isFirebaseConfigured } from "@/config/firebase/index.js";
@@ -166,11 +167,11 @@ export default function GoogleForgotPasswordPage() {
                 </p>
                 <div className="field" style={{ marginBottom: "0.75rem" }}>
                   <label htmlFor="new-recovery-password">New Password</label>
-                  <input
+                  <PasswordInput
                     id="new-recovery-password"
-                    type="password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     disabled={busy}
@@ -183,11 +184,11 @@ export default function GoogleForgotPasswordPage() {
                 </div>
                 <div className="field" style={{ marginBottom: "1rem" }}>
                   <label htmlFor="confirm-recovery-password">Confirm New Password</label>
-                  <input
+                  <PasswordInput
                     id="confirm-recovery-password"
-                    type="password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     disabled={busy}

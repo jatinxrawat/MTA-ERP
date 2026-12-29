@@ -20,6 +20,7 @@ import {
   IconButton,
   Modal,
 } from "../../shared/components/ui/index.jsx";
+import { PasswordInput } from "../../shared/components/PasswordInput.jsx";
 import { ASSETS } from "../../assets/index.js";
 import { PortalSwitcher } from "../../shared/components/PortalSwitcher.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
@@ -432,9 +433,9 @@ export default function Login({ role = "teacher" }) {
               />
             </Field>
             <Field label="Super Admin Password (min 8 chars)">
-              <input
-                type="password"
+              <PasswordInput
                 minLength={8}
+                autoComplete="new-password"
                 value={setupPassword}
                 onChange={(e) => setSetupPassword(e.target.value)}
                 required

@@ -25,7 +25,7 @@ service cloud.firestore {
     function ownSecurityUpdate(id) {
       return request.auth != null
         && request.auth.uid == id
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['googleLinked','googleEmail','googleProviderUid','recoveryEmail','googleLinkedAt','passwordChangedAt','updatedAt']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['loginId','authEmail','googleLinked','googleEmail','googleProviderUid','recoveryEmail','googleLinkedAt','passwordChangedAt','updatedAt']);
     }
     match /users/{id} {
       allow read: if request.auth != null && (request.auth.uid == id || admin());

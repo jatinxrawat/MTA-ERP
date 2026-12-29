@@ -11,7 +11,6 @@ import {
   PageHeader,
   Panel,
 } from "../../shared/components/ui/index.jsx";
-import { PasswordForm } from "../../shared/components/PasswordForm.jsx";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 export function PortalAccess({ db }) {
   const [params] = useSearchParams(),
@@ -178,7 +177,6 @@ export function PortalAccess({ db }) {
           <Button type="submit">Preview portal</Button>
         </form>
       </Panel>
-      <AccountSecuritySection />
     </>
   );
 }
@@ -186,62 +184,69 @@ export function Settings({ db, account }) {
   const { settings, staffAttendancePolicy } = schoolConfiguration(db);
   const { notify } = useToast(),
     [error, setError] = useState("");
+  if (account) {
+    return (
+      <>
+        <PageHeader title="Account settings" />
+        <AccountSecuritySection />
+      </>
+    );
+  }
   return (
     <>
-      <PageHeader title={account ? "Account settings" : "School settings"} />
-      <Panel
-        title={account ? "Change your password" : "School configuration"}
-      >
+      <PageHeader title="School settings" />
+      <Panel title="School configuration">
         <div className="padded">
-          {account ? (
-            <PasswordForm />
-          ) : (
-            <form
-              className="form-grid"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = Object.fromEntries(new FormData(e.currentTarget)),
-                  reason = f.reason;
-                delete f.reason;
-                try {
-                  await schoolSettings(f, reason);
-                  notify("School settings updated");
-                  setError("");
-                } catch (ex) {
-                  setError(ex.message);
-                }
-              }}
-            >
-              {[
-                ["schoolName", "School name", "text"],
-                ["workingDays", "Working week", "text"],
-                ["scheduledStart", "Staff start time", "time"],
-                ["scheduledEnd", "Staff end time", "time"],
-              ].map(([k, l, t]) => (
-                <Field label={l} key={k}>
-                  <input
-                    name={k}
-                    type={t}
-                    defaultValue={db.settings?.[k] ?? db.staffAttendancePolicy?.[k] ?? settings[k] ?? staffAttendancePolicy[k] ?? ""}
-                    required
-                  />
-                </Field>
-              ))}
-              <Field label="School timezone">
-                <input readOnly value={settings.timeZone} />
+          <form
+            className="form-grid"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const f = Object.fromEntries(new FormData(e.currentTarget)),
+                reason = f.reason;
+              delete f.reason;
+              try {
+                await schoolSettings(f, reason);
+                notify("School settings updated");
+                setError("");
+              } catch (ex) {
+                setError(ex.message);
+              }
+            }}
+          >
+            {[
+              ["schoolName", "School name", "text"],
+              ["workingDays", "Working week", "text"],
+              ["scheduledStart", "Staff start time", "time"],
+              ["scheduledEnd", "Staff end time", "time"],
+            ].map(([k, l, t]) => (
+              <Field label={l} key={k}>
+                <input
+                  name={k}
+                  type={t}
+                  defaultValue={
+                    db.settings?.[k] ??
+                    db.staffAttendancePolicy?.[k] ??
+                    settings[k] ??
+                    staffAttendancePolicy[k] ??
+                    ""
+                  }
+                  required
+                />
               </Field>
-              <Field label="Reason for change">
-                <input name="reason" required />
-              </Field>
-              {error && <p className="error">{error}</p>}
-              <Button type="submit" kind="primary">
-                Confirm settings
-              </Button>
-            </form>
-          )}
+            ))}
+            <Field label="School timezone">
+              <input readOnly value={settings.timeZone} />
+            </Field>
+            <Field label="Reason for change">
+              <input name="reason" required />
+            </Field>
+            {error && <p className="error">{error}</p>}
+            <Button type="submit" kind="primary">
+              Confirm settings
+            </Button>
+          </form>
         </div>
       </Panel>
-      {account && <AccountSecuritySection />}
     </>
   );
 }

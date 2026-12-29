@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { authService } from "../services/authService.js";
 import { Button, Field } from "./ui/index.jsx";
+import { PasswordInput } from "./PasswordInput.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 export function PasswordForm({ onDone }) {
   const [error, setError] = useState(""),
@@ -23,17 +24,15 @@ export function PasswordForm({ onDone }) {
       }}
     >
       <Field label="Current password">
-        <input
+        <PasswordInput
           name="current"
-          type="password"
           autoComplete="current-password"
           required
         />
       </Field>
       <Field label="New password">
-        <input
+        <PasswordInput
           name="next"
-          type="password"
           minLength="8"
           autoComplete="new-password"
           required

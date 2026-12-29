@@ -1,6 +1,14 @@
 import { useState } from "react";
-import { ShieldCheck, KeyRound, Mail, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  ShieldCheck,
+  KeyRound,
+  Mail,
+  UserCog,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { Panel } from "@/shared/components/ui/index.jsx";
+import { PasswordInput } from "@/shared/components/PasswordInput.jsx";
 import { useAuth } from "@/shared/context/AuthContext.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
 import { authService } from "@/shared/services/authService.js";
@@ -10,10 +18,21 @@ import { evaluatePasswordStrength } from "@/shared/utils/passwordPolicy.js";
 export default function AccountSecuritySection() {
   const { session, refresh } = useAuth();
   const { notify } = useToast();
+
+  // Username change state
+  const [newUsername, setNewUsername] = useState(session?.loginId || "");
+  const [usernamePassword, setUsernamePassword] = useState("");
+  const [usernameBusy, setUsernameBusy] = useState(false);
+  const [usernameError, setUsernameError] = useState("");
+  const [usernameSuccess, setUsernameSuccess] = useState("");
+
+  // Password change state
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [demoGoogleEmail, setDemoGoogleEmail] = useState(session?.googleEmail || "");
+  const [demoGoogleEmail, setDemoGoogleEmail] = useState(
+    session?.googleEmail || "",
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -21,6 +40,25 @@ export default function AccountSecuritySection() {
   if (!session) return null;
 
   const strength = evaluatePasswordStrength(newPassword);
+
+  const handleChangeUsername = async (e) => {
+    e.preventDefault();
+    setUsernameError("");
+    setUsernameSuccess("");
+    setUsernameBusy(true);
+    try {
+      const res = await authService.changeUsername(newUsername, usernamePassword);
+      setUsernamePassword("");
+      setNewUsername(res.loginId);
+      await refresh();
+      setUsernameSuccess(`Username updated to "${res.loginId}".`);
+      notify("Username updated successfully.", "success");
+    } catch (err) {
+      setUsernameError(err?.message || "Failed to update username.");
+    } finally {
+      setUsernameBusy(false);
+    }
+  };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -76,20 +114,42 @@ export default function AccountSecuritySection() {
           <h3 style={{ margin: 0 }}>Account Security & Recovery</h3>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+            gap: "0.75rem",
+          }}
+        >
+          <div>
+            <small className="muted">Username</small>
+            <div>
+              <strong>{session.loginId || session.studentId || "—"}</strong>
+            </div>
+          </div>
           <div>
             <small className="muted">Registered Mobile</small>
-            <div><strong>{session.loginMobile || session.studentId || "—"}</strong></div>
+            <div>
+              <strong>{session.loginMobile || session.studentId || "—"}</strong>
+            </div>
           </div>
           <div>
             <small className="muted">Role</small>
-            <div style={{ textTransform: "capitalize" }}><strong>{session.role}</strong></div>
+            <div style={{ textTransform: "capitalize" }}>
+              <strong>{session.role}</strong>
+            </div>
           </div>
           <div>
             <small className="muted">Google Recovery</small>
             <div>
               {session.googleLinked ? (
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}>
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "0.25rem",
+                  }}
+                >
                   <CheckCircle2 size={14} />
                   {session.googleEmail || "Linked"}
                 </span>
@@ -108,14 +168,118 @@ export default function AccountSecuritySection() {
           </div>
         </div>
 
-        <div style={{ borderTop: "1px solid var(--border, #e2e8f0)", paddingTop: "1rem" }}>
-          <h4 style={{ margin: "0 0 0.5rem 0", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+        <form
+          onSubmit={handleChangeUsername}
+          style={{
+            borderTop: "1px solid var(--border, #e2e8f0)",
+            paddingTop: "1rem",
+          }}
+        >
+          <h4
+            style={{
+              margin: "0 0 0.75rem 0",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.4rem",
+            }}
+          >
+            <UserCog size={16} />
+            Change Username
+          </h4>
+          <div style={{ display: "grid", gap: "0.75rem", maxWidth: 360 }}>
+            <div className="field">
+              <label htmlFor="sec-new-username">New Username</label>
+              <input
+                id="sec-new-username"
+                type="text"
+                required
+                minLength={3}
+                autoComplete="username"
+                placeholder="e.g. principal.mta"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+                disabled={usernameBusy}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="sec-username-password">
+                Current Password (required to confirm)
+              </label>
+              <PasswordInput
+                id="sec-username-password"
+                required
+                autoComplete="current-password"
+                value={usernamePassword}
+                onChange={(e) => setUsernamePassword(e.target.value)}
+                disabled={usernameBusy}
+              />
+            </div>
+          </div>
+          {usernameError && (
+            <div
+              className="alert error"
+              role="alert"
+              style={{
+                marginTop: "0.75rem",
+                display: "flex",
+                gap: "0.5rem",
+                alignItems: "center",
+              }}
+            >
+              <AlertCircle size={16} />
+              <span>{usernameError}</span>
+            </div>
+          )}
+          {usernameSuccess && (
+            <div
+              className="alert success"
+              role="status"
+              style={{
+                marginTop: "0.75rem",
+                display: "flex",
+                gap: "0.5rem",
+                alignItems: "center",
+              }}
+            >
+              <CheckCircle2 size={16} />
+              <span>{usernameSuccess}</span>
+            </div>
+          )}
+          <button
+            type="submit"
+            className="btn secondary"
+            style={{ marginTop: "0.75rem" }}
+            disabled={usernameBusy}
+          >
+            {usernameBusy ? "Updating..." : "Update Username"}
+          </button>
+        </form>
+
+        <div
+          style={{
+            borderTop: "1px solid var(--border, #e2e8f0)",
+            paddingTop: "1rem",
+          }}
+        >
+          <h4
+            style={{
+              margin: "0 0 0.5rem 0",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.4rem",
+            }}
+          >
             <Mail size={16} />
             Google Recovery Account
           </h4>
           {!isFirebaseConfigured() && (
-            <div className="field" style={{ maxWidth: 360, marginBottom: "0.75rem" }}>
-              <label htmlFor="security-google-email">Google Email (Local / Test Mode)</label>
+            <div
+              className="field"
+              style={{ maxWidth: 360, marginBottom: "0.75rem" }}
+            >
+              <label htmlFor="security-google-email">
+                Google Email (Local / Test Mode)
+              </label>
               <input
                 id="security-google-email"
                 type="email"
@@ -132,22 +296,37 @@ export default function AccountSecuritySection() {
             onClick={handleLinkOrUpdateGoogle}
             disabled={busy}
           >
-            {session.googleLinked ? "Manage Recovery Account" : "Link Google Account"}
+            {session.googleLinked
+              ? "Manage Recovery Account"
+              : "Link Google Account"}
           </button>
         </div>
 
-        <form onSubmit={handleChangePassword} style={{ borderTop: "1px solid var(--border, #e2e8f0)", paddingTop: "1rem" }}>
-          <h4 style={{ margin: "0 0 0.75rem 0", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+        <form
+          onSubmit={handleChangePassword}
+          style={{
+            borderTop: "1px solid var(--border, #e2e8f0)",
+            paddingTop: "1rem",
+          }}
+        >
+          <h4
+            style={{
+              margin: "0 0 0.75rem 0",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.4rem",
+            }}
+          >
             <KeyRound size={16} />
-            Change Password (Optional)
+            Change Password
           </h4>
           <div style={{ display: "grid", gap: "0.75rem", maxWidth: 360 }}>
             <div className="field">
               <label htmlFor="sec-current-password">Current Password</label>
-              <input
+              <PasswordInput
                 id="sec-current-password"
-                type="password"
                 required
+                autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 disabled={busy}
@@ -155,24 +334,26 @@ export default function AccountSecuritySection() {
             </div>
             <div className="field">
               <label htmlFor="sec-new-password">New Password</label>
-              <input
+              <PasswordInput
                 id="sec-new-password"
-                type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 disabled={busy}
               />
-              {newPassword && <small className="muted">Strength: {strength.label}</small>}
+              {newPassword && (
+                <small className="muted">Strength: {strength.label}</small>
+              )}
             </div>
             <div className="field">
               <label htmlFor="sec-confirm-password">Confirm New Password</label>
-              <input
+              <PasswordInput
                 id="sec-confirm-password"
-                type="password"
                 required
                 minLength={8}
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 disabled={busy}
@@ -181,19 +362,42 @@ export default function AccountSecuritySection() {
           </div>
 
           {error && (
-            <div className="alert error" role="alert" style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            <div
+              className="alert error"
+              role="alert"
+              style={{
+                marginTop: "0.75rem",
+                display: "flex",
+                gap: "0.5rem",
+                alignItems: "center",
+              }}
+            >
               <AlertCircle size={16} />
               <span>{error}</span>
             </div>
           )}
           {success && (
-            <div className="alert success" role="status" style={{ marginTop: "0.75rem", display: "flex", gap: "0.5rem", alignItems: "center" }}>
+            <div
+              className="alert success"
+              role="status"
+              style={{
+                marginTop: "0.75rem",
+                display: "flex",
+                gap: "0.5rem",
+                alignItems: "center",
+              }}
+            >
               <CheckCircle2 size={16} />
               <span>{success}</span>
             </div>
           )}
 
-          <button type="submit" className="btn primary" style={{ marginTop: "0.75rem" }} disabled={busy}>
+          <button
+            type="submit"
+            className="btn primary"
+            style={{ marginTop: "0.75rem" }}
+            disabled={busy}
+          >
             {busy ? "Updating..." : "Update Password"}
           </button>
         </form>

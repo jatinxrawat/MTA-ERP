@@ -12,6 +12,7 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential,
   updatePassword,
+  updateEmail,
   GoogleAuthProvider,
   linkWithPopup,
   linkWithRedirect,
@@ -170,6 +171,7 @@ export function sessionFor(db) {
     role: user.role,
     profileId: user.profileId,
     name: user.name || profile?.name || "",
+    loginId: user.loginId || user.studentId || "",
     loginMobile: user.loginMobile || user.studentId || "",
     studentId: user.studentId || profile?.studentId || "",
     authUid: user.authUid || user.uid || profile?.authUid || "",
@@ -588,6 +590,76 @@ export const authService = {
       token,
     );
     notify();
+  },
+
+  async changeUsername(newUsername, currentPassword) {
+    const clean = String(newUsername || "")
+      .trim()
+      .toLowerCase();
+    if (!clean || clean.length < 3 || !/^[a-z0-9._-]+$/.test(clean)) {
+      throw Error(
+        "Use at least 3 characters (letters, numbers, dots, hyphens, or underscores).",
+      );
+    }
+    if (!currentPassword) {
+      throw Error("Enter your current password to change your username.");
+    }
+    if (isFirebaseConfigured()) {
+      const auth = getFirebaseAuth();
+      if (!auth.currentUser?.email) {
+        throw Error("Sign in to your own account.");
+      }
+      const credential = EmailAuthProvider.credential(
+        auth.currentUser.email,
+        currentPassword,
+      );
+      await reauthenticateWithCredential(auth.currentUser, credential);
+      const nextEmail = auth.currentUser.email.endsWith("@student.mta.local")
+        ? `${clean}@student.mta.local`
+        : auth.currentUser.email.endsWith("@staff.mta.local")
+          ? `${clean}@staff.mta.local`
+          : `${clean}@mta.local`;
+      await updateEmail(auth.currentUser, nextEmail);
+      await setDoc(
+        doc(getFirestoreDb(), "users", auth.currentUser.uid),
+        {
+          loginId: clean,
+          authEmail: nextEmail,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+      await hydrateDatabaseFromFirestore();
+      notify();
+      return { ok: true, loginId: clean };
+    }
+    const token = await transaction(async (db) => {
+      const actor = sessionFor(db);
+      if (!actor || actor.actingTeacherId || actor.actingProfileId) {
+        throw Error("Sign in to your own account.");
+      }
+      const u = db.users.find((x) => x.id === actor.userId);
+      if (!u) throw Error("Account record not found.");
+      if ((await verifier(currentPassword, u.salt)) !== u.verifier) {
+        throw Error("The current password is incorrect.");
+      }
+      const taken = db.users.some(
+        (x) => x.id !== u.id && x.loginId?.toLowerCase() === clean,
+      );
+      if (taken) {
+        throw Error("That username is already in use.");
+      }
+      u.loginId = clean;
+      u.revision = (u.revision || 0) + 1;
+      audit(db, actor, "Changed account username", "users", u.id);
+      return JSON.stringify({ id: u.id, revision: u.revision });
+    });
+    (sessionStorage.getItem(key) ? sessionStorage : localStorage).setItem(
+      key,
+      token,
+    );
+    notify();
+    return { ok: true, loginId: clean };
   },
 
   async linkGoogleAccount({ googleEmail = "", googleProviderUid = "" } = {}) {
