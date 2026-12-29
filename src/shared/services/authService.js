@@ -947,6 +947,89 @@ export const authService = {
     notify();
     return this.getSession();
   },
+
+  async loginDevTestAdmin() {
+    if (!import.meta.env?.DEV) {
+      throw Error("Test Admin sign-in is only available in development mode.");
+    }
+    if (!isFirebaseConfigured()) {
+      throw Error("Firebase configuration is required.");
+    }
+    const authEmail = "test@mta.local";
+    const testPassword =
+      readEnv("VITE_DEV_TEST_ADMIN_PASSWORD") || "TestAdmin@2026";
+    const auth = getFirebaseAuth();
+    const db = getFirestoreDb();
+    bootstrappingAdmin = true;
+    try {
+      let cred;
+      try {
+        cred = await signInWithEmailAndPassword(auth, authEmail, testPassword);
+      } catch (err) {
+        if (
+          ["auth/user-not-found", "auth/invalid-credential"].includes(err?.code)
+        ) {
+          cred = await createUserWithEmailAndPassword(
+            auth,
+            authEmail,
+            testPassword,
+          );
+          await updateProfile(cred.user, { displayName: "Test Admin" });
+        } else {
+          throw err;
+        }
+      }
+      const userRef = doc(db, "users", cred.user.uid);
+      const userSnap = await getDocFromServer(userRef).catch(() => null);
+      if (!userSnap?.exists()) {
+        await setDoc(userRef, {
+          id: cred.user.uid,
+          uid: cred.user.uid,
+          authUid: cred.user.uid,
+          profileId: cred.user.uid,
+          role: "admin",
+          name: "Test Admin",
+          loginId: "test",
+          loginMobile: "",
+          authEmail,
+          status: "Active",
+          accountStatus: "Active",
+          googleLinked: true,
+          googleEmail: "test@mta.local",
+          googleProviderUid: "",
+          googleLinkedAt: new Date().toISOString(),
+          mustChangePassword: false,
+          passwordChangeRequired: false,
+          passwordChangedAt: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      const wsRef = doc(db, "workspaces", SCHOOL_WORKSPACE_ID);
+      const wsSnap = await getDocFromServer(wsRef).catch(() => null);
+      if (!wsSnap?.exists()) {
+        const base = seed();
+        await setDoc(wsRef, {
+          schema: 2,
+          cleanSlate: 1,
+          sessionId: base.sessionId,
+          academicSessions: base.academicSessions,
+          sections: base.sections,
+          gradingSchemes: base.gradingSchemes,
+          leaveTypes: base.leaveTypes,
+          staffAttendancePolicy: base.staffAttendancePolicy,
+          settings: base.settings,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } finally {
+      bootstrappingAdmin = false;
+    }
+    window.dispatchEvent(new Event("mta-cloud-reload"));
+    await hydrateDatabaseFromFirestore();
+    notify();
+    return this.getSession();
+  },
 };
 export function subscribeSession(fn) {
   const sync = (e) => {

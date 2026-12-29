@@ -220,7 +220,37 @@ export default function Login({ role = "teacher" }) {
             </Button>
           </form>
           {isAdmin && isFirebaseConfigured() && (
-            <div style={{ marginTop: 14, display: "flex", justifyContent: "center" }}>
+            <div
+              style={{
+                marginTop: 14,
+                display: "grid",
+                gap: 8,
+                justifyItems: "center",
+              }}
+            >
+              {import.meta.env?.DEV && (
+                <Button
+                  type="button"
+                  kind="secondary full"
+                  disabled={busy}
+                  onClick={async () => {
+                    setError("");
+                    setBusy(true);
+                    try {
+                      await authService.loginDevTestAdmin();
+                      setAuth(true);
+                    } catch (err) {
+                      setError(
+                        err?.message || "Could not sign in as Test Admin.",
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Continue as Test Admin (Dev Only)
+                </Button>
+              )}
               <button
                 type="button"
                 className="text-btn"
