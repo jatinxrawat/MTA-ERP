@@ -155,10 +155,13 @@ export function StudentAccountManagementPanel({
               <dd style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700 }}>
                 {!user
                   ? "Not Provisioned"
-                  : !user.passwordChangedAt &&
-                      (user.mustChangePassword || user.passwordChangeRequired)
-                    ? generateStudentTemporaryPassword(student.name)
-                    : "Changed by student (use Reset Password)"}
+                  : user.lastResetAt
+                    ? `Reset by Admin (${displayDate(String(user.lastResetAt).slice(0, 10))})`
+                    : user.passwordChangedAt
+                      ? "Changed by student"
+                      : user.mustChangePassword || user.passwordChangeRequired
+                        ? generateStudentTemporaryPassword(student.name)
+                        : "Set (hidden for security)"}
               </dd>
             </div>
           )}
@@ -186,7 +189,13 @@ export function StudentAccountManagementPanel({
           </div>
           <div>
             <dt>Last Password Change</dt>
-            <dd>{user?.passwordChangedAt ? formatTimestamp(user.passwordChangedAt) : "Not changed yet"}</dd>
+            <dd>
+              {user?.passwordChangedAt
+                ? formatTimestamp(user.passwordChangedAt)
+                : user?.lastResetAt
+                  ? formatTimestamp(user.lastResetAt)
+                  : "Not changed yet"}
+            </dd>
           </div>
           <div>
             <dt>Verified Recovery Email</dt>
