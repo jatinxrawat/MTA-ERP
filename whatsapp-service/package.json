@@ -6,6 +6,7 @@
   "description": "Local/persistent WhatsApp Web QR-pairing automation service for MTA-ERP fee reminders (Baileys)",
   "main": "server.js",
   "scripts": {
+    "build": "node --check server.js && node --check whatsappManager.js",
     "start": "node server.js",
     "dev": "node --watch server.js"
   },
