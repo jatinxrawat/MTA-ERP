@@ -25,10 +25,24 @@ export function useStudentWorkspace() {
   }, []);
 
   void tick;
-  const workspace = readStudentWorkspace(selectedSessionId);
+  let workspace = null;
+  let error = "";
+  try {
+    workspace = readStudentWorkspace(selectedSessionId);
+  } catch (err) {
+    error = err?.message || "Sign in with an active student account to continue.";
+  }
+
+  if (error || !workspace) {
+    return {
+      error,
+      setSessionId: setSelectedSessionId,
+    };
+  }
 
   return {
     ...workspace,
+    error: "",
     setSessionId: setSelectedSessionId,
   };
 }

@@ -34,6 +34,9 @@ import {
 
 function StudentWorkspaceRoutes() {
   const workspace = useStudentWorkspace();
+  if (workspace.error) {
+    return <Navigate to="/student/login" replace />;
+  }
   return (
     <StudentLayout workspace={workspace}>
       <Routes>

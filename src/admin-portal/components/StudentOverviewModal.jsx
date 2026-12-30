@@ -40,6 +40,9 @@ import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
 import { PendingFeeCertModal } from "../../shared/components/PendingFeeCertModal.jsx";
 import { StudentFeeTrackerCard } from "../../shared/components/StudentFeeTrackerCard.jsx";
 import { updateOfficialStudentPhoto } from "../../shared/services/studentPhotoService.js";
+import { isFirebaseConfigured, getFirestoreDb } from "../../config/firebase/index.js";
+import { deleteDoc, doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { normalizeStudentMobile } from "../../shared/utils/studentId.js";
 
 const TABS = [
   "Overview",
@@ -217,6 +220,7 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
       return;
     }
     setInfoBusy(true);
+    let mobileSync = null;
     try {
       await transaction((draftDb) => {
         const actor = requireAdmin(draftDb);
@@ -225,6 +229,8 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
         const before = structuredClone(rec);
         const cleanName = reqName;
         const cleanPhone = reqPhone;
+        const prevMobile = normalizeStudentMobile(rec.studentId || rec.phone);
+        const nextMobile = normalizeStudentMobile(cleanPhone);
 
         rec.name = cleanName;
         rec.phone = cleanPhone;
@@ -232,7 +238,24 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
         rec.studentPhone = String(infoForm.studentPhone || "").trim();
         rec.emergencyPhone = String(infoForm.emergencyPhone || "").trim();
         rec.mobile = cleanPhone;
-        rec.studentId = cleanPhone;
+        if (nextMobile) {
+          rec.studentId = nextMobile;
+          const u = (draftDb.users || []).find(
+            (x) => x.profileId === rec.id && x.role === "student",
+          );
+          if (u && nextMobile !== prevMobile) {
+            u.studentId = nextMobile;
+            u.loginId = nextMobile;
+            if (u.id && u.authEmail) {
+              mobileSync = {
+                uid: u.id,
+                authEmail: String(u.authEmail).trim().toLowerCase(),
+                oldMobile: prevMobile,
+                newMobile: nextMobile,
+              };
+            }
+          }
+        }
         rec.admission = String(infoForm.admission || "").trim();
         const chosenCls = (draftDb.classes || []).find((c) => c.id === reqClassId);
         if (chosenCls) {
@@ -276,6 +299,26 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
           "Updated personal & guardian info from Student Profile modal",
         );
       });
+      if (mobileSync && isFirebaseConfigured()) {
+        try {
+          const firestore = getFirestoreDb();
+          await setDoc(
+            doc(firestore, "usernames", mobileSync.newMobile),
+            {
+              uid: mobileSync.uid,
+              authEmail: mobileSync.authEmail,
+              loginId: mobileSync.newMobile,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
+          if (mobileSync.oldMobile && mobileSync.oldMobile !== mobileSync.newMobile) {
+            await deleteDoc(doc(firestore, "usernames", mobileSync.oldMobile)).catch(() => {});
+          }
+        } catch {
+          // Keep edit saved even if lookup cleanup fails
+        }
+      }
       setEditingInfo(false);
       notify("Student details updated successfully");
     } catch (err) {
