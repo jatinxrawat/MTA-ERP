@@ -1,0 +1,20 @@
+{
+  "name": "mta-erp-whatsapp-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local/persistent WhatsApp Web QR-pairing automation service for MTA-ERP fee reminders (Baileys)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
+  }
+}

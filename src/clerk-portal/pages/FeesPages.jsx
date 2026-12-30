@@ -57,6 +57,8 @@ import {
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
+import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
+import { sendWhatsAppDirectMessage } from "../../shared/services/whatsappAutomationService.js";
 import { classLabel, sessionLabel } from "../hooks/useClerkWorkspace.js";
 
 export function FeeDashboardPage({ workspace }) {
@@ -990,6 +992,7 @@ export function OutstandingFeesPage({ workspace }) {
   const [classFilter, setClassFilter] = useState("");
   const [reminderAcc, setReminderAcc] = useState(null);
   const [templateMsg, setTemplateMsg] = useState("");
+  const [sendingDirect, setSendingDirect] = useState(false);
 
   const summary = useMemo(
     () => computeOutstandingSummary(db, { sessionId, classId: classFilter }),
@@ -1002,6 +1005,11 @@ export function OutstandingFeesPage({ workspace }) {
       <PageHeader
         title="Outstanding Fees & Reminders"
         subtitle={`${dues.length} student account(s) with remaining dues (${formatINR(summary.totalOutstandingPaise)} total).`}
+      />
+      <WhatsAppAutomationPanel
+        db={db}
+        sessionId={sessionId}
+        readOnly={Boolean(isPreview)}
       />
       <Panel title="Pending & Overdue Accounts">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
@@ -1079,7 +1087,7 @@ export function OutstandingFeesPage({ workspace }) {
                 onChange={(e) => setTemplateMsg(e.target.value)}
               />
             </Field>
-            <div className="actions">
+            <div className="actions" style={{ flexWrap: "wrap", gap: 8 }}>
               <Button
                 onClick={() => {
                   navigator.clipboard?.writeText(templateMsg);
@@ -1088,9 +1096,37 @@ export function OutstandingFeesPage({ workspace }) {
               >
                 Copy Notice Text
               </Button>
+              {normalizeParentPhone(reminderAcc.student.phone).whatsappNumber && (
+                <Button
+                  kind="primary"
+                  disabled={sendingDirect}
+                  onClick={async () => {
+                    const phoneInfo = normalizeParentPhone(
+                      reminderAcc.student.phone,
+                    );
+                    setSendingDirect(true);
+                    try {
+                      await sendWhatsAppDirectMessage(
+                        phoneInfo.whatsappNumber,
+                        templateMsg,
+                      );
+                      notify(
+                        `WhatsApp reminder sent to ${phoneInfo.display}`,
+                      );
+                      setReminderAcc(null);
+                    } catch (err) {
+                      notify(err.message);
+                    } finally {
+                      setSendingDirect(false);
+                    }
+                  }}
+                >
+                  {sendingDirect ? "Sending..." : "Send via Linked WhatsApp"}
+                </Button>
+              )}
               {normalizeParentPhone(reminderAcc.student.phone).whatsappUrl && (
                 <a
-                  className="btn primary"
+                  className="btn"
                   href={`${normalizeParentPhone(reminderAcc.student.phone).whatsappUrl}?text=${encodeURIComponent(templateMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"

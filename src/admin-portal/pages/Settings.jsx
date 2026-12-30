@@ -2,6 +2,7 @@ import { schoolConfiguration } from "../../shared/database/defaults.js";
 import { useState } from "react";
 import AccountSecuritySection from "@/shared/components/auth/AccountSecuritySection.jsx";
 import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
+import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, ShieldCheck, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { authService } from "../../shared/services/authService.js";
@@ -243,6 +244,7 @@ export function Settings({ db, account }) {
           </form>
         </div>
       </Panel>
+      <WhatsAppAutomationPanel db={db} sessionId={db.sessionId} />
       <WhatsAppLinksManager db={db} />
     </>
   );

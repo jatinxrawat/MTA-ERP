@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:staff": "node --env-file=.env.local scripts/staff-preview.mjs",
+    "whatsapp:service": "npm --prefix whatsapp-service start",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",

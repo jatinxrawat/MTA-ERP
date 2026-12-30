@@ -11,6 +11,7 @@ import {
 } from "../../shared/components/ui/index.jsx";
 import { PasswordForm } from "../../shared/components/PasswordForm.jsx";
 import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
+import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
 import {
   generateCertificateViaClerk,
   publishNoticeViaClerk,
@@ -821,7 +822,14 @@ export function ClerkSettingsPage({ workspace }) {
         </Panel>
       </div>
       {workspace && (
-        <WhatsAppLinksManager db={workspace.db} readOnly={!canManageLinks} />
+        <>
+          <WhatsAppAutomationPanel
+            db={workspace.db}
+            sessionId={workspace.sessionId}
+            readOnly={Boolean(workspace.isPreview)}
+          />
+          <WhatsAppLinksManager db={workspace.db} readOnly={!canManageLinks} />
+        </>
       )}
     </>
   );
