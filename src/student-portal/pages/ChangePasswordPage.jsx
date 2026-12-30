@@ -204,7 +204,7 @@ export function StudentPasswordForm({
         </strong>
         {[
           [strength.checks.hasMinLength, `At least ${MIN_STUDENT_PASSWORD_LENGTH} characters`],
-          [strength.checks.notReused, "Different from your temporary password"],
+          [Boolean(newPassword) && strength.checks.notReused, "Different from your temporary password"],
           [matchesConfirmation, "New password and confirmation match"],
         ].map(([ok, text]) => (
           <div
@@ -244,26 +244,17 @@ export default function ChangePasswordPage({ mandatory = false }) {
     navigate("/student/dashboard", { replace: true });
   }
 
-  return (
+  const content = (
     <div
       style={{
-        minHeight: "100vh",
-        background: "var(--page)",
-        padding: "24px 16px",
+        maxWidth: 560,
+        width: "100%",
+        margin: mandatory ? "0 auto" : undefined,
         display: "grid",
-        alignContent: "start",
-        gap: 20,
+        gap: 16,
       }}
     >
-      <div
-        style={{
-          maxWidth: 560,
-          width: "100%",
-          margin: "0 auto",
-          display: "grid",
-          gap: 16,
-        }}
-      >
+      {mandatory && (
         <div className="actions between">
           <Brand />
           <div className="actions">
@@ -279,32 +270,49 @@ export default function ChangePasswordPage({ mandatory = false }) {
             </Button>
           </div>
         </div>
+      )}
 
-        <PageHeader
-          title="Change Student Password"
-          subtitle={
-            session?.studentId
-              ? `Mobile Student ID: ${session.studentId}`
-              : "Set a private password for your Student Portal account"
-          }
-          action={
-            <StatusBadge tone={mandatory ? "amber" : "blue"}>
-              <ShieldCheck size={13} />{" "}
-              {mandatory ? "First-Login Setup" : "Security"}
-            </StatusBadge>
-          }
-        />
+      <PageHeader
+        title="Change Student Password"
+        subtitle={
+          session?.studentId
+            ? `Mobile Student ID: ${session.studentId}`
+            : "Set a private password for your Student Portal account"
+        }
+        action={
+          <StatusBadge tone={mandatory ? "amber" : "blue"}>
+            <ShieldCheck size={13} />{" "}
+            {mandatory ? "First-Login Setup" : "Security"}
+          </StatusBadge>
+        }
+      />
 
-        <Panel title="Update Password">
-          <div className="padded">
-            <StudentPasswordForm
-              studentId={session?.studentId || ""}
-              mandatory={mandatory}
-              onSuccess={handleCompleted}
-            />
-          </div>
-        </Panel>
-      </div>
+      <Panel title="Update Password">
+        <div className="padded">
+          <StudentPasswordForm
+            studentId={session?.studentId || ""}
+            mandatory={mandatory}
+            onSuccess={handleCompleted}
+          />
+        </div>
+      </Panel>
+    </div>
+  );
+
+  if (!mandatory) return content;
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "var(--page)",
+        padding: "24px 16px",
+        display: "grid",
+        alignContent: "start",
+        gap: 20,
+      }}
+    >
+      {content}
     </div>
   );
 }
