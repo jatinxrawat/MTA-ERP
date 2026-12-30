@@ -77,10 +77,12 @@ function project(db, id) {
   const assignments = db.teacherAssignments.filter(
     (a) =>
       a.teacherId === id &&
-      active(a) &&
-      effective(a) &&
+      a.status !== "Archived" &&
       db.classes.some((c) => c.id === a.classId && c.status !== "Archived") &&
-      db.subjects.some((s) => s.id === a.subjectId && s.status !== "Archived"),
+      (a.classTeacher === true ||
+        (active(a) &&
+          effective(a) &&
+          db.subjects.some((s) => s.id === a.subjectId && s.status !== "Archived"))),
   );
   const allResponsibilities = (db.examinationResponsibilities || []).filter(
     (r) => r.responsibleTeacherId === id && active(r),
@@ -124,13 +126,18 @@ function project(db, id) {
     ),
   );
 
+  const teacherLessonPlans = (db.lessonPlans || []).filter(
+    (lp) => lp.teacherId === id && lp.status !== "Archived",
+  );
   const classes = new Set([
     ...assignments.map((a) => a.classId),
     ...responsibilities.map((r) => r.classId),
+    ...teacherLessonPlans.map((lp) => lp.classId).filter(Boolean),
   ]);
   const subjectIds = new Set([
     ...assignments.map((a) => a.subjectId),
     ...responsibilities.map((r) => r.subjectId),
+    ...teacherLessonPlans.map((lp) => lp.subjectId).filter(Boolean),
   ]);
   const rosterStudentIds = new Set(examRoster.map((r) => r.studentId));
   const view = {
@@ -148,8 +155,11 @@ function project(db, id) {
     subjects: db.subjects.filter((s) => subjectIds.has(s.id)),
     students: db.students.filter(
       (s) =>
-        (classes.has(s.classId) && s.status === "Active" && active(s)) ||
+        (classes.has(s.classId) && s.status !== "Archived") ||
         rosterStudentIds.has(s.id),
+    ),
+    studentFeePlans: (db.studentFeePlans || []).filter(
+      (p) => classes.has(p.classId) || rosterStudentIds.has(p.studentId),
     ),
     attendance: db.attendance.filter(
       (r) => classes.has(r.classId) && active(r),
@@ -227,20 +237,23 @@ function project(db, id) {
       .map((r) => ({ ...r, read: r.readBy?.includes(id) || false })),
   };
   for (const k of ownedCollections)
-    view[k] = (db[k] || []).filter(
-      (r) =>
-        r.teacherId === id &&
-        r.status !== "Archived" &&
-        (k === "payrollRecords" || active(r)) &&
-        (!r.classId || classes.has(r.classId)) &&
-        (!r.classId ||
-          !r.subjectId ||
-          assignments.some(
-            (a) => a.classId === r.classId && a.subjectId === r.subjectId,
-          )) &&
-        (k !== "payrollRecords" || r.status === "Published") &&
-        (k !== "timetables" || !r.status || r.status === "Published"),
-    );
+    view[k] =
+      k === "lessonPlans"
+        ? teacherLessonPlans
+        : (db[k] || []).filter(
+            (r) =>
+              r.teacherId === id &&
+              r.status !== "Archived" &&
+              (k === "payrollRecords" || active(r)) &&
+              (!r.classId || classes.has(r.classId)) &&
+              (!r.classId ||
+                !r.subjectId ||
+                assignments.some(
+                  (a) => a.classId === r.classId && a.subjectId === r.subjectId,
+                )) &&
+              (k !== "payrollRecords" || r.status === "Published") &&
+              (k !== "timetables" || !r.status || r.status === "Published"),
+          );
   for (const [key, [parent, fk]] of Object.entries(relationships)) {
     const ids = new Set(view[parent].map((r) => r.id));
     view[key] = (db[key] || []).filter((r) => ids.has(r[fk]));

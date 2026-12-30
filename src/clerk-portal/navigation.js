@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Megaphone,
+  NotebookPen,
   Percent,
   ReceiptText,
   School,
@@ -36,6 +37,7 @@ export const CLERK_NAV_GROUPS = [
     group: "Overview",
     items: [
       { path: "dashboard", label: "Dashboard", icon: LayoutDashboard, perm: null },
+      { path: "notices", label: "Notices & Circulars", icon: Megaphone, perm: null },
       { path: "my-requests", label: "My Requests", icon: ListChecks, perm: null },
     ],
   },
@@ -53,6 +55,7 @@ export const CLERK_NAV_GROUPS = [
     group: "Fees & Finance",
     items: [
       { path: "fees/dashboard", label: "Fee Dashboard", icon: Wallet, perm: "fees.view" },
+      { path: "fees/tracker", label: "Student Fee Tracker", icon: IndianRupee, perm: null },
       { path: "fees/collect", label: "Collect Fees", icon: IndianRupee, perm: "fees.collect" },
       { path: "fees/accounts", label: "Student Fee Accounts", icon: CreditCard, perm: "fees.view" },
       { path: "fees/structures", label: "Fee Structures", icon: FileSpreadsheet, perm: ["fees.configure", "fees.view"] },
@@ -71,6 +74,7 @@ export const CLERK_NAV_GROUPS = [
       { path: "classes", label: "Classes & Sections", icon: School, perm: ["classes.create", "sections.create"] },
       { path: "teachers", label: "Teacher Directory", icon: GraduationCap, perm: ["teachers.view","teachers.create","payroll.manage"] },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
+      { path: "lesson-plans", label: "Lesson Plans", icon: NotebookPen, perm: null },
       {
         path: "examinations",
         label: "Examinations",
@@ -99,7 +103,6 @@ export const CLERK_NAV_GROUPS = [
   {
     group: "Communication & Events",
     items: [
-      { path: "notices", label: "Notices & Circulars", icon: Megaphone, perm: null },
       { path: "calendar", label: "Academic Calendar", icon: CalendarDays, perm: null },
     ],
   },

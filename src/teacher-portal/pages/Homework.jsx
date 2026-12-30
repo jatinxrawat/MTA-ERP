@@ -532,96 +532,190 @@ export function HomeworkDetails() {
         icon={Users}
         action={
           <StatusBadge tone="blue">
-            {n} / {people.length}
+            {n} / {people.length} submitted
           </StatusBadge>
         }
       >
-        <div className="padded">
-          <SearchBar
-            placeholder="Search submissions by student"
-            value={q}
-            onChange={setQ}
-          />
-        </div>
-        {results.length ? (
-          <DataTable
-            headings={["Student", "Status", "Files & Marks", "Teacher feedback", "Record"]}
-          >
-            {results.map((s) => {
-              const legacy = db.homeworkSubmissions.find(
-                (x) => x.homeworkId === id && x.studentId === s.id,
-              );
-              const sub = (db.assignmentSubmissions || []).find(
-                (x) => x.assignmentId === id && x.studentId === s.id,
-              );
-              const ev = (db.assignmentEvaluations || []).find(
-                (x) =>
-                  (sub && x.submissionId === sub.id) ||
-                  (x.assignmentId === id && x.studentId === s.id),
-              );
-              const statusText =
-                ev?.status ||
-                sub?.status ||
-                (legacy?.submitted ? "Submitted" : "Pending");
-              const filesCount = (sub?.attachments || []).length;
-              return (
-                <tr key={s.id}>
-                  <td>
-                    <div className="student-name">
-                      <StudentAvatar
-                        name={s.name}
-                        index={s.roll}
-                        photo={s.photo}
-                        photoId={s.photoId}
-                      />
-                      <b>{s.name}</b>
-                    </div>
-                  </td>
-                  <td data-label="Status">
-                    <StatusBadge>{statusText}</StatusBadge>
-                  </td>
-                  <td data-label="Files & Marks">
-                    {filesCount > 0 ? `${filesCount} file(s)` : "No files"}
-                    {ev?.marksObtained != null && ` · ${ev.marksObtained}/${h.maxMarks || 100}`}
-                  </td>
-                  <td data-label="Feedback">
-                    {ev?.feedback || legacy?.remarks || "—"}
-                  </td>
-                  <td>
-                    {h.state === "Published" ? (
-                      <button
-                        className="text-btn"
-                        onClick={() =>
-                          setSelected({
-                            student: s,
-                            sub,
-                            ev,
-                            status:
-                              ev?.status ||
-                              (sub?.status === "Returned for Correction"
-                                ? "Returned for Correction"
-                                : "Evaluated"),
-                            marksObtained: ev?.marksObtained ?? "",
-                            feedback: ev?.feedback || legacy?.remarks || "",
-                            resubmissionAllowed: Boolean(
-                              ev?.resubmissionAllowed ?? h.allowResubmission,
-                            ),
-                          })
-                        }
-                      >
-                        Evaluate / Review
-                      </button>
-                    ) : (
-                      <small>Read-only</small>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </DataTable>
-        ) : (
-          <EmptyState />
-        )}
+        {(() => {
+          const enriched = people.map((s, idx) => {
+            const legacy = db.homeworkSubmissions.find(
+              (x) => x.homeworkId === id && x.studentId === s.id,
+            );
+            const sub = (db.assignmentSubmissions || []).find(
+              (x) => x.assignmentId === id && x.studentId === s.id,
+            );
+            const ev = (db.assignmentEvaluations || []).find(
+              (x) =>
+                (sub && x.submissionId === sub.id) ||
+                (x.assignmentId === id && x.studentId === s.id),
+            );
+            const isSubmitted = Boolean(sub || legacy?.submitted);
+            const statusText =
+              ev?.status ||
+              sub?.status ||
+              (legacy?.submitted ? "Submitted" : "Pending");
+            const rawTs =
+              sub?.submittedAt ||
+              sub?.updatedAt ||
+              sub?.createdAt ||
+              legacy?.submittedAt ||
+              legacy?.updatedAt ||
+              "";
+            let submittedLabel = "Not submitted yet";
+            if (isSubmitted && rawTs) {
+              const dt = new Date(rawTs);
+              if (!Number.isNaN(dt.getTime())) {
+                submittedLabel = dt.toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: true,
+                });
+              }
+            } else if (isSubmitted) {
+              submittedLabel = "Submitted";
+            }
+            return {
+              s,
+              roll: s.displayRoll || s.roll || idx + 1,
+              legacy,
+              sub,
+              ev,
+              isSubmitted,
+              statusText,
+              submittedLabel,
+              isLate: /late/i.test(statusText),
+              filesCount: (sub?.attachments || []).length,
+            };
+          });
+          const submittedCount = enriched.filter((r) => r.isSubmitted).length;
+          const lateCount = enriched.filter((r) => r.isLate).length;
+          const pendingCount = enriched.length - submittedCount;
+          const visibleRows = enriched.filter((r) =>
+            [r.s.name, r.s.admission, r.statusText]
+              .join(" ")
+              .toLowerCase()
+              .includes(q.toLowerCase()),
+          );
+          return (
+            <>
+              <div
+                className="padded"
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
+                  gap: 10,
+                  paddingBottom: 0,
+                }}
+              >
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "var(--soft)", border: "1px solid var(--border)" }}>
+                  <small className="muted">Total Students</small>
+                  <div style={{ fontSize: 18, fontWeight: 700 }}>{enriched.length}</div>
+                </div>
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.28)" }}>
+                  <small style={{ color: "#15803d" }}>Submitted</small>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: "#15803d" }}>{submittedCount}</div>
+                </div>
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.28)" }}>
+                  <small style={{ color: "#b45309" }}>Late</small>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: "#b45309" }}>{lateCount}</div>
+                </div>
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "rgba(220,38,38,0.08)", border: "1px solid rgba(220,38,38,0.28)" }}>
+                  <small style={{ color: "#dc2626" }}>Pending</small>
+                  <div style={{ fontSize: 18, fontWeight: 700, color: "#dc2626" }}>{pendingCount}</div>
+                </div>
+              </div>
+              <div className="padded">
+                <SearchBar
+                  placeholder="Search submissions by student name or status"
+                  value={q}
+                  onChange={setQ}
+                />
+              </div>
+              {visibleRows.length ? (
+                <DataTable
+                  headings={["Roll", "Student", "Status", "Submitted Date & Time", "Files & Marks", "Teacher feedback", "Record"]}
+                >
+                  {visibleRows.map(({ s, roll, sub, ev, legacy, statusText, submittedLabel, isSubmitted, isLate, filesCount }) => (
+                    <tr key={s.id}>
+                      <td data-label="Roll">
+                        <strong>{roll}</strong>
+                      </td>
+                      <td>
+                        <div className="student-name">
+                          <StudentAvatar
+                            name={s.name}
+                            index={roll}
+                            photo={s.photo}
+                            photoId={s.photoId}
+                          />
+                          <b>{s.name}</b>
+                        </div>
+                      </td>
+                      <td data-label="Status">
+                        <StatusBadge
+                          tone={
+                            isLate
+                              ? "amber"
+                              : isSubmitted
+                                ? "green"
+                                : "red"
+                          }
+                        >
+                          {statusText}
+                        </StatusBadge>
+                      </td>
+                      <td data-label="Submitted Date & Time">
+                        <span style={{ color: isSubmitted ? "var(--text)" : "var(--muted)", fontSize: 12.5, fontWeight: isSubmitted ? 600 : 400 }}>
+                          {submittedLabel}
+                        </span>
+                      </td>
+                      <td data-label="Files & Marks">
+                        {filesCount > 0 ? `${filesCount} file(s)` : "No files"}
+                        {ev?.marksObtained != null && ` · ${ev.marksObtained}/${h.maxMarks || 100}`}
+                      </td>
+                      <td data-label="Feedback">
+                        {ev?.feedback || legacy?.remarks || "—"}
+                      </td>
+                      <td>
+                        {h.state === "Published" ? (
+                          <button
+                            className="text-btn"
+                            onClick={() =>
+                              setSelected({
+                                student: s,
+                                sub,
+                                ev,
+                                status:
+                                  ev?.status ||
+                                  (sub?.status === "Returned for Correction"
+                                    ? "Returned for Correction"
+                                    : "Evaluated"),
+                                marksObtained: ev?.marksObtained ?? "",
+                                feedback: ev?.feedback || legacy?.remarks || "",
+                                resubmissionAllowed: Boolean(
+                                  ev?.resubmissionAllowed ?? h.allowResubmission,
+                                ),
+                              })
+                            }
+                          >
+                            Evaluate / Review
+                          </button>
+                        ) : (
+                          <small>Read-only</small>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
+              ) : (
+                <EmptyState />
+              )}
+            </>
+          );
+        })()}
       </Panel>
       {selected && (
         <Modal

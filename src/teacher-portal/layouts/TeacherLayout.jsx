@@ -106,6 +106,38 @@ export function Sidebar({ onGo, collapse, toggle, mobile = false }) {
         <i />
         Teacher portal
       </div>
+      {(() => {
+        const ctList = [
+          ...new Set(
+            (db?.teacherAssignments || [])
+              .filter((a) => a.classTeacher && a.status !== "Archived")
+              .map((a) => classInfo(db, a.classId)?.label)
+              .filter(Boolean),
+          ),
+        ];
+        if (!ctList.length || collapse) return null;
+        return (
+          <div
+            style={{
+              flexShrink: 0,
+              margin: "0 12px 10px",
+              padding: "6px 10px",
+              borderRadius: 8,
+              background: "rgba(148, 163, 184, 0.12)",
+              border: "1px solid rgba(148, 163, 184, 0.22)",
+              color: "#cbd5e1",
+              fontSize: 11.5,
+              lineHeight: 1.35,
+              fontWeight: 600,
+              whiteSpace: "normal",
+              wordBreak: "break-word",
+            }}
+            title={`Class Teacher: ${ctList.join(", ")}`}
+          >
+            Class Teacher: {ctList.join(", ")}
+          </div>
+        );
+      })()}
       <nav aria-label="Workspace navigation">
         {navGroups.map((group) => {
           const isOpen = collapse || openGroups[group.id];

@@ -41,8 +41,13 @@ export const lessonPlanService = {
   conduct(id) {
     return change((view) => {
       const plan = view.lessonPlans.find((r) => r.id === id);
-      if (plan?.status !== "Approved" || plan.date > today())
-        throw Error("Choose an approved plan on or before today.");
+      if (
+        !plan ||
+        !["Assigned", "Approved"].includes(plan.status) ||
+        plan.date > today()
+      ) {
+        throw Error("Choose an assigned or approved plan on or before today.");
+      }
       plan.status = "Conducted";
       plan.conductedAt = new Date().toISOString();
       logActivity(view, "Conducted lesson " + plan.title);

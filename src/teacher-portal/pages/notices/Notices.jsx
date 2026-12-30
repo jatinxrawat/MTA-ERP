@@ -19,6 +19,7 @@ import {
   Tabs,
 } from "../../../shared/components/ui/index.jsx";
 import { displayDate } from "../../../shared/utils/dates.js";
+import { noticeTypeMeta } from "../../../shared/utils/noticeCategories.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import { visibleNotifications } from "../../utils/records.js";
 import { noticeService } from "../../services/noticeService.js";
@@ -172,10 +173,35 @@ export default function Notices() {
             <div className="cards">
               {notices.map((notice) => {
                 const acknowledged = ackIds.has(notice.id);
+                const meta = noticeTypeMeta(notice.category);
+                const MetaIcon = meta.icon;
                 return (
-                  <article className="class-card" key={notice.id}>
-                    <div className="actions between">
-                      <StatusBadge>{notice.priority}</StatusBadge>
+                  <article
+                    className="class-card"
+                    key={notice.id}
+                    style={{ borderLeft: `4px solid ${meta.color}` }}
+                  >
+                    <div className="actions between" style={{ flexWrap: "wrap", gap: 6 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                        <span
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
+                            padding: "3px 9px",
+                            borderRadius: 99,
+                            fontSize: 11.5,
+                            fontWeight: 700,
+                            background: meta.bg,
+                            color: meta.color,
+                            border: `1px solid ${meta.border}`,
+                          }}
+                        >
+                          <MetaIcon size={13} />
+                          {notice.category || meta.label}
+                        </span>
+                        <StatusBadge>{notice.priority}</StatusBadge>
+                      </div>
                       <div className="actions">
                         {!notice.read && (
                           <StatusBadge tone="blue">Unread</StatusBadge>

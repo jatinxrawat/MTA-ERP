@@ -11,6 +11,8 @@ import {
   Moon,
   Sun,
   Paperclip,
+  Maximize2,
+  Minimize2,
 } from "lucide-react";
 import { useTheme } from "../../context/ThemeContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -380,10 +382,17 @@ export function Toast() {
 // the last one closes, instead of each modal capturing/restoring body overflow.
 let openModalCount = 0;
 
-export function Modal({ title, children, onClose, variant = "" }) {
+export function Modal({
+  title,
+  children,
+  onClose,
+  variant = "",
+  allowFullScreen = false,
+}) {
   const ref = useRef(null),
     id = useId(),
-    close = useRef(onClose);
+    close = useRef(onClose),
+    [fullScreen, setFullScreen] = useState(false);
   close.current = onClose;
   useEffect(() => {
     const dialog = ref.current,
@@ -402,7 +411,7 @@ export function Modal({ title, children, onClose, variant = "" }) {
   }, []);
   return (
     <dialog
-      className={"dialog " + variant}
+      className={"dialog " + variant + (fullScreen ? " fullscreen" : "")}
       ref={ref}
       aria-labelledby={id}
       onCancel={(e) => {
@@ -424,9 +433,19 @@ export function Modal({ title, children, onClose, variant = "" }) {
     >
       <div className="dialog-head">
         <h2 id={id}>{title}</h2>
-        <IconButton label="Close dialog" onClick={onClose}>
-          <X size={19} />
-        </IconButton>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {allowFullScreen && (
+            <IconButton
+              label={fullScreen ? "Exit full screen" : "Full screen"}
+              onClick={() => setFullScreen((v) => !v)}
+            >
+              {fullScreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </IconButton>
+          )}
+          <IconButton label="Close dialog" onClick={onClose}>
+            <X size={19} />
+          </IconButton>
+        </div>
       </div>
       <div className="dialog-body">{children}</div>
     </dialog>

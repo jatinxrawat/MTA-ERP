@@ -54,6 +54,47 @@ export default function PayslipDetails() {
     );
   }
 
+  const earningsList =
+    Array.isArray(payslip.earnings) && payslip.earnings.length
+      ? payslip.earnings
+      : [
+          {
+            label: "Monthly salary",
+            amount: Number(
+              payslip.basic ?? payslip.grossSalary ?? payslip.netSalary ?? 0,
+            ),
+          },
+        ];
+  const deductionsList = Array.isArray(payslip.deductions)
+    ? payslip.deductions
+    : Number(payslip.unpaidLeaveDeduction ?? payslip.totalDeductions ?? 0) > 0
+      ? [
+          {
+            label: "Unpaid leave deduction",
+            amount: Number(
+              payslip.unpaidLeaveDeduction ?? payslip.totalDeductions ?? 0,
+            ),
+          },
+        ]
+      : [];
+  const grossAmount = Number(
+    payslip.grossSalary ??
+      earningsList.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+  );
+  const deductionsAmount = Number(
+    payslip.totalDeductions ??
+      deductionsList.reduce((sum, item) => sum + Number(item.amount || 0), 0),
+  );
+  const remainingPaidLeave =
+    payslip.leaveSummary?.remainingPaidLeave ??
+    Math.max(
+      0,
+      Number(payslip.paidLeaveAllowance || 0) - Number(payslip.leaveDays || 0),
+    );
+  const unpaidLeaveDays =
+    payslip.leaveSummary?.unpaidLeaveDays ??
+    Number(payslip.unpaidLeaveDays || 0);
+
   return (
     <>
       <Link className="text-btn" to="/teacher/salary">
@@ -62,7 +103,7 @@ export default function PayslipDetails() {
 
       <PageHeader
         title={`Payslip · ${formatMonthYear(payslip.monthKey)}`}
-        subtitle={`Reference ${payslip.referenceNo} · ${payslip.employeeId}`}
+        subtitle={`Reference ${payslip.referenceNo || payslip.id} · ${payslip.employeeId || "—"}`}
       >
         <Button icon={Printer} onClick={() => window.print()}>
           Print payslip
@@ -88,7 +129,7 @@ export default function PayslipDetails() {
           <div className="payslip-meta-right">
             <StatusBadge tone="blue">Published Statement</StatusBadge>
             <strong>{formatMonthYear(payslip.monthKey)}</strong>
-            <small>{payslip.referenceNo}</small>
+            <small>{payslip.referenceNo || payslip.id}</small>
           </div>
         </div>
 
@@ -96,19 +137,19 @@ export default function PayslipDetails() {
           <dl className="details">
             <div>
               <dt>Employee name</dt>
-              <dd>{payslip.employeeName}</dd>
+              <dd>{payslip.employeeName || "—"}</dd>
             </div>
             <div>
               <dt>Employee ID</dt>
-              <dd>{payslip.employeeId}</dd>
+              <dd>{payslip.employeeId || "—"}</dd>
             </div>
             <div>
               <dt>Designation</dt>
-              <dd>{payslip.designation}</dd>
+              <dd>{payslip.designation || "Teacher"}</dd>
             </div>
             <div>
               <dt>Department</dt>
-              <dd>{payslip.department}</dd>
+              <dd>{payslip.department || "Academics"}</dd>
             </div>
           </dl>
           <dl className="details">
@@ -119,17 +160,13 @@ export default function PayslipDetails() {
               </dd>
             </div>
             <div>
-              {payslip.leaveSummary && (
-                <>
-                  <dt>Paid leave remaining</dt>
-                  <dd>{payslip.leaveSummary.remainingPaidLeave} days</dd>
-                  <dt>Unpaid leave</dt>
-                  <dd>{payslip.leaveSummary.unpaidLeaveDays} days</dd>
-                </>
-              )}
+              <dt>Paid leave remaining</dt>
+              <dd>{remainingPaidLeave} days</dd>
+              <dt>Unpaid leave</dt>
+              <dd>{unpaidLeaveDays} days</dd>
               <dt>Payment status</dt>
               <dd>
-                <StatusBadge>{payslip.paymentStatus}</StatusBadge>
+                <StatusBadge>{payslip.paymentStatus || "Paid"}</StatusBadge>
               </dd>
             </div>
             <div>
@@ -138,7 +175,7 @@ export default function PayslipDetails() {
             </div>
             <div>
               <dt>Payment mode</dt>
-              <dd>{payslip.paymentMode}</dd>
+              <dd>{payslip.paymentMode || "Bank Transfer"}</dd>
             </div>
           </dl>
         </div>
@@ -147,9 +184,9 @@ export default function PayslipDetails() {
           <div>
             <h3 style={{ marginBottom: "8px" }}>Earnings</h3>
             <DataTable headings={["Component", "Amount"]}>
-              {payslip.earnings.map((e) => (
-                <tr key={e.label}>
-                  <td>{e.label}</td>
+              {earningsList.map((e, idx) => (
+                <tr key={e.label || idx}>
+                  <td>{e.label || "Component"}</td>
                   <td data-label="Amount">{inr(e.amount)}</td>
                 </tr>
               ))}
@@ -158,7 +195,7 @@ export default function PayslipDetails() {
                   <b>Gross salary</b>
                 </td>
                 <td data-label="Gross salary">
-                  <b>{inr(payslip.grossSalary)}</b>
+                  <b>{inr(grossAmount)}</b>
                 </td>
               </tr>
             </DataTable>
@@ -167,18 +204,25 @@ export default function PayslipDetails() {
           <div>
             <h3 style={{ marginBottom: "8px" }}>Deductions</h3>
             <DataTable headings={["Component", "Amount"]}>
-              {payslip.deductions.map((d) => (
-                <tr key={d.label}>
-                  <td>{d.label}</td>
-                  <td data-label="Amount">{inr(d.amount)}</td>
+              {deductionsList.length ? (
+                deductionsList.map((d, idx) => (
+                  <tr key={d.label || idx}>
+                    <td>{d.label || "Deduction"}</td>
+                    <td data-label="Amount">{inr(d.amount)}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="muted">No deductions</td>
+                  <td data-label="Amount">{inr(0)}</td>
                 </tr>
-              ))}
+              )}
               <tr>
                 <td>
                   <b>Total deductions</b>
                 </td>
                 <td data-label="Total deductions">
-                  <b>{inr(payslip.totalDeductions)}</b>
+                  <b>{inr(deductionsAmount)}</b>
                 </td>
               </tr>
             </DataTable>

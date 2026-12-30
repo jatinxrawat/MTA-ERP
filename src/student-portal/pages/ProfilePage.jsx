@@ -130,7 +130,10 @@ export default function ProfilePage({ workspace }) {
           <div className="padded">
             <dl className="admin-details">
               <div><dt>Full Name</dt><dd>{student.name}</dd></div>
-              <div><dt>Student ID (Mobile No.)</dt><dd style={{ fontFamily: "monospace", fontWeight: 700 }}>{student.studentId || student.phone || "—"}</dd></div>
+              <div><dt>Father's Mobile No. (Student ID)</dt><dd style={{ fontFamily: "monospace", fontWeight: 700 }}>{student.studentId || student.phone || "—"}</dd></div>
+              <div><dt>Mother's Mobile No.</dt><dd style={{ fontFamily: "monospace", fontWeight: 600 }}>{student.motherPhone || "—"}</dd></div>
+              <div><dt>Student Mobile No.</dt><dd style={{ fontFamily: "monospace", fontWeight: 600 }}>{student.studentPhone || "—"}</dd></div>
+              <div><dt>Emergency / Additional No.</dt><dd style={{ fontFamily: "monospace", fontWeight: 600 }}>{student.emergencyPhone || "—"}</dd></div>
               <div><dt>Admission Number</dt><dd>{student.admission}</dd></div>
               <div><dt>Admission Date</dt><dd>{student.admissionDate ? displayDate(student.admissionDate) : "—"}</dd></div>
               <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob) : "—"}</dd></div>
@@ -193,7 +196,10 @@ export default function ProfilePage({ workspace }) {
               <div><dt>Mother&apos;s Name</dt><dd>{student.motherName || "—"}</dd></div>
               <div><dt>Primary Guardian</dt><dd>{student.guardianName || "—"}</dd></div>
               <div><dt>Relationship</dt><dd>{student.relationship || "—"}</dd></div>
-              <div><dt>Registered Contact</dt><dd>{student.phone || "—"}</dd></div>
+              <div><dt>Father's Mobile (Student ID)</dt><dd>{student.phone || "—"}</dd></div>
+              <div><dt>Mother's Mobile Number</dt><dd>{student.motherPhone || "—"}</dd></div>
+              <div><dt>Student Mobile Number</dt><dd>{student.studentPhone || "—"}</dd></div>
+              <div><dt>Emergency / Additional Number</dt><dd>{student.emergencyPhone || "—"}</dd></div>
             </dl>
             {guardians.map((g) => (
               <div

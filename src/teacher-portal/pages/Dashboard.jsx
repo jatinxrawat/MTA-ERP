@@ -324,6 +324,44 @@ export default function Dashboard() {
             <BookOpen size={14} />
             {teacher.designation}
           </span>
+          {(() => {
+            const ctClasses = (db.teacherAssignments || [])
+              .filter((a) => a.classTeacher && a.status !== "Archived")
+              .map((a) => classInfo(db, a.classId))
+              .filter(Boolean);
+            const seen = new Set();
+            const unique = ctClasses.filter((c) => {
+              if (seen.has(c.id)) return false;
+              seen.add(c.id);
+              return true;
+            });
+            if (!unique.length) return null;
+            return (
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                {unique.map((c) => (
+                  <Link
+                    key={c.id}
+                    to={`/teacher/classes/${c.id}`}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "4px 12px",
+                      borderRadius: 99,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      background: "rgba(245, 158, 11, 0.18)",
+                      color: "#b45309",
+                      border: "1px solid rgba(245, 158, 11, 0.45)",
+                      textDecoration: "none",
+                    }}
+                  >
+                    <School size={13} /> Class Teacher: {c.label} ({roster(db, c.id).length} students)
+                  </Link>
+                ))}
+              </div>
+            );
+          })()}
         </div>
         <img src={ASSETS.campus} alt="" />
       </section>

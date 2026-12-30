@@ -5,6 +5,9 @@ import { homeFor } from "../../shared/services/authService.js";
 import { useClerkWorkspace } from "../hooks/useClerkWorkspace.js";
 import { ClerkLayout } from "../layouts/ClerkLayout.jsx";
 import { AccessDenied } from "../pages/AccessDenied.jsx";
+import LessonPlanner from "../../shared/components/LessonPlanner.jsx";
+import StudentFeeTracker from "../../shared/components/StudentFeeTracker.jsx";
+import ClassTimetableBuilder from "../../shared/components/ClassTimetableBuilder.jsx";
 import ClerkDashboard from "../pages/Dashboard.jsx";
 import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
@@ -84,6 +87,7 @@ function ClerkWorkspaceRoutes() {
 
         {/* Fees & Finance */}
         <Route path="fees/dashboard" element={guard("fees.view", <FeeDashboardPage workspace={workspace} />)} />
+        <Route path="fees/tracker" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/collect" element={guard("fees.collect", <CollectFeesPage workspace={workspace} />)} />
         <Route path="fees/accounts" element={guard("fees.view", <FeeAccountsPage workspace={workspace} />)} />
         <Route path="fees/structures" element={guard(["fees.configure", "fees.view"], <FeeStructuresPage workspace={workspace} />)} />
@@ -98,7 +102,8 @@ function ClerkWorkspaceRoutes() {
         {/* Academics */}
         <Route path="classes" element={guard(["classes.create", "sections.create"], <ClassesAndSectionsPage workspace={workspace} />)} />
         <Route path="teachers" element={guard(["teachers.view","teachers.create","payroll.manage"], <TeacherDirectoryPage workspace={workspace} />)} />
-        <Route path="timetable" element={guard("timetable.view", <TimetableManagerPage workspace={workspace} />)} />
+        <Route path="lesson-plans" element={<LessonPlanner db={workspace.db} roleLabel="Office Clerk" />} />
+        <Route path="timetable" element={<ClassTimetableBuilder db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="examinations" element={guard(["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"], <ClerkExaminationsPage workspace={workspace} />)} />
         <Route path="examinations/create" element={guard("examinations.create", <ClerkExamWizardWrapper workspace={workspace} />)} />
         <Route path="examinations/:examId/edit" element={guard("examinations.edit", <ClerkExamWizardWrapper workspace={workspace} />)} />

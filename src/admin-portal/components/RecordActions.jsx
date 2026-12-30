@@ -45,6 +45,8 @@ import { formatValue } from "./Forms.jsx";
 import { StudentPhotoManager } from "../../shared/components/StudentPhotoManager.jsx";
 import { StudentAccountManagementPanel } from "../../shared/components/StudentAccountManagementPanel.jsx";
 import { downloadPdfDocument } from "../../shared/utils/exportUtils.js";
+import { audit, transaction, uid } from "../../shared/database/database.js";
+import { requireAdmin } from "../../shared/services/authService.js";
 
 const friendly = (s) =>
   s.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (v) => v.toUpperCase());
@@ -111,6 +113,9 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
     person = roleFor[page],
     account = db.users.find((u) => u.profileId === row.id),
     [tab, setTab] = useState("Overview"),
+    [ctClassId, setCtClassId] = useState(""),
+    [ctBusy, setCtBusy] = useState(false),
+    { notify: notifyCt } = useToast(),
     tabs =
       page === "teachers"
         ? teacherTabs
@@ -180,6 +185,200 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
           <Link className="btn" to={"/admin/portal-access?teacher=" + row.id}>
             Open Teacher Portal
           </Link>
+        )}
+        {page === "teachers" && (
+          <div
+            style={{
+              width: "100%",
+              marginTop: 8,
+              padding: "12px 14px",
+              borderRadius: 10,
+              border: "1px solid var(--border)",
+              background: "var(--soft)",
+              display: "grid",
+              gap: 10,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+              <strong style={{ fontSize: 13 }}>Class Teacher Assignment</strong>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                {(db.teacherAssignments || [])
+                  .filter(
+                    (a) =>
+                      a.teacherId === row.id &&
+                      a.classTeacher &&
+                      a.status !== "Archived",
+                  )
+                  .map((a) => (
+                    <span
+                      key={a.id}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        padding: "3px 9px",
+                        borderRadius: 99,
+                        background: "#fef3c7",
+                        color: "#92400e",
+                        border: "1px solid #fcd34d",
+                      }}
+                    >
+                      {classLabel(db, a.classId)}
+                      <button
+                        type="button"
+                        disabled={ctBusy}
+                        title="Remove Class Teacher"
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          color: "#b91c1c",
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          padding: 0,
+                          lineHeight: 1,
+                        }}
+                        onClick={async () => {
+                          setCtBusy(true);
+                          try {
+                            await transaction((draftDb) => {
+                              const actor = requireAdmin(draftDb);
+                              for (const rec of draftDb.teacherAssignments || []) {
+                                if (
+                                  rec.teacherId === row.id &&
+                                  rec.classId === a.classId &&
+                                  rec.classTeacher
+                                ) {
+                                  rec.classTeacher = false;
+                                  rec.assignmentType = "Subject Teacher";
+                                  rec.updatedAt = new Date().toISOString();
+                                }
+                              }
+                              audit(
+                                draftDb,
+                                actor,
+                                "Removed Class Teacher",
+                                "teacherAssignments",
+                                a.id,
+                                a,
+                                { ...a, classTeacher: false },
+                                `Removed ${row.name} as Class Teacher of ${classLabel(draftDb, a.classId)}`,
+                              );
+                            });
+                            notifyCt("Removed as Class Teacher");
+                          } catch (err) {
+                            notifyCt(err.message || "Could not remove Class Teacher", true);
+                          } finally {
+                            setCtBusy(false);
+                          }
+                        }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                {!(db.teacherAssignments || []).some(
+                  (a) =>
+                    a.teacherId === row.id &&
+                    a.classTeacher &&
+                    a.status !== "Archived",
+                ) && (
+                  <small className="muted">Not assigned as Class Teacher</small>
+                )}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <select
+                value={ctClassId}
+                onChange={(e) => setCtClassId(e.target.value)}
+                style={{ minHeight: 36, padding: "5px 10px", fontSize: 13, flex: 1, minWidth: 180 }}
+              >
+                <option value="">Select class to make Class Teacher...</option>
+                {(db.classes || [])
+                  .filter((c) => c.status !== "Archived")
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {classLabel(db, c.id)}
+                    </option>
+                  ))}
+              </select>
+              <Button
+                kind="primary"
+                disabled={!ctClassId || ctBusy}
+                onClick={async () => {
+                  if (!ctClassId) return;
+                  setCtBusy(true);
+                  try {
+                    await transaction((draftDb) => {
+                      const actor = requireAdmin(draftDb);
+                      const now = new Date().toISOString();
+                      const list = (draftDb.teacherAssignments ||= []);
+                      // Clear previous class teacher for this class
+                      for (const rec of list) {
+                        if (
+                          rec.classId === ctClassId &&
+                          rec.classTeacher &&
+                          rec.teacherId !== row.id
+                        ) {
+                          rec.classTeacher = false;
+                          rec.assignmentType = "Subject Teacher";
+                          rec.updatedAt = now;
+                        }
+                      }
+                      const existing = list.find(
+                        (a) =>
+                          a.teacherId === row.id &&
+                          a.classId === ctClassId &&
+                          a.status !== "Archived",
+                      );
+                      if (existing) {
+                        existing.classTeacher = true;
+                        existing.assignmentType = "Class Teacher";
+                        existing.updatedAt = now;
+                      } else {
+                        const cls = (draftDb.classes || []).find((c) => c.id === ctClassId);
+                        const defaultSubj = (draftDb.subjects || []).find(
+                          (s) => s.status !== "Archived",
+                        );
+                        list.unshift({
+                          id: uid(),
+                          sessionId: cls?.sessionId || draftDb.sessionId,
+                          teacherId: row.id,
+                          classId: ctClassId,
+                          sectionId: cls?.sectionId || "",
+                          subjectId: defaultSubj?.id || "",
+                          classTeacher: true,
+                          assignmentType: "Class Teacher",
+                          status: "Active",
+                          createdAt: now,
+                          updatedAt: now,
+                        });
+                      }
+                      audit(
+                        draftDb,
+                        actor,
+                        "Assigned Class Teacher",
+                        "teachers",
+                        row.id,
+                        null,
+                        { teacherId: row.id, classId: ctClassId, classTeacher: true },
+                        `Made ${row.name} Class Teacher of ${classLabel(draftDb, ctClassId)}`,
+                      );
+                    });
+                    notifyCt(`Made Class Teacher of ${classLabel(db, ctClassId)}`);
+                    setCtClassId("");
+                  } catch (err) {
+                    notifyCt(err.message || "Could not assign Class Teacher", true);
+                  } finally {
+                    setCtBusy(false);
+                  }
+                }}
+              >
+                {ctBusy ? "Saving..." : "Make Class Teacher"}
+              </Button>
+            </div>
+          </div>
         )}
         {pending && (
           <Button kind="primary" onClick={() => onAction("review")}>

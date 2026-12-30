@@ -21,6 +21,7 @@ import {
   ThemeToggle,
 } from "../../shared/components/ui/index.jsx";
 import { StudentPasswordForm } from "./ChangePasswordPage.jsx";
+import { StudentFeeTrackerCard } from "../../shared/components/StudentFeeTrackerCard.jsx";
 import { updateStudentRecoveryEmail } from "../../shared/services/studentAccountService.js";
 import {
   markAllStudentNotificationsRead,
@@ -57,10 +58,18 @@ export function StudentFeesPage({ workspace, initialTab = "Overview" }) {
 
   if (!feeAccount) {
     return (
-      <EmptyState
-        title="No fee ledger assigned yet"
-        detail="Fee structures will appear here once configured by School Accounts."
-      />
+      <div style={{ display: "grid", gap: 14 }}>
+        <StudentFeeTrackerCard
+          studentFeePlans={workspace.studentFeePlans}
+          studentId={student?.id}
+          student={student}
+          className={`${studentClass?.name || ""}${studentSection?.name ? " · " + studentSection.name : ""}`}
+        />
+        <EmptyState
+          title="No fee ledger assigned yet"
+          detail="Fee structures will appear here once configured by School Accounts."
+        />
+      </div>
     );
   }
 
@@ -110,6 +119,13 @@ export function StudentFeesPage({ workspace, initialTab = "Overview" }) {
             Fee Statement PDF
           </Button>
         }
+      />
+
+      <StudentFeeTrackerCard
+        studentFeePlans={workspace.studentFeePlans}
+        studentId={student?.id}
+        student={student}
+        className={classText}
       />
 
       <section className="student-stats-grid">

@@ -148,6 +148,37 @@ export function buildDerivedNotifications(db) {
       );
     });
 
+  // Admin / Clerk assigned lesson plans
+  (db.lessonPlans || [])
+    .filter((lp) => lp.status === "Assigned" || lp.status === "Approved")
+    .forEach((lp) => {
+      const cls = (db.classes || []).find((c) => c.id === lp.classId);
+      const subj = (db.subjects || []).find((s) => s.id === lp.subjectId);
+      const assigner = lp.assignedByName || "Management";
+      add(
+        `notif-lp-${lp.id}`,
+        "Lesson plan",
+        `Lesson plan scheduled: ${lp.title}`,
+        `Period ${lp.period || "1"} · ${lp.date}${cls ? " · " + cls.name : ""}${subj ? " · " + subj.name : ""} — Assigned by ${assigner}.`,
+        "/teacher/lesson-plans",
+        lp.createdAt ? String(lp.createdAt).slice(0, 10) : date,
+      );
+    });
+
+  // Published salary / payslip receipts
+  (db.payrollRecords || [])
+    .filter((p) => p.status === "Published")
+    .forEach((p) => {
+      add(
+        `notif-pay-${p.id}`,
+        "Payroll",
+        `Salary credited · ${p.monthKey || ""}`,
+        `Your salary of INR ${Number(p.netSalary || 0).toLocaleString("en-IN")} (${p.cycleStart && p.cycleEnd ? `${p.cycleStart} to ${p.cycleEnd}` : p.monthKey}) has been approved and published. View receipt.`,
+        `/teacher/salary`,
+        p.publishedAt ? String(p.publishedAt).slice(0, 10) : p.paymentDate || date,
+      );
+    });
+
   // Phase 3: Task deadlines & rejections
   (db.tasks || [])
     .filter(

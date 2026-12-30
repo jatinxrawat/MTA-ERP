@@ -2,6 +2,152 @@ import { dayOffset, isDate, schoolWorkingDay, today } from "../utils/dates.js";
 
 export const validMonth = (value) =>
   typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
+function clampDay(year, month1Based, day) {
+  const last = new Date(Date.UTC(year, month1Based, 0)).getUTCDate();
+  return Math.min(day, last);
+}
+
+function fmtIso(year, month1Based, day) {
+  return `${year}-${String(month1Based).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/**
+ * Computes the salary cycle anchored to a teacher's joining date
+ * (joining date day → previous day of next month's joining day).
+ */
+export function joiningDateCycle(joiningDate, asOf = today()) {
+  const ref = isDate(asOf) ? asOf : today();
+  const [ry, rm, rd] = ref.split("-").map(Number);
+  const anchorDay = isDate(joiningDate)
+    ? Number(joiningDate.split("-")[2])
+    : 1;
+
+  // Determine start month of the current/most recent completed cycle
+  let startY = ry;
+  let startM = rm;
+  const thisMonthAnchor = clampDay(ry, rm, anchorDay);
+  if (rd < thisMonthAnchor) {
+    startM -= 1;
+    if (startM < 1) {
+      startM = 12;
+      startY -= 1;
+    }
+  }
+  const startDay = clampDay(startY, startM, anchorDay);
+  const cycleStart = fmtIso(startY, startM, startDay);
+
+  let endY = startY;
+  let endM = startM + 1;
+  if (endM > 12) {
+    endM = 1;
+    endY += 1;
+  }
+  const nextAnchor = fmtIso(endY, endM, clampDay(endY, endM, anchorDay));
+  const cycleEnd = dayOffset(-1, nextAnchor);
+  const monthKey = cycleStart.slice(0, 7);
+
+  return { cycleStart, cycleEnd, nextAnchor, anchorDay, monthKey };
+}
+
+/**
+ * Auto-calculates salary for a teacher over their joining-date cycle
+ * (cycleStart → cycleEnd inclusive), reusing recorded attendance & leave rules.
+ */
+export function calculateCyclePayroll({
+  attendance = [],
+  leaveApplications = [],
+  calendar,
+  teacherId,
+  cycleStart,
+  cycleEnd,
+  salary,
+  paidLeaveAllowance = 0,
+  extraPaidLeave = 0,
+  unpaidLeaveRate = 0,
+}) {
+  const base = amount(salary);
+  const capacity = amount(paidLeaveAllowance, true) + amount(extraPaidLeave, true);
+  const rate = amount(unpaidLeaveRate);
+  const school = { academicSessions: [], academicEvents: [], ...calendar };
+  const records = new Map();
+  const stamp = (r) => r.updatedAt || r.createdAt || "";
+
+  for (const row of attendance) {
+    if (
+      row.teacherId !== teacherId ||
+      !units.has(row.status) ||
+      !isDate(row.date) ||
+      row.date < cycleStart ||
+      row.date > cycleEnd
+    ) {
+      continue;
+    }
+    const prev = records.get(row.date);
+    if (
+      !prev ||
+      stamp(row) > stamp(prev) ||
+      (stamp(row) === stamp(prev) &&
+        units.get(row.status) < units.get(prev.status))
+    ) {
+      records.set(row.date, row);
+    }
+  }
+
+  const approved = leaveApplications.filter(
+    (a) =>
+      a.teacherId === teacherId &&
+      ["Approved", "Cancellation Requested"].includes(a.status) &&
+      isDate(a.startDate) &&
+      isDate(a.endDate),
+  );
+
+  let leaveDays = 0;
+  let workingDays = 0;
+  const effectiveEnd = cycleEnd > today() ? today() : cycleEnd;
+  for (let d = cycleStart; d <= effectiveEnd; d = dayOffset(1, d)) {
+    if (schoolWorkingDay(school, d, school.sessionId)) workingDays += 1;
+    const row = records.get(d);
+    if (row) {
+      if (schoolWorkingDay(school, d, row.sessionId || school.sessionId)) {
+        leaveDays += units.get(row.status);
+      }
+      continue;
+    }
+    const halves = new Set();
+    for (const app of approved) {
+      if (
+        d < app.startDate ||
+        d > app.endDate ||
+        !schoolWorkingDay(school, d, app.sessionId || school.sessionId)
+      ) {
+        continue;
+      }
+      if (!app.halfDay) {
+        halves.add("am");
+        halves.add("pm");
+        break;
+      }
+      halves.add(app.halfDaySlot === "Second half" ? "pm" : "am");
+    }
+    leaveDays += halves.size / 2;
+  }
+
+  const unpaidLeaveDays = Math.max(0, leaveDays - capacity);
+  const unpaidLeaveDeduction = money(unpaidLeaveDays * rate);
+  const netSalary = Math.max(0, money(base - unpaidLeaveDeduction));
+
+  return {
+    workingDays,
+    leaveDays: money(leaveDays),
+    paidLeaveAllowance: capacity,
+    unpaidLeaveDays: money(unpaidLeaveDays),
+    unpaidLeaveRate: rate,
+    unpaidLeaveDeduction,
+    basic: base,
+    netSalary,
+  };
+}
 export const frozenPayroll = (row) =>
   ["Approved", "Finalized", "Published"].includes(row?.status);
 export const money = (value) =>

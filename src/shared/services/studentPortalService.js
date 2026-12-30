@@ -729,6 +729,9 @@ export function readStudentWorkspace(selectedSessionId = "") {
     exams: examinations,
     results,
     feeAccount,
+    studentFeePlans: (db.studentFeePlans || []).filter(
+      (p) => p.studentId === studentId,
+    ),
     certificates,
     notices,
   });
@@ -764,6 +767,9 @@ export function readStudentWorkspace(selectedSessionId = "") {
     examinations,
     results,
     feeAccount,
+    studentFeePlans: (db.studentFeePlans || []).filter(
+      (p) => p.studentId === studentId,
+    ),
     certificates,
     documentRequests,
     profileCorrectionRequests,

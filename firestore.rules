@@ -52,7 +52,7 @@ service cloud.firestore {
         || (clerk('teachers.create') && request.resource.data.role == 'teacher'
           && !exists(/databases/$(database)/documents/teachers/$(request.resource.data.profileId))
           && getAfter(/databases/$(database)/documents/teachers/$(request.resource.data.profileId)).data.authUid == id);
-      allow update: if (admin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','uid','authUid','profileId','studentId','loginId','authEmail','email','salt','verifier','role','permissions']))
+      allow update: if (admin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','uid','authUid','profileId','authEmail','email','salt','verifier','role','permissions']) && (resource.data.role == 'student' || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId','loginId'])))
         || (admin() && resource.data.role == 'clerk' && request.resource.data.permissions is list
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['permissions','revision','updatedAt','status']))
         || ownSecurityUpdate(id);
@@ -69,7 +69,7 @@ service cloud.firestore {
     match /students/{id} {
       allow read: if admin() || (student() && profile()==id) || teaches(resource.data.classId) || clerk('students.view') || clerk('students.create') || clerk('fees.view') || clerk('fees.collect');
       allow create: if admin() || clerk('students.create');
-      allow update: if (admin() || clerk('students.edit') || clerk('students.transfer')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']);
+      allow update: if admin() || ((clerk('students.edit') || clerk('students.transfer')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']));
       allow delete: if admin();
     }
     match /clerks/{id} { allow read: if admin() || (active() && user().role=='clerk' && profile()==id); }
@@ -121,6 +121,10 @@ service cloud.firestore {
           (resource.data.status in ['Approved','Finalized'] && request.resource.data.status == 'Published'
            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
       allow delete: if admin() && resource.data.status == 'Draft';
+    }
+    match /studentFeePlans/{id} {
+      allow read: if admin() || (active() && user().role == 'clerk') || teaches(resource.data.classId) || own(resource.data);
+      allow write: if admin() || (active() && user().role == 'clerk');
     }
     match /leaveTypes/{id} {
       allow read: if teacher();
@@ -212,6 +216,7 @@ service cloud.firestore {
       allow read : if key in ['studentFeeAssessments', 'feeInstalments', 'feePayments', 'feeReceipts', 'paymentAllocations', 'feeStructures', 'feeCategories'] && (clerk('fees.view'));
       allow read : if key in ['studentFeeAssessments', 'feeInstalments', 'feeStructures', 'feeCategories'] && (clerk('fees.collect'));
       allow read : if key in ['timetables'] && (clerk('timetable.view'));
+      allow read, write : if key in ['lessonPlans', 'timetables'] && (active() && user().role == 'clerk');
       allow read : if key in ['staffAttendance'] && (clerk('attendance.view'));
       allow read : if key in ['examinations', 'examinationResponsibilities', 'examinationClasses', 'examinationSubjects'] && (clerk('examinations.monitor'));
       allow read : if key in ['studentMarks'] && (clerk('marks.view'));

@@ -524,6 +524,7 @@ export async function registerPerson(role, input) {
 }
 
 export function editPerson(role, id, input, reason) {
+  let mobileSync = null;
   return transaction((db) => {
     const actor = requireAdmin(db),
       row = ref(db, tables[role], id),
@@ -557,11 +558,22 @@ export function editPerson(role, id, input, reason) {
               ),
             "Another student already uses this mobile number.",
           );
-          row.studentId = nextMobile;
-          const u = db.users.find((x) => x.profileId === id && x.role === "student");
-          if (u) {
-            u.studentId = nextMobile;
-            u.loginId = nextMobile;
+          if (nextMobile !== normalizeStudentMobile(row.studentId || row.phone)) {
+            const oldMobile = normalizeStudentMobile(row.studentId || row.phone);
+            row.studentId = nextMobile;
+            const u = db.users.find((x) => x.profileId === id && x.role === "student");
+            if (u) {
+              u.studentId = nextMobile;
+              u.loginId = nextMobile;
+              if (u.id && u.authEmail) {
+                mobileSync = {
+                  uid: u.id,
+                  authEmail: String(u.authEmail).trim().toLowerCase(),
+                  oldMobile,
+                  newMobile: nextMobile,
+                };
+              }
+            }
           }
         }
       }
@@ -615,6 +627,28 @@ export function editPerson(role, id, input, reason) {
         });
     }
     audit(db, actor, "Updated " + role, tables[role], id, before, row, reason);
+  }).then(async (res) => {
+    if (mobileSync && isFirebaseConfigured()) {
+      try {
+        const firestore = getFirestoreDb();
+        await setDoc(
+          doc(firestore, "usernames", mobileSync.newMobile),
+          {
+            uid: mobileSync.uid,
+            authEmail: mobileSync.authEmail,
+            loginId: mobileSync.newMobile,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+        if (mobileSync.oldMobile && mobileSync.oldMobile !== mobileSync.newMobile) {
+          await deleteDoc(doc(firestore, "usernames", mobileSync.oldMobile)).catch(() => {});
+        }
+      } catch {
+        // Keep edit saved even if lookup cleanup fails
+      }
+    }
+    return res;
   });
 }
 export function manageAccount(id, action, value, reason) {
@@ -2000,7 +2034,8 @@ export function assignMany(input) {
     const actor = requireAdmin(db);
     const { type, items, reason } = input;
     check(
-      ["teacherAssignments", "tasks"].includes(type) && items?.length,
+      ["teacherAssignments", "tasks", "payrollRecords"].includes(type) &&
+        items?.length,
       "Choose at least one recipient.",
     );
     return items.map((item) => {
@@ -2008,7 +2043,11 @@ export function assignMany(input) {
       audit(
         db,
         actor,
-        type === "tasks" ? "Assigned task" : "Allocated teacher",
+        type === "tasks"
+          ? "Assigned task"
+          : type === "payrollRecords"
+            ? "Created salary record"
+            : "Allocated teacher",
         type,
         row.id,
         null,

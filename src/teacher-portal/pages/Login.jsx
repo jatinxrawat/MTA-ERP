@@ -8,13 +8,14 @@ import {
   MapPin,
   BookOpen,
   Building2,
+  Moon,
+  Sun,
 } from "lucide-react";
 import { authService, homeFor } from "../../shared/services/authService.js";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import { requestStudentPasswordReset } from "../../shared/services/studentAccountService.js";
 import {
   Brand,
-  ThemeToggle,
   Field,
   Button,
   IconButton,
@@ -28,6 +29,7 @@ import { useAuth } from "../../shared/context/AuthContext.jsx";
 export default function Login({ role = "teacher" }) {
   const { auth, setAuth, session } = useAuth(),
     loc = useLocation(),
+    [loginTheme, setLoginTheme] = useState("dark"),
     [id, setId] = useState(""),
     [pw, setPw] = useState(""),
     [show, setShow] = useState(false),
@@ -76,7 +78,7 @@ export default function Login({ role = "teacher" }) {
   }
 
   return (
-    <main className="login">
+    <main className="login" data-theme={loginTheme}>
       <div className="login-bg-photo" aria-hidden="true">
         <img
           src={ASSETS.campus}
@@ -133,7 +135,20 @@ export default function Login({ role = "teacher" }) {
       <section className="login-form-side">
         <div className="login-top">
           <PortalSwitcher />
-          <ThemeToggle />
+          <button
+            type="button"
+            className="iconbtn"
+            aria-label={
+              loginTheme === "dark"
+                ? "Switch login to light mode"
+                : "Switch login to dark mode"
+            }
+            onClick={() =>
+              setLoginTheme((prev) => (prev === "dark" ? "light" : "dark"))
+            }
+          >
+            {loginTheme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
         </div>
         <div className="login-form">
           <span className="login-icon">

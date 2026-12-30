@@ -1,4 +1,6 @@
 import SalarySettings from "../../shared/components/SalarySettings.jsx";
+import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
+import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
 import {
   StaffAttendanceForm,
   ClerkLeaveForm,
@@ -57,6 +59,8 @@ import {
 import { AnalyticsChart } from "./Dashboard.jsx";
 import { StudentImport } from "../components/StudentImport.jsx";
 import { StudentOverviewModal } from "../components/StudentOverviewModal.jsx";
+import { TeacherOverviewModal } from "../components/TeacherOverviewModal.jsx";
+import { AutoPayrollPanel } from "../components/AutoPayrollPanel.jsx";
 import { BulkStudentProvisioningModal } from "../../shared/components/BulkStudentProvisioningModal.jsx";
 import { deriveStudentAccountState } from "../../shared/services/studentAccountService.js";
 
@@ -80,7 +84,7 @@ const reportTypes = {
   auditLogs: "Administrative activity",
 };
 const columns = {
-  teachers: ["employeeId", "department", "assignments", "accountStatus"],
+  teachers: ["employeeId", "department", "classTeacherOf", "assignments", "accountStatus"],
   clerks: ["employeeId", "department", "accountStatus"],
   students: ["studentId", "admission", "classId", "accountStatus", "status"],
   users: ["role", "profileName", "status"],
@@ -123,6 +127,7 @@ const names = {
   register: "Marked",
   classCount: "Classes",
   classTeacher: "Class teacher",
+  classTeacherOf: "Class teacher of",
   classIdLabel: "Class",
   start: "Start",
   end: "End",
@@ -166,6 +171,13 @@ function cell(db, type, r, k) {
     return db.classes.filter(
       (c) => c.sectionId === r.id && c.status !== "Archived",
     ).length;
+  if (k === "classTeacherOf") {
+    const ct = (db.teacherAssignments || []).filter(
+      (a) => a.teacherId === r.id && a.classTeacher && a.status !== "Archived",
+    );
+    if (!ct.length) return "—";
+    return [...new Set(ct.map((a) => classLabel(db, a.classId)))].join(", ");
+  }
   if (k === "classTeacher") {
     const a = db.teacherAssignments.find(
       (a) => a.classId === r.id && a.classTeacher && a.status !== "Archived",
@@ -453,7 +465,18 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           </Button>
         )}
       </PageHeader>
-      {page === "payroll" && <SalarySettings db={db}/> }
+      {page === "attendance/staff" && (
+        <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
+          <StaffGeofencePanel db={db} roleLabel="Super Admin" />
+          <StaffAttendanceSummaryPanel db={db} />
+        </div>
+      )}
+      {page === "payroll" && (
+        <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
+          <SalarySettings db={db} />
+          <AutoPayrollPanel db={db} />
+        </div>
+      )}
       {page === "timetable" && (
         <WeekGrid db={db} rows={filtered} onPick={setPicked} />
       )}
@@ -494,8 +517,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           </Field>
         </>
       )}
-      <Panel>
-        <div className="record-toolbar">
+      {page !== "payroll" && page !== "attendance/staff" && (
+        <Panel>
+          <div className="record-toolbar">
           <SearchBar
             placeholder={"Search " + labels[page].toLowerCase()}
             value={q}
@@ -597,13 +621,17 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                       ))}
                       <td>
                         <div className="actions" style={{ gap: 6, flexWrap: "nowrap" }}>
-                          {page === "students" && (
+                          {(page === "students" || page === "teachers") && (
                             <Button
                               aria-label={"Profile " + label}
                               style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
                               onClick={() => {
                                 setPicked(r);
-                                setDialog("studentProfile");
+                                setDialog(
+                                  page === "students"
+                                    ? "studentProfile"
+                                    : "teacherProfile",
+                                );
                               }}
                             >
                               Profile
@@ -614,7 +642,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                               (page === "students" ? "Manage " : "View ") + label
                             }
                             style={
-                              page === "students"
+                              page === "students" || page === "teachers"
                                 ? { padding: "5px 10px", fontSize: 12.5, minHeight: 32 }
                                 : undefined
                             }
@@ -657,7 +685,8 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             onClick={() => setIndex(current + 1)}
           />
         </div>
-      </Panel>
+        </Panel>
+      )}
       {filters && (
         <Modal title="Filter records" onClose={() => setFilters(false)}>
           <div className="form-grid">
@@ -809,6 +838,13 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         <StudentOverviewModal
           db={db}
           student={detail}
+          onClose={close}
+        />
+      )}
+      {dialog === "teacherProfile" && detail && page === "teachers" && (
+        <TeacherOverviewModal
+          db={db}
+          teacher={detail}
           onClose={close}
         />
       )}

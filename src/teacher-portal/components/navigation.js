@@ -18,6 +18,7 @@ import {
   BarChart3,
   UserRound,
   Settings2,
+  IndianRupee,
 } from "lucide-react";
 
 export const navGroups = [
@@ -30,6 +31,13 @@ export const navGroups = [
         label: "Dashboard",
         short: "Home",
         icon: LayoutDashboard,
+      },
+      {
+        path: "/teacher/notices",
+        label: "Notices & notifications",
+        short: "Notices",
+        icon: Megaphone,
+        matchPaths: ["/teacher/notices", "/teacher/notifications"],
       },
     ],
   },
@@ -57,7 +65,7 @@ export const navGroups = [
       },
       {
         path: "/teacher/class-posts",
-        label: "Class posts",
+        label: "Class Posts",
         short: "Posts",
         icon: FileUp,
       },
@@ -91,6 +99,12 @@ export const navGroups = [
         label: "Student performance",
         short: "Performance",
         icon: TrendingUp,
+      },
+      {
+        path: "/teacher/student-fees",
+        label: "Student fees",
+        short: "Fees",
+        icon: IndianRupee,
       },
     ],
   },
@@ -127,13 +141,6 @@ export const navGroups = [
         label: "Academic calendar",
         short: "Calendar",
         icon: CalendarRange,
-      },
-      {
-        path: "/teacher/notices",
-        label: "Notices & notifications",
-        short: "Notices",
-        icon: Megaphone,
-        matchPaths: ["/teacher/notices", "/teacher/notifications"],
       },
       {
         path: "/teacher/communication",

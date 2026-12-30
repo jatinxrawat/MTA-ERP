@@ -258,8 +258,8 @@ export function audit(
         );
   db.auditLogs.unshift({
     id: uid(),
-    actorId: actor.userId,
-    actingTeacherId: actor.actingTeacherId || null,
+    actorId: actor?.userId || actor?.uid || actor?.id || db.currentUserId || "system",
+    actingTeacherId: actor?.actingTeacherId || null,
     action,
     entityType,
     entityId,

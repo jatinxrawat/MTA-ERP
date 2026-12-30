@@ -1,6 +1,11 @@
 import { today, weekday, dayOffset, schoolTime } from "../../shared/utils/dates.js";
 
-export const roster = (db, id) => db.students.filter((s) => s.classId === id);
+export const roster = (db, id) =>
+  db.students
+    .filter((s) => s.classId === id)
+    .slice()
+    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
+    .map((s, idx) => ({ ...s, displayRoll: idx + 1 }));
 
 export function classInfo(db, id, subjectId) {
   const c = db.classes.find((x) => x.id === id);

@@ -21,6 +21,9 @@ import {
   CalendarDays,
 } from "lucide-react";
 import Login from "../../teacher-portal/pages/Login.jsx";
+import LessonPlanner from "../../shared/components/LessonPlanner.jsx";
+import StudentFeeTracker from "../../shared/components/StudentFeeTracker.jsx";
+import ClassTimetableBuilder from "../../shared/components/ClassTimetableBuilder.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 import { homeFor } from "../../shared/services/authService.js";
 import {
@@ -312,6 +315,12 @@ function AdminWorkspace() {
                 element={<AdminExamDetails db={db} sessionId={sessionId} />}
               />
             </Routes>
+          ) : page === "lesson-plans" ? (
+            <LessonPlanner db={db} roleLabel="Super Admin" />
+          ) : page === "student-fees" ? (
+            <StudentFeeTracker db={db} canEdit roleLabel="Super Admin" />
+          ) : page === "timetable" ? (
+            <ClassTimetableBuilder db={db} roleLabel="Super Admin" />
           ) : page === "portal-access" ? (
             <PortalAccess db={db} />
           ) : ["settings", "account"].includes(page) ? (

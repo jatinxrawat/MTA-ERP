@@ -63,12 +63,21 @@ export async function publishClassPost(
           db.teacherId,
         )
       : null;
+    const teacherRecord = (db.teachers || []).find((t) => t.id === db.teacherId);
+    const postedByName = teacherRecord?.name || db.actor?.name || "Teacher";
+    const postedByRole = db.actor?.role === "admin"
+      ? "Admin"
+      : db.actor?.role === "clerk"
+        ? "Clerk"
+        : "Teacher";
     const common = {
       draftId,
       classId,
       subjectId: announcement ? "" : subjectId,
       title: title.trim(),
       description: description.trim(),
+      postedByName,
+      postedByRole,
     };
     items.push(
       homework

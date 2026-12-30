@@ -1,4 +1,6 @@
 import { change, logActivity } from "./store.js";
+import { readDatabase } from "../../shared/database/database.js";
+import { verifySchoolGeofence } from "../../shared/utils/geofence.js";
 import { isDate, schoolTime, today, weekday, schoolWorkingDay } from "../../shared/utils/dates.js";
 
 function toMinutes(hhmm) {
@@ -49,7 +51,9 @@ export function computeStaffAttendanceSummary(db, monthPrefix = "") {
 }
 
 export const staffAttendanceService = {
-  checkIn(remarks = "") {
+  async checkIn(remarks = "") {
+    const snap = readDatabase();
+    const geo = await verifySchoolGeofence(snap?.staffAttendancePolicy);
     return change((db) => {
       const date = today();
       if (!schoolWorkingDay(db,date)) throw Error("Today is a scheduled non-working day or school holiday.");
@@ -96,6 +100,9 @@ export const staffAttendanceService = {
         isLate,
         isEarlyDeparture: false,
         remarks: remarks.trim(),
+        location: geo.enabled
+          ? { lat: geo.lat, lng: geo.lng, distanceMeters: geo.distanceMeters }
+          : null,
         submitted: false,
       };
 
@@ -107,7 +114,9 @@ export const staffAttendanceService = {
     });
   },
 
-  checkOut(remarks = "") {
+  async checkOut(remarks = "") {
+    const snap = readDatabase();
+    const geo = await verifySchoolGeofence(snap?.staffAttendancePolicy);
     return change((db) => {
       const date = today();
       const record = (db.staffAttendance || []).find((r) => r.date === date);
@@ -137,6 +146,13 @@ export const staffAttendanceService = {
         outMins < schedEndMins - (policy.earlyGraceMinutes || 0);
 
       record.checkOutTime = nowTime;
+      if (geo.enabled) {
+        record.checkOutLocation = {
+          lat: geo.lat,
+          lng: geo.lng,
+          distanceMeters: geo.distanceMeters,
+        };
+      }
       record.workingMinutes = workingMinutes;
       record.isEarlyDeparture = isEarly;
       if (remarks.trim()) {

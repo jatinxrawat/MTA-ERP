@@ -10,6 +10,8 @@ import {
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
 import { submitAttendanceCorrectionViaClerk } from "../../shared/services/clerkOperationsService.js";
+import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
+import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
 import { displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
@@ -181,8 +183,12 @@ export function StaffAttendanceViewPage({ workspace }) {
     <>
       <PageHeader
         title="Staff Attendance Overview"
-        subtitle="Inspect daily teacher and clerk office attendance records."
+        subtitle="Inspect daily teacher and clerk office attendance records and configure GPS radius."
       />
+      <div style={{ display: "grid", gap: 16, marginBottom: 16 }}>
+        <StaffGeofencePanel db={db} roleLabel="Office Clerk" />
+        <StaffAttendanceSummaryPanel db={db} />
+      </div>
       <Panel title="Daily Staff Log">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
           <Field label="Filter Date">

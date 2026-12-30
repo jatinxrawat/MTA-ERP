@@ -37,6 +37,8 @@ import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
+import { PendingFeeCertModal } from "../../shared/components/PendingFeeCertModal.jsx";
+import { StudentFeeTrackerCard } from "../../shared/components/StudentFeeTrackerCard.jsx";
 import { updateOfficialStudentPhoto } from "../../shared/services/studentPhotoService.js";
 
 const TABS = [
@@ -48,13 +50,13 @@ const TABS = [
   "History",
 ];
 
-export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
+export function StudentOverviewModal({ db, student: initialStudent, readOnly = false, onClose }) {
   const student = useMemo(
     () => (db?.students || []).find((s) => s.id === initialStudent?.id) || initialStudent,
     [db?.students, initialStudent],
   );
   const [tab, setTab] = useState("Overview");
-  const [tcConfirmOpen, setTcConfirmOpen] = useState(false);
+  const [pendingDocConfirm, setPendingDocConfirm] = useState(null);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
@@ -138,7 +140,16 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
     await generateOfficialCharacterCertificatePdf({
       student,
     });
+    setPendingDocConfirm(null);
     notify("Character Certificate PDF downloaded");
+  }
+
+  function handleCharacterClick() {
+    if (hasPendingFees) {
+      setPendingDocConfirm("character");
+    } else {
+      downloadCharacterCertificate();
+    }
   }
 
   async function downloadTransferCertificate() {
@@ -150,13 +161,13 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
       hasPendingFees,
       attendanceStats,
     });
-    setTcConfirmOpen(false);
+    setPendingDocConfirm(null);
     notify("Transfer Certificate PDF downloaded");
   }
 
   function handleTcClick() {
     if (hasPendingFees) {
-      setTcConfirmOpen(true);
+      setPendingDocConfirm("tc");
     } else {
       downloadTransferCertificate();
     }
@@ -166,6 +177,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
     setInfoForm({
       name: student.name || "",
       phone: student.phone || student.studentId || "",
+      motherPhone: student.motherPhone || "",
+      studentPhone: student.studentPhone || "",
+      emergencyPhone: student.emergencyPhone || "",
       admission: student.admission || "",
       classId: student.classId || "",
       dob: student.dob || "",
@@ -193,7 +207,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
     const reqMother = String(infoForm.motherName || "").trim();
     const missing = [];
     if (!reqName) missing.push("Full Name");
-    if (!reqPhone) missing.push("Student ID (Mobile)");
+    if (!reqPhone) missing.push("Father's Mobile Number (Student ID)");
     if (!reqClassId) missing.push("Class");
     if (!reqGender) missing.push("Gender");
     if (!reqFather) missing.push("Father's Name");
@@ -214,6 +228,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
 
         rec.name = cleanName;
         rec.phone = cleanPhone;
+        rec.motherPhone = String(infoForm.motherPhone || "").trim();
+        rec.studentPhone = String(infoForm.studentPhone || "").trim();
+        rec.emergencyPhone = String(infoForm.emergencyPhone || "").trim();
         rec.mobile = cleanPhone;
         rec.studentId = cleanPhone;
         rec.admission = String(infoForm.admission || "").trim();
@@ -333,7 +350,12 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
   }
 
   return (
-    <Modal title={`Student Profile · ${student.name}`} onClose={onClose} variant="wide">
+    <Modal
+      title={`Student Profile · ${student.name}`}
+      onClose={onClose}
+      variant="wide"
+      allowFullScreen
+    >
       <div className="student-360-body" style={{ display: "grid", gap: 16 }}>
         {/* Header */}
         <div className="student-360-hero">
@@ -345,6 +367,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                 photo={student.photo}
                 photoId={student.photoId}
               />
+              {!readOnly && (
               <label
                 title="Update profile picture"
                 aria-label="Update profile picture"
@@ -385,6 +408,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                   }}
                 />
               </label>
+              )}
             </div>
             <div style={{ display: "grid", gap: 4 }}>
               <strong style={{ fontSize: 22 }}>{student.name}</strong>
@@ -432,6 +456,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
               </div>
             </div>
           </div>
+          {!readOnly && (
           <div className="actions" style={{ gap: 8, flexWrap: "nowrap" }}>
             <Button
               icon={IdCard}
@@ -445,6 +470,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
               Open Student Portal
             </Button>
           </div>
+          )}
         </div>
 
         {/* Quick KPI Summary */}
@@ -478,7 +504,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
 
         {/* Tabs */}
         <div className="student-360-tabs" role="tablist">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !(readOnly && t === "Certificates & TC")).map((t) => (
             <Button
               key={t}
               kind={tab === t ? "primary" : undefined}
@@ -496,7 +522,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
               title="Personal & Guardian Information"
               icon={UserRound}
               action={
-                !editingInfo ? (
+                readOnly ? null : !editingInfo ? (
                   <button
                     type="button"
                     onClick={startEditInfo}
@@ -508,9 +534,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                       fontSize: 12,
                       fontWeight: 600,
                       borderRadius: 6,
-                      border: "1px solid rgba(255,255,255,0.28)",
-                      background: "rgba(255,255,255,0.12)",
-                      color: "#ffffff",
+                      border: "1px solid var(--border)",
+                      background: "var(--soft)",
+                      color: "var(--link)",
                       cursor: "pointer",
                     }}
                   >
@@ -530,9 +556,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                         fontSize: 12,
                         fontWeight: 600,
                         borderRadius: 6,
-                        border: "1px solid rgba(255,255,255,0.28)",
-                        background: "transparent",
-                        color: "#e2e8f0",
+                        border: "1px solid var(--border)",
+                        background: "var(--card)",
+                        color: "var(--text)",
                         cursor: "pointer",
                       }}
                     >
@@ -565,7 +591,10 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
               {!editingInfo ? (
                 <dl className="admin-details padded">
                   <div><dt>Full Name <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.name || "—"}</dd></div>
-                  <div><dt>Student ID (Mobile) <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.studentId || student.phone || "—"}</dd></div>
+                  <div><dt>Father's Mobile Number (Student ID) <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.studentId || student.phone || "—"}</dd></div>
+                  <div><dt>Mother's Mobile Number</dt><dd>{student.motherPhone || "—"}</dd></div>
+                  <div><dt>Student Mobile Number</dt><dd>{student.studentPhone || "—"}</dd></div>
+                  <div><dt>Emergency / Additional Number</dt><dd>{student.emergencyPhone || "—"}</dd></div>
                   <div><dt>Admission No.</dt><dd>{student.admission || "—"}</dd></div>
                   <div><dt>Class & Section <span style={{ color: "#dc2626" }}>*</span></dt><dd>{clsText}</dd></div>
                   <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob) : "—"}</dd></div>
@@ -585,7 +614,10 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                 <div className="admin-details padded" style={{ gap: 12 }}>
                   {[
                     ["Full Name", "name", "text", null, true],
-                    ["Student ID (Mobile)", "phone", "text", null, true],
+                    ["Father's Mobile Number (Student ID)", "phone", "text", null, true],
+                    ["Mother's Mobile Number", "motherPhone", "tel", null, false],
+                    ["Student Mobile Number", "studentPhone", "tel", null, false],
+                    ["Emergency / Additional Number", "emergencyPhone", "tel", null, false],
                     ["Admission No.", "admission", "text"],
                     [
                       "Class & Section",
@@ -667,7 +699,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
           <Panel
             title="Examinations, Marks & Results"
             action={
-              results.length > 0 && (
+              !readOnly && results.length > 0 && (
                 !editingResults ? (
                   <button
                     type="button"
@@ -680,9 +712,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                       fontSize: 12,
                       fontWeight: 600,
                       borderRadius: 6,
-                      border: "1px solid rgba(255,255,255,0.28)",
-                      background: "rgba(255,255,255,0.12)",
-                      color: "#ffffff",
+                      border: "1px solid var(--border)",
+                      background: "var(--soft)",
+                      color: "var(--link)",
                       cursor: "pointer",
                     }}
                   >
@@ -702,9 +734,9 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                         fontSize: 12,
                         fontWeight: 600,
                         borderRadius: 6,
-                        border: "1px solid rgba(255,255,255,0.28)",
-                        background: "transparent",
-                        color: "#e2e8f0",
+                        border: "1px solid var(--border)",
+                        background: "var(--card)",
+                        color: "var(--text)",
                         cursor: "pointer",
                       }}
                     >
@@ -890,7 +922,14 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
 
         {/* Fees */}
         {tab === "Fees" && (
-          <Panel title="Fees & Payment Summary" icon={IndianRupee}>
+          <div style={{ display: "grid", gap: 14 }}>
+            <StudentFeeTrackerCard
+              db={db}
+              studentId={student.id}
+              student={student}
+              className={clsText}
+            />
+            <Panel title="Fees & Payment Summary" icon={IndianRupee}>
             <div className="padded" style={{ display: "grid", gap: 14 }}>
               {hasPendingFees && (
                 <div
@@ -983,6 +1022,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
               )}
             </div>
           </Panel>
+          </div>
         )}
 
         {/* Attendance */}
@@ -999,7 +1039,7 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
         )}
 
         {/* Certificates & TC */}
-        {tab === "Certificates & TC" && (
+        {!readOnly && tab === "Certificates & TC" && (
           <Panel title="Certificates & ID Card Downloads" icon={Award}>
             <div className="padded" style={{ display: "grid", gap: 12 }}>
               {hasPendingFees ? (
@@ -1050,15 +1090,27 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
                     Download ID Card
                   </Button>
                 </div>
-                <div className="student-360-doc-card">
+                <div className={`student-360-doc-card${hasPendingFees ? " danger" : ""}`}>
                   <div style={{ display: "grid", gap: 4 }}>
-                    <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <FileText size={17} /> Character Certificate
+                    <strong style={{ display: "flex", alignItems: "center", gap: 6, color: hasPendingFees ? "#991b1b" : "inherit" }}>
+                      {hasPendingFees ? <AlertTriangle size={17} /> : <FileText size={17} />} Character Certificate
                     </strong>
-                    <small className="muted">Official bonafide and character certificate PDF.</small>
+                    <small style={{ color: hasPendingFees ? "#991b1b" : "var(--muted)" }}>
+                      {hasPendingFees
+                        ? `Fees pending (${formatINR(feeAccount.balancePaise)})! Warning shown before download.`
+                        : "Official bonafide and character certificate PDF."}
+                    </small>
                   </div>
-                  <Button icon={Download} onClick={downloadCharacterCertificate}>
-                    Download Certificate
+                  <Button
+                    icon={Download}
+                    onClick={handleCharacterClick}
+                    style={
+                      hasPendingFees
+                        ? { borderColor: "#dc2626", color: "#dc2626", background: "#fff" }
+                        : undefined
+                    }
+                  >
+                    {hasPendingFees ? "Download (Pending!)" : "Download Certificate"}
                   </Button>
                 </div>
                 <div className={`student-360-doc-card${hasPendingFees ? " danger" : ""}`}>
@@ -1138,47 +1190,26 @@ export function StudentOverviewModal({ db, student: initialStudent, onClose }) {
         )}
       </div>
 
-      {tcConfirmOpen && (
-        <Modal
-          title="Fees Pending Warning"
-          onClose={() => setTcConfirmOpen(false)}
-        >
-          <div style={{ display: "grid", gap: 12 }}>
-            <div
-              style={{
-                padding: 12,
-                borderRadius: 10,
-                background: "#fef2f2",
-                border: "1px solid #dc2626",
-                color: "#991b1b",
-                display: "flex",
-                gap: 8,
-                alignItems: "flex-start",
-                fontWeight: 600,
-              }}
-            >
-              <AlertTriangle size={20} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>
-                {student.name} has pending fees of{" "}
-                <strong>{formatINR(feeAccount.balancePaise)}</strong>!
-                Are you sure you want to download the Transfer Certificate (TC) before clearing dues?
-              </span>
-            </div>
-            <div className="actions between">
-              <Button onClick={() => setTcConfirmOpen(false)}>Cancel</Button>
-              <Button
-                onClick={downloadTransferCertificate}
-                style={{
-                  background: "#dc2626",
-                  color: "#ffffff",
-                  borderColor: "#dc2626",
-                }}
-              >
-                Download TC Anyway
-              </Button>
-            </div>
-          </div>
-        </Modal>
+      {!readOnly && (
+        <PendingFeeCertModal
+        open={Boolean(pendingDocConfirm)}
+        studentName={student.name}
+        documentLabel={
+          pendingDocConfirm === "character"
+            ? "Character Certificate"
+            : "Transfer Certificate (TC)"
+        }
+        shortLabel={pendingDocConfirm === "character" ? "Certificate" : "TC"}
+        feeAccount={feeAccount}
+        onCancel={() => setPendingDocConfirm(null)}
+        onConfirm={() => {
+          if (pendingDocConfirm === "character") {
+            downloadCharacterCertificate();
+          } else {
+            downloadTransferCertificate();
+          }
+        }}
+      />
       )}
       {photoFile && (
         <ImageCropModal

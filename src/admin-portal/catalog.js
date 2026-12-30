@@ -30,6 +30,7 @@ import {
   Settings2,
   UserRound,
   ClipboardCheck,
+  IndianRupee,
 } from "lucide-react";
 
 export const groups = [
@@ -37,6 +38,7 @@ export const groups = [
     "Overview",
     [
       ["dashboard", "Dashboard", LayoutDashboard],
+      ["notices", "Notices", Megaphone],
       ["approvals", "Approval centre", ListChecks],
     ],
   ],
@@ -47,6 +49,7 @@ export const groups = [
       ["teachers", "Teachers", GraduationCap],
       ["clerks", "Clerks", BriefcaseBusiness],
       ["students", "Students", Contact],
+      ["student-fees", "Student fees", IndianRupee],
     ],
   ],
   [
@@ -83,7 +86,6 @@ export const groups = [
   [
     "Communication",
     [
-      ["notices", "Notices", Megaphone],
       ["calendar", "Academic calendar", CalendarDays],
       ["notifications", "Notifications", Bell],
     ],
@@ -116,6 +118,7 @@ export const collections = {
   chapters: "syllabusChapters",
   topics: "syllabusTopics",
   "lesson-plans": "lessonPlans",
+  "student-fees": "studentFeePlans",
   examinations: "examinations",
   homework: "homework",
   "attendance/students": "attendance",
@@ -306,6 +309,7 @@ export const forms = {
   ],
   payrollRecords: [
     teacher,
+    f("teacherIds", "Additional teachers (same salary)", "teachersMultiple"),
     f("monthKey", "Salary month", "month", true),
     f("basic", "Basic salary (INR)", "number", true),
     f("paidLeaveAllowance", "Paid leave override (days)", "number"),
@@ -323,11 +327,13 @@ export const forms = {
     title,
     f("content", "Notice content", "textarea", true),
     priority,
-    f("category", "Category", [
-      "School notice",
-      "Examination notice",
-      "Staff meeting",
-      "Holiday announcement",
+    f("category", "Notice type", [
+      "Holiday",
+      "Examination",
+      "Meeting",
+      "Urgent Alert",
+      "Fee / Accounts",
+      "General Notice",
     ]),
     f("targetRole", "Audience", ["All", "Teacher", "Clerk", "Student"]),
     f("teacherId", "Specific teacher", "@teachers"),
@@ -420,7 +426,10 @@ const studentAccount = [
   f("accountStatus", "Account status", ["Active", "Inactive"]),
 ];
 const studentContact = [
-  f("phone", "Student mobile number (unique Student ID)", "tel", true),
+  f("phone", "Father's mobile number (unique Student ID)", "tel", true),
+  f("motherPhone", "Mother's mobile number", "tel", false),
+  f("studentPhone", "Student mobile number", "tel", false),
+  f("emergencyPhone", "Emergency / additional mobile number", "tel", false),
   f("email", "Student account and recovery email (optional)", "email"),
   f("guardianEmail", "Guardian contact email", "email"),
   f("address", "Address", "textarea"),

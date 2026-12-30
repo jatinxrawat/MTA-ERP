@@ -23,6 +23,7 @@ import {
   ProgressBar,
 } from "../../shared/components/ui/index.jsx";
 import { useTeacherPortal } from "../hooks/useTeacherPortal.js";
+import { StudentOverviewModal } from "../../admin-portal/components/StudentOverviewModal.jsx";
 import {
   classInfo,
   roster,
@@ -33,14 +34,36 @@ import {
 
 function StudentDirectory({ db, students, showClass = false }) {
   const [q, setQ] = useState(""),
+    [classFilter, setClassFilter] = useState(""),
+    [sortBy, setSortBy] = useState("class"),
     [params, setParams] = useSearchParams();
   const selected = students.find((s) => s.id === params.get("student"));
-  const results = students.filter((s) =>
-    [s.name, s.roll, s.admission]
-      .join(" ")
-      .toLowerCase()
-      .includes(q.toLowerCase()),
+  const ctClassIds = new Set(
+    (db.teacherAssignments || [])
+      .filter((a) => a.classTeacher && a.status !== "Archived")
+      .map((a) => a.classId),
   );
+  const results = students
+    .filter((s) => !classFilter || s.classId === classFilter)
+    .filter((s) =>
+      [s.name, s.roll, s.admission, classInfo(db, s.classId).label]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.toLowerCase()),
+    )
+    .slice()
+    .sort((a, b) => {
+      if (sortBy === "name") {
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      }
+      if (sortBy === "roll") {
+        return Number(a.roll || 9999) - Number(b.roll || 9999);
+      }
+      const ca = classInfo(db, a.classId).label || "";
+      const cb = classInfo(db, b.classId).label || "";
+      if (ca !== cb) return ca.localeCompare(cb);
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
   function select(id) {
     const p = new URLSearchParams(params);
     if (id) p.set("student", id);
@@ -48,12 +71,36 @@ function StudentDirectory({ db, students, showClass = false }) {
     setParams(p);
   }
   return (
-    <Panel title="Student directory" icon={Users}>
-      <div className="padded">
+    <Panel title={`My students (${results.length})`} icon={Users}>
+      <div className="padded filters">
         <SearchBar
           value={q}
           onChange={setQ}
           placeholder="Search name, roll or admission number"
+        />
+        {showClass && (
+          <FilterDropdown
+            label="Filter class"
+            value={classFilter}
+            onChange={setClassFilter}
+            options={[
+              ["", "All my classes"],
+              ...db.classes.map((c) => [
+                c.id,
+                `${classInfo(db, c.id).label}${ctClassIds.has(c.id) ? " (Class Teacher)" : ""}`,
+              ]),
+            ]}
+          />
+        )}
+        <FilterDropdown
+          label="Sort by"
+          value={sortBy}
+          onChange={setSortBy}
+          options={[
+            ["class", "Sort: Class"],
+            ["name", "Sort: Name (A-Z)"],
+            ["roll", "Sort: Roll no."],
+          ]}
         />
       </div>
       {results.length ? (
@@ -103,27 +150,12 @@ function StudentDirectory({ db, students, showClass = false }) {
         <EmptyState />
       )}
       {selected && (
-        <Drawer title="Student profile" onClose={() => select(null)}>
-          <StudentAvatar name={selected.name} index={selected.roll || 0} photo={selected.photo} photoId={selected.photoId} />
-          <h2>{selected.name}</h2>
-          <StatusBadge>{selected.status}</StatusBadge>
-          <dl className="details">
-            {[
-              ["Class", classInfo(db, selected.classId).label],
-              ["Roll number", selected.roll],
-              ["Admission number", selected.admission],
-              [
-                "Attendance",
-                pct(attendanceStats(db, selected.classId, selected.id)),
-              ],
-            ].map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Drawer>
+        <StudentOverviewModal
+          db={db}
+          student={selected}
+          readOnly
+          onClose={() => select(null)}
+        />
       )}
     </Panel>
   );
@@ -135,10 +167,10 @@ export function ClassCard({ db, c }) {
   return (
     <article className="class-card">
       <div className="actions between">
-        <span className={"glyph " + c.subject.tone}>
+        <span className={"glyph " + (c.subject?.tone || "blue")}>
           <School size={21} />
         </span>
-        {c.assignment.classTeacher && (
+        {c.assignment?.classTeacher && (
           <StatusBadge tone="amber">Class teacher</StatusBadge>
         )}
       </div>
@@ -166,9 +198,17 @@ export function ClassCard({ db, c }) {
         <b>{pct(rate)}</b>
       </div>
       <ProgressBar value={rate ?? 0} />
-      <Link to={"/teacher/classes/" + c.id} className="btn full">
-        View class
-      </Link>
+      <div className="actions" style={{ gap: 8 }}>
+        <Link to={"/teacher/classes/" + c.id} className="btn full">
+          View class
+        </Link>
+        <Link
+          to={"/teacher/performance?class=" + c.id}
+          className="btn full"
+        >
+          Track performance
+        </Link>
+      </div>
     </article>
   );
 }
@@ -186,7 +226,7 @@ export default function Classes() {
     .filter(
       (c) =>
         (!section || c.section === section) &&
-        (!subject || c.subject.id === subject) &&
+        (!subject || c.subject?.id === subject) &&
         [c.label, c.subjectNames]
           .join(" ")
           .toLowerCase()
@@ -198,6 +238,59 @@ export default function Classes() {
         title="My classes"
         subtitle="Your teaching assignments and student directories."
       />
+      {(() => {
+        const ctIds = [
+          ...new Set(
+            (db.teacherAssignments || [])
+              .filter((a) => a.classTeacher && a.status !== "Archived")
+              .map((a) => a.classId),
+          ),
+        ];
+        if (!ctIds.length) {
+          return (
+            <div
+              className="callout"
+              style={{
+                marginBottom: 12,
+                background: "var(--soft)",
+                border: "1px solid var(--border)",
+              }}
+            >
+              <strong>Class Teacher Role:</strong> You are currently not assigned as Class Teacher of any class. You can still view all classes you teach below.
+            </div>
+          );
+        }
+        return (
+          <div
+            style={{
+              marginBottom: 14,
+              padding: "12px 16px",
+              borderRadius: 12,
+              background: "var(--soft)",
+              border: "1px solid var(--border)",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 10,
+            }}
+          >
+            <div style={{ display: "grid", gap: 3 }}>
+              <strong style={{ color: "var(--text)", fontSize: 14 }}>
+                Class Teacher ·{" "}
+                {ctIds.map((id) => classInfo(db, id).label).join(", ")}
+              </strong>
+              <small className="muted">
+                Students in your class(es):{" "}
+                {db.students.filter((s) => ctIds.includes(s.classId)).length}
+              </small>
+            </div>
+            <Link className="btn" to={`/teacher/classes/${ctIds[0]}`}>
+              View class roster
+            </Link>
+          </div>
+        );
+      })()}
       <div className="tabs">
         <button aria-pressed={!directory} onClick={() => setParams({})}>
           Assigned classes
@@ -206,7 +299,7 @@ export default function Classes() {
           aria-pressed={directory}
           onClick={() => setParams({ view: "students" })}
         >
-          All students
+          My students ({db.students.length})
         </button>
       </div>
       {directory ? (
@@ -288,7 +381,7 @@ export function ClassDetails() {
         subtitle={
           c.subjectNames +
           " · " +
-          (c.assignment.classTeacher ? "Class teacher" : "Subject teacher")
+          (c.assignment?.classTeacher ? "Class teacher" : "Lesson assigned")
         }
       >
         <Link className="btn primary" to={"/teacher/attendance?class=" + classId}>

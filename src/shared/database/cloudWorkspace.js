@@ -61,6 +61,7 @@ const studentOwned = [
   "studentEnrollments",
   "guardianRelationships",
   "studentFeeAssessments",
+  "studentFeePlans",
   "feeInstalments",
   "feePayments",
   "feeReceipts",
@@ -333,6 +334,27 @@ async function open(uid, version) {
         },
         () => { data.portalLinks = []; },
       );
+      watch(
+        collection(db, "lessonPlans"),
+        (snap) => {
+          data.lessonPlans = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.lessonPlans = []; },
+      );
+      watch(
+        collection(db, "studentFeePlans"),
+        (snap) => {
+          data.studentFeePlans = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.studentFeePlans = []; },
+      );
+      watch(
+        collection(db, "timetables"),
+        (snap) => {
+          data.timetables = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+        },
+        () => { data.timetables = []; },
+      );
       for (const key of new Set([
         ...academic,
         ...(account.permissions || []).flatMap((p) => clerkModules[p] || []),
@@ -372,6 +394,7 @@ async function open(uid, version) {
       });
       if (ids.length) {
         const groups = new Map();
+        const feePlanGroups = new Map();
         for (let n = 0; n < ids.length; n += 30) {
           watch(
             query(
@@ -385,6 +408,20 @@ async function open(uid, version) {
               );
               data.students = [...groups.values()].flat();
             },
+          );
+          watch(
+            query(
+              collection(db, "studentFeePlans"),
+              where("classId", "in", ids.slice(n, n + 30)),
+            ),
+            (s) => {
+              feePlanGroups.set(
+                n,
+                s.docs.map((d) => ({ ...d.data(), id: d.id })),
+              );
+              data.studentFeePlans = [...feePlanGroups.values()].flat();
+            },
+            () => { data.studentFeePlans = []; },
           );
         }
       }

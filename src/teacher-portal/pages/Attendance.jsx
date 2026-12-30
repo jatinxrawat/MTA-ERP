@@ -392,9 +392,16 @@ export default function Attendance() {
     loc = useLocation(),
     navigate = useNavigate();
   const tab = loc.pathname.endsWith("/history") ? "history" : "mark";
+  // Attendance marking is strictly restricted to Class Teacher's own class(es)
+  const ctClassIds = new Set(
+    (db.teacherAssignments || [])
+      .filter((a) => a.classTeacher && a.status !== "Archived")
+      .map((a) => a.classId),
+  );
+  const attendanceClasses = db.classes.filter((c) => ctClassIds.has(c.id));
   const initial =
-    db.classes.find((c) => c.id === params.get("class")) ||
-    db.classes.find(
+    attendanceClasses.find((c) => c.id === params.get("class")) ||
+    attendanceClasses.find(
       (c) =>
         !db.attendance.some(
           (r) =>
@@ -403,7 +410,7 @@ export default function Attendance() {
             r.status === "Submitted",
         ),
     ) ||
-    db.classes[0];
+    attendanceClasses[0];
   const paramDate = params.get("date");
   const [classId, setClass] = useState(initial?.id || ""),
     [date, setDate] = useState(
@@ -415,15 +422,30 @@ export default function Attendance() {
   useEffect(() => {
     const requestedClass = params.get("class");
     const requestedDate = params.get("date");
-    if (requestedClass && db.classes.some((c) => c.id === requestedClass)) {
+    if (requestedClass && attendanceClasses.some((c) => c.id === requestedClass)) {
       setClass(requestedClass);
+    } else if (initial?.id && !attendanceClasses.some((c) => c.id === classId)) {
+      setClass(initial.id);
     }
     if (requestedDate && isDate(requestedDate) && requestedDate <= today()) {
       setDate(requestedDate);
     }
-  }, [params, db.classes]);
+  }, [params, db.classes, db.teacherAssignments]);
 
-  if (!initial) return <><PageHeader title="Student attendance"/><EmptyState title="No assigned classes" detail="A class allocation enables attendance marking." /></>;
+  if (!attendanceClasses.length) {
+    return (
+      <>
+        <PageHeader
+          title="Student attendance"
+          subtitle="Only the assigned Class Teacher can take attendance for a class."
+        />
+        <EmptyState
+          title="Class Teacher access only"
+          detail="You are not assigned as Class Teacher of any class. Only the Class Teacher can mark daily attendance."
+        />
+      </>
+    );
+  }
   return (
     <>
       <PageHeader
@@ -463,7 +485,7 @@ export default function Attendance() {
                 label="Class and section"
                 value={classId}
                 onChange={setClass}
-                options={db.classes.map((c) => [
+                options={attendanceClasses.map((c) => [
                   c.id,
                   classInfo(db, c.id).label,
                 ])}

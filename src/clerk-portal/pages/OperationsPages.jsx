@@ -10,6 +10,7 @@ import {
   ThemeToggle,
 } from "../../shared/components/ui/index.jsx";
 import { PasswordForm } from "../../shared/components/PasswordForm.jsx";
+import { PendingFeeCertModal } from "../../shared/components/PendingFeeCertModal.jsx";
 import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
 import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
 import {
@@ -19,7 +20,10 @@ import {
   recordIdCardGeneration,
   saveEventViaClerk,
 } from "../../shared/services/clerkOperationsService.js";
-import { computeOutstandingSummary } from "../../shared/services/clerkFeeService.js";
+import {
+  computeOutstandingSummary,
+  computeStudentFeeAccount,
+} from "../../shared/services/clerkFeeService.js";
 import {
   generateCertificatePdf,
   generateFeeReportPdf,
@@ -29,6 +33,7 @@ import { permissionLabel } from "../../shared/utils/clerkPermissions.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
 import { formatINRAscii, paiseToRupeesNumber } from "../../shared/utils/moneyUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
+import { NOTICE_TYPES, noticeTypeMeta } from "../../shared/utils/noticeCategories.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel, sessionLabel } from "../hooks/useClerkWorkspace.js";
 
@@ -36,11 +41,43 @@ export function CertificatesPage({ workspace }) {
   const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
+  const [pendingCertDownload, setPendingCertDownload] = useState(null);
   const [form, setForm] = useState({
     studentId: db.students?.[0]?.id || "",
     templateId: db.certificateTemplates?.[0]?.id || "",
     purpose: "",
   });
+
+  async function runCertificateDownload({ cert, stu, tpl }) {
+    await generateCertificatePdf({
+      db,
+      certificate: cert,
+      student: stu,
+      template: tpl,
+      classLabelText: classLabel(db, stu.classId),
+      sessionName: sessionLabel(db, cert.sessionId || sessionId),
+    });
+    setPendingCertDownload(null);
+    notify("Certificate PDF downloaded");
+  }
+
+  function handleCertificateDownloadClick(cert, stu, tpl) {
+    const isRestricted =
+      /transfer/i.test(cert.type || "") || /character/i.test(cert.type || "");
+    if (isRestricted && stu) {
+      let feeAccount = null;
+      try {
+        feeAccount = computeStudentFeeAccount(db, stu.id);
+      } catch {
+        feeAccount = null;
+      }
+      if ((feeAccount?.balancePaise || 0) > 0) {
+        setPendingCertDownload({ cert, stu, tpl, feeAccount });
+        return;
+      }
+    }
+    runCertificateDownload({ cert, stu, tpl });
+  }
 
   return (
     <>
@@ -90,17 +127,7 @@ export function CertificatesPage({ workspace }) {
                   {cert.status === "Issued" && stu && (
                     <Button
                       icon={Download}
-                      onClick={async () => {
-                        await generateCertificatePdf({
-                          db,
-                          certificate: cert,
-                          student: stu,
-                          template: tpl,
-                          classLabelText: classLabel(db, stu.classId),
-                          sessionName: sessionLabel(db, cert.sessionId || sessionId),
-                        });
-                        notify("Certificate PDF downloaded");
-                      }}
+                      onClick={() => handleCertificateDownloadClick(cert, stu, tpl)}
                     >
                       Download PDF
                     </Button>
@@ -111,6 +138,22 @@ export function CertificatesPage({ workspace }) {
           })}
         </div>
       </Panel>
+
+      <PendingFeeCertModal
+        open={Boolean(pendingCertDownload)}
+        studentName={pendingCertDownload?.stu?.name}
+        documentLabel={pendingCertDownload?.cert?.type || "Certificate"}
+        shortLabel={
+          /transfer/i.test(pendingCertDownload?.cert?.type || "") ? "TC" : "Certificate"
+        }
+        feeAccount={pendingCertDownload?.feeAccount}
+        onCancel={() => setPendingCertDownload(null)}
+        onConfirm={() => {
+          if (pendingCertDownload) {
+            runCertificateDownload(pendingCertDownload);
+          }
+        }}
+      />
 
       {modalOpen && (
         <Modal title="Generate Certificate" onClose={() => setModalOpen(false)}>
@@ -291,7 +334,7 @@ export function NoticesPage({ workspace }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     title: "",
-    category: "Administrative Notice",
+    category: "General Notice",
     audience: "All Staff & Students",
     priority: "Normal",
     body: "",
@@ -314,34 +357,58 @@ export function NoticesPage({ workspace }) {
 
       <Panel title="Published Notices">
         <div className="padded" style={{ display: "grid", gap: 10 }}>
-          {(db.notices || []).map((n) => (
-            <div
-              key={n.id}
-              style={{
-                border: "1px solid var(--border)",
-                borderRadius: 10,
-                padding: 12,
-                display: "grid",
-                gap: 6,
-              }}
-            >
-              <div className="actions between">
-                <strong>{n.title}</strong>
-                <StatusBadge status={n.priority || "Normal"} />
+          {(db.notices || []).map((n) => {
+            const meta = noticeTypeMeta(n.category);
+            const MetaIcon = meta.icon;
+            return (
+              <div
+                key={n.id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderLeft: `4px solid ${meta.color}`,
+                  borderRadius: 10,
+                  padding: 12,
+                  display: "grid",
+                  gap: 6,
+                }}
+              >
+                <div className="actions between" style={{ flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 5,
+                        padding: "3px 9px",
+                        borderRadius: 99,
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        background: meta.bg,
+                        color: meta.color,
+                        border: `1px solid ${meta.border}`,
+                      }}
+                    >
+                      <MetaIcon size={13} />
+                      {n.category || meta.label}
+                    </span>
+                    <strong>{n.title}</strong>
+                  </div>
+                  <StatusBadge status={n.priority || "Normal"} />
+                </div>
+                <p style={{ margin: 0, fontSize: 13 }}>{n.body || n.description}</p>
+                <small className="muted">
+                  {displayDate(n.date)} · {n.sender || "School Office"}
+                </small>
               </div>
-              <p style={{ margin: 0, fontSize: 13 }}>{n.body || n.description}</p>
-              <small className="muted">
-                {n.category} · {displayDate(n.date)} · {n.sender || "School Office"}
-              </small>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </Panel>
 
       {modalOpen && (
         <Modal title="Publish School Notice" onClose={() => setModalOpen(false)}>
           <form
-            style={{ display: "grid", gap: 10 }}
+            style={{ display: "grid", gap: 16 }}
             onSubmit={async (e) => {
               e.preventDefault();
               await publishNoticeViaClerk({ ...form, sessionId });
@@ -349,42 +416,129 @@ export function NoticesPage({ workspace }) {
               setModalOpen(false);
             }}
           >
+            <div style={{ display: "grid", gap: 8 }}>
+              <small
+                className="muted"
+                style={{
+                  fontWeight: 700,
+                  fontSize: 11.2,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.05em",
+                }}
+              >
+                Notice Type *
+              </small>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+                  gap: 9,
+                }}
+              >
+                {NOTICE_TYPES.map((nt) => {
+                  const Icon = nt.icon;
+                  const active = form.category === nt.key;
+                  return (
+                    <button
+                      key={nt.key}
+                      type="button"
+                      onClick={() => setForm({ ...form, category: nt.key })}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 9,
+                        padding: "9px 11px",
+                        borderRadius: 10,
+                        border: active ? `1.5px solid ${nt.color}` : "1px solid var(--border)",
+                        background: active ? nt.bg : "var(--card)",
+                        color: active ? nt.color : "var(--text)",
+                        fontWeight: active ? 700 : 600,
+                        fontSize: 12.5,
+                        cursor: "pointer",
+                        transition: "all 140ms ease",
+                        boxShadow: active ? "0 2px 6px rgba(15, 23, 42, 0.08)" : "none",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: 8,
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          background: active ? nt.color : "var(--soft)",
+                          color: active ? "#ffffff" : nt.color,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Icon size={14} />
+                      </span>
+                      <span>{nt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <Field label="Notice Title *">
               <input
                 required
+                placeholder="e.g. Winter Vacation Holiday Announcement"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
               />
             </Field>
-            <Field label="Audience">
-              <select
-                value={form.audience}
-                onChange={(e) => setForm({ ...form, audience: e.target.value })}
-              >
-                <option>All Staff & Students</option>
-                <option>Teachers & Staff</option>
-                <option>Parents & Guardians</option>
-              </select>
-            </Field>
-            <Field label="Priority">
-              <select
-                value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: e.target.value })}
-              >
-                <option>Normal</option>
-                <option>High</option>
-                <option>Urgent</option>
-              </select>
-            </Field>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                gap: 12,
+              }}
+            >
+              <Field label="Audience">
+                <select
+                  value={form.audience}
+                  onChange={(e) => setForm({ ...form, audience: e.target.value })}
+                >
+                  <option>All Staff & Students</option>
+                  <option>Teachers & Staff</option>
+                  <option>Parents & Guardians</option>
+                </select>
+              </Field>
+              <Field label="Priority">
+                <select
+                  value={form.priority}
+                  onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                >
+                  <option>Normal</option>
+                  <option>High</option>
+                  <option>Urgent</option>
+                </select>
+              </Field>
+            </div>
             <Field label="Notice Content *">
               <textarea
                 required
                 rows={4}
+                placeholder="Write the complete notice message clearly..."
                 value={form.body}
                 onChange={(e) => setForm({ ...form, body: e.target.value })}
               />
             </Field>
-            <Button type="submit" kind="primary">Publish Now</Button>
+            <div
+              className="actions between"
+              style={{
+                paddingTop: 12,
+                borderTop: "1px solid var(--border)",
+              }}
+            >
+              <Button type="button" onClick={() => setModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" kind="primary">
+                Publish Notice
+              </Button>
+            </div>
           </form>
         </Modal>
       )}

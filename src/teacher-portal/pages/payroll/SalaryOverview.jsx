@@ -34,31 +34,10 @@ function inr(amount) {
   return "₹" + Number(amount || 0).toLocaleString("en-IN");
 }
 
+import { generateBrandedPayslipPdf } from "../../../shared/utils/payslipPdfExport.js";
+
 export function downloadPayslipPdf(payslip) {
-  downloadPdfDocument(`Payslip_${payslip.monthKey}.pdf`, {
-    watermark: "MONTHLY PAYSLIP — READ-ONLY",
-    title: "Mother Teresa Academy · Monthly Payslip",
-    subtitle: `${formatMonthYear(payslip.monthKey)} | Reference ${payslip.referenceNo}`,
-    lines: [
-      `Employee Name : ${payslip.employeeName} (${payslip.employeeId})`,
-      `Designation   : ${payslip.designation}`,
-      `Department    : ${payslip.department}`,
-      `Working Days  : ${payslip.workingDays || "-"}   Paid Days: ${payslip.paidDays || "-"}`,
-      `Payment Date  : ${payslip.paymentDate} (${payslip.paymentMode})`,
-      "",
-      "EARNINGS",
-      ...payslip.earnings.map((e) => `  - ${e.label}: INR ${e.amount}`),
-      `Gross Salary  : INR ${payslip.grossSalary}`,
-      "",
-      "DEDUCTIONS",
-      ...payslip.deductions.map((d) => `  - ${d.label}: INR ${d.amount}`),
-      `Total Deductions: INR ${payslip.totalDeductions}`,
-      "",
-      `NET PAYABLE   : INR ${payslip.netSalary} (${payslip.paymentStatus})`,
-      "",
-      "Note: Read-only salary statement published by Administration.",
-    ],
-  });
+  return generateBrandedPayslipPdf(payslip);
 }
 
 export default function SalaryOverview() {
@@ -81,7 +60,21 @@ export default function SalaryOverview() {
   const latest = payslips[0];
   const current = payslips.find((p) => p.monthKey === today().slice(0, 7));
   const estimate = current ? null : currentEstimate(db);
-  const summary = current?.leaveSummary ?? estimate?.summary;
+  const summary =
+    current?.leaveSummary ??
+    estimate?.summary ??
+    (current
+      ? {
+          remainingPaidLeave: Math.max(
+            0,
+            Number(current.paidLeaveAllowance || 0) -
+              Number(current.leaveDays || 0),
+          ),
+          unpaidLeaveDeduction: Number(
+            current.unpaidLeaveDeduction ?? current.totalDeductions ?? 0,
+          ),
+        }
+      : null);
   const statement = current || estimate;
   const years = [...new Set(payslips.map((p) => p.year))];
 

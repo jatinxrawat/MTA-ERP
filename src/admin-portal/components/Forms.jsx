@@ -408,7 +408,15 @@ export function FieldEditor({ spec, form, set, db, role }) {
       </>
     );
   return (
-    <Field label={label} wide={type === "textarea"}>
+    <Field
+      label={
+        <>
+          {label}
+          {required && <span style={{ color: "#dc2626", fontWeight: 700 }}> *</span>}
+        </>
+      }
+      wide={type === "textarea"}
+    >
       {Array.isArray(type) ? (
         <select {...props}>
           {type.map((v) => (
@@ -565,6 +573,7 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
     [reason, setReason] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [multiTeachers, setMultiTeachers] = useState(false),
     [idempotencyKey] = useState(
       () => `adm-reg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     );
@@ -640,6 +649,27 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
           type,
           items: ids.map((teacherId) => ({ ...form, teacherId })),
         });
+      } else if (type === "payrollRecords" && !row) {
+        const ids = [
+          ...new Set(
+            [
+              form.teacherId,
+              ...(multiTeachers ? form.teacherIds || [] : []),
+            ].filter(Boolean),
+          ),
+        ];
+        if (!ids.length) throw Error("Select at least one teacher.");
+        await assignMany({
+          type: "payrollRecords",
+          items: ids.map((teacherId) => ({ ...form, teacherId })),
+        });
+        notify(
+          ids.length > 1
+            ? `Created ${ids.length} salary records`
+            : "Record created",
+        );
+        onSaved(result);
+        return;
       } else await saveRecord(type, form, row?.id, reason);
       notify(row ? "Changes saved" : "Record created");
       onSaved(result);
@@ -691,7 +721,14 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
                 ))}
             </dl>
             {row && (
-              <Field label="Reason for change">
+              <Field
+                label={
+                  <>
+                    Reason for change
+                    <span style={{ color: "#dc2626", fontWeight: 700 }}> *</span>
+                  </>
+                }
+              >
                 <textarea
                   required
                   value={reason}
@@ -705,22 +742,55 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
             {steps[step][1]
               .filter(
                 (spec) =>
-                  !row ||
-                  ![
-                    "targetDepartment",
-                    "teacherIds",
-                    "monthlySalary",
-                    ...(type === "payrollRecords"
-                      ? ["teacherId", "monthKey"]
-                      : ["paidLeaveAllowance", "unpaidLeaveRate"]),
-                  ].includes(spec.key),
+                  !(
+                    type === "payrollRecords" &&
+                    spec.key === "teacherIds" &&
+                    (!multiTeachers || row)
+                  ) &&
+                  (!row ||
+                    ![
+                      "targetDepartment",
+                      "teacherIds",
+                      "monthlySalary",
+                      ...(type === "payrollRecords"
+                        ? ["teacherId", "monthKey"]
+                        : ["paidLeaveAllowance", "unpaidLeaveRate"]),
+                    ].includes(spec.key)),
               )
               .map((spec) => (
-                <FieldEditor
+                <div
                   key={spec.key}
-                  role={person}
-                  {...{ spec, form, set, db }}
-                />
+                  style={{ display: "contents" }}
+                >
+                  <FieldEditor
+                    role={person}
+                    {...{ spec, form, set, db }}
+                  />
+                  {type === "payrollRecords" &&
+                    !row &&
+                    spec.key === "teacherId" && (
+                      <label
+                        className="check-label"
+                        style={{
+                          gridColumn: "1 / -1",
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginTop: -4,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={multiTeachers}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setMultiTeachers(checked);
+                            if (!checked) set("teacherIds", []);
+                          }}
+                        />
+                        Add multiple teachers (same salary)
+                      </label>
+                    )}
+                </div>
               ))}
           </div>
         )}

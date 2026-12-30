@@ -1,5 +1,6 @@
 import SalarySettings from "../../shared/components/SalarySettings.jsx";
 import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
+import { TeacherOverviewModal } from "../../admin-portal/components/TeacherOverviewModal.jsx";
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -67,6 +68,7 @@ export function TeacherDirectoryPage({ workspace }) {
   const [dept, setDept] = useState("");
   const [adding, setAdding] = useState(false);
   const [credentials, setCredentials] = useState(null);
+  const [profileTeacher, setProfileTeacher] = useState(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignForm, setAssignForm] = useState({
     teacherId: db.teachers?.[0]?.id || "",
@@ -177,7 +179,15 @@ export function TeacherDirectoryPage({ workspace }) {
                     {teacher.phone || teacher.email || "—"}
                   </div>
                 </div>
-                <StatusBadge status={teacher.status} />
+                <div className="actions" style={{ gap: 8 }}>
+                  <Button
+                    style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
+                    onClick={() => setProfileTeacher(teacher)}
+                  >
+                    Profile &amp; Edit
+                  </Button>
+                  <StatusBadge status={teacher.status} />
+                </div>
               </div>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -232,6 +242,15 @@ export function TeacherDirectoryPage({ workspace }) {
           ))}
         </div>
       </Panel>
+
+      {profileTeacher && (
+        <TeacherOverviewModal
+          db={db}
+          teacher={profileTeacher}
+          isClerk
+          onClose={() => setProfileTeacher(null)}
+        />
+      )}
 
       {assignOpen && (
         <Modal title="Assign Teacher to Class & Subject" onClose={() => setAssignOpen(false)}>
