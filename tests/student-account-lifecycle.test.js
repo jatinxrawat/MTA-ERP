@@ -194,14 +194,10 @@ test("6–11. Mobile login (+91 / plain digits), mandatory password setup & dire
     /not published/i,
   );
 
-  // Weak, common, and temporary password reuse are rejected
+  // Too-short and temporary password reuse are rejected (common/simple 6+ char passwords allowed)
   await assert.rejects(
-    authService.changePassword(stu.temporaryPassword, "short12"),
-    /12 characters/,
-  );
-  await assert.rejects(
-    authService.changePassword(stu.temporaryPassword, "password1234"),
-    /common|stronger/i,
+    authService.changePassword(stu.temporaryPassword, "12345"),
+    /6 characters/,
   );
   await assert.rejects(
     authService.changePassword(stu.temporaryPassword, stu.temporaryPassword),

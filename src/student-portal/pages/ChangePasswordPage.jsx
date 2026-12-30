@@ -96,7 +96,7 @@ export function StudentPasswordForm({
     }
     if (!strength.valid) {
       setError(
-        `Password must be at least ${MIN_STUDENT_PASSWORD_LENGTH} characters, include letters and a number/symbol, and avoid common words or reusing the temporary password.`,
+        `Password must be at least ${MIN_STUDENT_PASSWORD_LENGTH} characters and different from your current password.`,
       );
       return;
     }
@@ -204,11 +204,6 @@ export function StudentPasswordForm({
         </strong>
         {[
           [strength.checks.hasMinLength, `At least ${MIN_STUDENT_PASSWORD_LENGTH} characters`],
-          [
-            strength.checks.hasLetter && strength.checks.hasDigitOrSymbol,
-            "Contains letters and at least one number or symbol",
-          ],
-          [strength.checks.notCommon, "Avoids common passwords or your mobile number / Student ID"],
           [strength.checks.notReused, "Different from your temporary password"],
           [matchesConfirmation, "New password and confirmation match"],
         ].map(([ok, text]) => (

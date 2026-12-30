@@ -1,4 +1,4 @@
-export const MIN_STUDENT_PASSWORD_LENGTH = 12;
+export const MIN_STUDENT_PASSWORD_LENGTH = 6;
 
 const COMMON_PASSWORDS = new Set([
   "123456789012",
@@ -74,20 +74,16 @@ export function evaluatePasswordStrength(
   const hasUpper = /[A-Z]/.test(value);
   const hasLower = /[a-z]/.test(value);
   const hasSymbol = /[^A-Za-z0-9]/.test(value);
-  const notCommon =
-    !COMMON_PASSWORDS.has(lowered) &&
-    !forbidValues
-      .filter(Boolean)
-      .some((v) => lowered.includes(String(v).trim().toLowerCase()));
+  const notCommon = true;
   const notReused = !currentPassword || value !== currentPassword;
 
   let score = 0;
   if (hasMinLength) score += 2;
-  if (value.length >= 16) score += 1;
+  if (value.length >= 8) score += 1;
   if (hasUpper && hasLower) score += 1;
   if (hasDigit) score += 1;
   if (hasSymbol) score += 1;
-  if (!notCommon || !notReused) score = Math.min(score, 1);
+  if (!notReused) score = Math.min(score, 1);
 
   const label =
     score >= 5 ? "Strong" : score >= 3 ? "Good" : score >= 2 ? "Fair" : "Weak";
@@ -102,7 +98,7 @@ export function evaluatePasswordStrength(
       notCommon,
       notReused,
     },
-    valid: hasMinLength && hasLetter && (hasDigit || hasSymbol) && notCommon && notReused,
+    valid: hasMinLength && notReused,
   };
 }
 
@@ -121,12 +117,6 @@ export function assertPasswordPolicy(
   }
   if (!evaluation.checks.notReused) {
     throw Error("Choose a new password that differs from your current temporary password.");
-  }
-  if (!evaluation.checks.notCommon) {
-    throw Error("This password is too common or contains restricted words. Choose a stronger passphrase.");
-  }
-  if (!evaluation.checks.hasLetter || !evaluation.checks.hasDigitOrSymbol) {
-    throw Error("Include both letters and at least one number or symbol.");
   }
   return evaluation;
 }

@@ -50,7 +50,10 @@ import {
 } from "../database/database.js";
 import { STORAGE_KEYS } from "../constants/storageKeys.js";
 import { hasClerkPermission } from "../utils/clerkPermissions.js";
-import { assertPasswordPolicy } from "../utils/passwordPolicy.js";
+import {
+  MIN_STUDENT_PASSWORD_LENGTH,
+  assertPasswordPolicy,
+} from "../utils/passwordPolicy.js";
 import {
   normalizeStudentMobile,
   isValidStudentMobile,
@@ -627,9 +630,8 @@ export const authService = {
     }
     if (preUser.role === "student") {
       assertPasswordPolicy(newPassword, {
-        minLength: 12,
+        minLength: MIN_STUDENT_PASSWORD_LENGTH,
         currentPassword: oldPassword,
-        forbidValues: [preUser.studentId, preUser.name],
       });
     } else if (String(newPassword || "").length < 8) {
       throw Error("Use at least eight characters.");
