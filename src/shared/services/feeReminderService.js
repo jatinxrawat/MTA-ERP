@@ -125,11 +125,9 @@ export function formatFeeReminderMessage({
 }
 
 /**
- * Resolve ONLY the student's linked guardian mobile number for WhatsApp reminders.
- * Priority:
- * 1. Primary guardian record in db.guardianRelationships (isPrimary !== false)
- * 2. Any other linked guardian record with a phone number
- * 3. Explicit student.guardianPhone field (if present)
+ * Resolve the student's Father's Mobile Number (stored as student.phone /
+ * student.mobile / student.studentId in student records) for WhatsApp reminders,
+ * falling back to linked guardian records if not present on the student record.
  */
 export function resolveGuardianPhone(db, student) {
   if (!student) {
@@ -141,11 +139,33 @@ export function resolveGuardianPhone(db, student) {
       )
     : [];
   const primary = rels.find((g) => g.isPrimary !== false) || rels[0];
-  const rawPhone = primary?.phone || student.guardianPhone || "";
+  const candidates = [
+    { value: student.phone, source: "student.phone" },
+    { value: student.mobile, source: "student.mobile" },
+    { value: student.studentId, source: "student.studentId" },
+    { value: primary?.phone, source: "guardianRelationships" },
+    { value: student.guardianPhone, source: "student.guardianPhone" },
+  ];
+  const guardianName =
+    student.fatherName || primary?.guardianName || student.guardianName || "";
+
+  for (const candidate of candidates) {
+    if (!String(candidate.value || "").trim()) continue;
+    const normalized = normalizeParentPhone(candidate.value);
+    if (normalized.status === "valid") {
+      return {
+        ...normalized,
+        guardianName,
+        source: candidate.source,
+      };
+    }
+  }
+
+  const firstPresent = candidates.find((c) => String(c.value || "").trim());
   return {
-    ...normalizeParentPhone(rawPhone),
-    guardianName: primary?.guardianName || student.guardianName || "",
-    source: primary ? "guardianRelationships" : rawPhone ? "student.guardianPhone" : "missing",
+    ...normalizeParentPhone(firstPresent?.value || ""),
+    guardianName,
+    source: firstPresent ? firstPresent.source : "missing",
   };
 }
 
@@ -199,7 +219,7 @@ export function buildDueFeeReminderQueue(
     );
     if (!student) continue;
 
-    // Send strictly to the linked guardian's mobile number
+    // Prefer Father's Mobile Number from the student record (with guardian fallback)
     const phone = resolveGuardianPhone(db, student);
     const dedupeKey = `${candidate.studentId}|${candidate.sessionId}|${candidate.dueDate}|${date}`;
 
@@ -212,8 +232,8 @@ export function buildDueFeeReminderQueue(
         amountPaise: info.balancePaise,
         reason:
           phone.status === "missing"
-            ? "Guardian mobile number missing — add it in Parent Directory / Guardian details."
-            : phone.warning || "Invalid guardian WhatsApp number.",
+            ? "Father's / guardian mobile number missing — update it in the student record."
+            : phone.warning || "Invalid father / guardian WhatsApp number.",
       });
       continue;
     }
