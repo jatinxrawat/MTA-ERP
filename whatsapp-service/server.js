@@ -8,13 +8,26 @@ const HOST = process.env.HOST || "0.0.0.0";
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || "*";
 const API_KEY = process.env.WHATSAPP_API_KEY || "";
 
+const allowedOrigins = ALLOWED_ORIGIN.split(",")
+  .map((s) => s.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 const app = express();
 app.use(
   cors({
-    origin:
-      ALLOWED_ORIGIN === "*"
-        ? true
-        : ALLOWED_ORIGIN.split(",").map((s) => s.trim()),
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes("*")) {
+        return callback(null, true);
+      }
+      const cleanOrigin = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(cleanOrigin)) {
+        return callback(null, true);
+      }
+      console.warn(
+        `[CORS] Blocked origin "${origin}". Allowed: ${allowedOrigins.join(", ")}`,
+      );
+      return callback(null, false);
+    },
     credentials: false,
   }),
 );

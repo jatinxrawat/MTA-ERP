@@ -125,6 +125,31 @@ export function formatFeeReminderMessage({
 }
 
 /**
+ * Resolve ONLY the student's linked guardian mobile number for WhatsApp reminders.
+ * Priority:
+ * 1. Primary guardian record in db.guardianRelationships (isPrimary !== false)
+ * 2. Any other linked guardian record with a phone number
+ * 3. Explicit student.guardianPhone field (if present)
+ */
+export function resolveGuardianPhone(db, student) {
+  if (!student) {
+    return normalizeParentPhone("");
+  }
+  const rels = Array.isArray(db?.guardianRelationships)
+    ? db.guardianRelationships.filter(
+        (g) => g.studentId === student.id && String(g.phone || "").trim(),
+      )
+    : [];
+  const primary = rels.find((g) => g.isPrimary !== false) || rels[0];
+  const rawPhone = primary?.phone || student.guardianPhone || "";
+  return {
+    ...normalizeParentPhone(rawPhone),
+    guardianName: primary?.guardianName || student.guardianName || "",
+    source: primary ? "guardianRelationships" : rawPhone ? "student.guardianPhone" : "missing",
+  };
+}
+
+/**
  * Resolve all students who are due for an automated WhatsApp reminder on `date`.
  * Uses the existing 5-day rule (elapsed >= 1 && (elapsed - 1) % 5 === 0) and
  * deduplicates against already-sent log entries for the same cycle and date.
@@ -174,16 +199,8 @@ export function buildDueFeeReminderQueue(
     );
     if (!student) continue;
 
-    // Prefer student.phone, fall back to linked primary guardian phone if available
-    let rawPhone = student.phone || "";
-    if (!rawPhone && Array.isArray(db.guardianRelationships)) {
-      const rel = db.guardianRelationships.find(
-        (g) => g.studentId === student.id && g.phone,
-      );
-      if (rel?.phone) rawPhone = rel.phone;
-    }
-
-    const phone = normalizeParentPhone(rawPhone);
+    // Send strictly to the linked guardian's mobile number
+    const phone = resolveGuardianPhone(db, student);
     const dedupeKey = `${candidate.studentId}|${candidate.sessionId}|${candidate.dueDate}|${date}`;
 
     if (phone.status !== "valid" || !phone.whatsappNumber) {
@@ -193,7 +210,10 @@ export function buildDueFeeReminderQueue(
         admission: student.admission || "",
         dueDate: candidate.dueDate,
         amountPaise: info.balancePaise,
-        reason: phone.warning || "Missing or invalid parent WhatsApp number.",
+        reason:
+          phone.status === "missing"
+            ? "Guardian mobile number missing — add it in Parent Directory / Guardian details."
+            : phone.warning || "Invalid guardian WhatsApp number.",
       });
       continue;
     }

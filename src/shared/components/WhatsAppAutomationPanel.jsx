@@ -386,8 +386,17 @@ export function WhatsAppAutomationPanel({
                 )}
                 {serviceOffline && (
                   <small className="muted" style={{ textAlign: "center" }}>
-                    Start the local service in terminal:{" "}
-                    <code>npm run whatsapp:service</code>
+                    {/localhost|127\.0\.0\.1/i.test(getWhatsAppServiceUrl()) ? (
+                      <>
+                        Start the local service in terminal:{" "}
+                        <code>npm run whatsapp:service</code>
+                      </>
+                    ) : (
+                      <>
+                        Ensure <code>ALLOWED_ORIGIN</code> on Render matches{" "}
+                        <code>{window.location.origin}</code> (or <code>*</code>).
+                      </>
+                    )}
                   </small>
                 )}
               </>

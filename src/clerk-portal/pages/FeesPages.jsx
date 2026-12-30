@@ -58,6 +58,7 @@ import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
+import { resolveGuardianPhone } from "../../shared/services/feeReminderService.js";
 import { sendWhatsAppDirectMessage } from "../../shared/services/whatsappAutomationService.js";
 import { classLabel, sessionLabel } from "../hooks/useClerkWorkspace.js";
 
@@ -1027,7 +1028,7 @@ export function OutstandingFeesPage({ workspace }) {
           </select>
 
           {dues.map((acc) => {
-            const phone = normalizeParentPhone(acc.student.phone);
+            const phone = resolveGuardianPhone(db, acc.student);
             return (
               <div
                 key={acc.student.id}
@@ -1096,13 +1097,14 @@ export function OutstandingFeesPage({ workspace }) {
               >
                 Copy Notice Text
               </Button>
-              {normalizeParentPhone(reminderAcc.student.phone).whatsappNumber && (
+              {resolveGuardianPhone(db, reminderAcc.student).whatsappNumber && (
                 <Button
                   kind="primary"
                   disabled={sendingDirect}
                   onClick={async () => {
-                    const phoneInfo = normalizeParentPhone(
-                      reminderAcc.student.phone,
+                    const phoneInfo = resolveGuardianPhone(
+                      db,
+                      reminderAcc.student,
                     );
                     setSendingDirect(true);
                     try {
@@ -1111,7 +1113,7 @@ export function OutstandingFeesPage({ workspace }) {
                         templateMsg,
                       );
                       notify(
-                        `WhatsApp reminder sent to ${phoneInfo.display}`,
+                        `WhatsApp reminder sent to guardian (${phoneInfo.display})`,
                       );
                       setReminderAcc(null);
                     } catch (err) {
@@ -1124,10 +1126,10 @@ export function OutstandingFeesPage({ workspace }) {
                   {sendingDirect ? "Sending..." : "Send via Linked WhatsApp"}
                 </Button>
               )}
-              {normalizeParentPhone(reminderAcc.student.phone).whatsappUrl && (
+              {resolveGuardianPhone(db, reminderAcc.student).whatsappUrl && (
                 <a
                   className="btn"
-                  href={`${normalizeParentPhone(reminderAcc.student.phone).whatsappUrl}?text=${encodeURIComponent(templateMsg)}`}
+                  href={`${resolveGuardianPhone(db, reminderAcc.student).whatsappUrl}?text=${encodeURIComponent(templateMsg)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                 >

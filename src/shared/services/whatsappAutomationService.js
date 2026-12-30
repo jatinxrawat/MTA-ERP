@@ -25,8 +25,12 @@ async function request(path, options = {}) {
       },
     });
   } catch {
+    const baseUrl = getWhatsAppServiceUrl();
+    const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(baseUrl);
     throw new Error(
-      `WhatsApp service is not reachable at ${getWhatsAppServiceUrl()}. Start it with: npm run whatsapp:service`,
+      isLocal
+        ? `WhatsApp service is not reachable at ${baseUrl}. Start it with: npm run whatsapp:service`
+        : `WhatsApp service at ${baseUrl} could not be reached from the browser. Check that the service is awake and ALLOWED_ORIGIN on Render matches ${window.location.origin} (no trailing slash).`,
     );
   }
 
