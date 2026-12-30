@@ -17,7 +17,6 @@ import {
   connectWhatsAppDevice,
   disconnectWhatsAppDevice,
   fetchWhatsAppReminderLog,
-  getWhatsAppServiceUrl,
   getWhatsAppStatus,
   isAutoReminderEnabled,
   sendWhatsAppReminderBatch,
@@ -229,13 +228,10 @@ export function WhatsAppAutomationPanel({
         >
           <div>
             <p className="muted" style={{ margin: 0, fontSize: 13 }}>
-              Connect your personal WhatsApp by scanning a QR code (same setup
-              as SwaadSevak, zero API charges). Due reminders are sent 1 day
-              after the fee due date and repeat every 5 days until paid.
+              Connect your personal WhatsApp by scanning a QR code. Due
+              reminders are sent 1 day after the fee due date and repeat every
+              5 days until paid.
             </p>
-            <small className="muted">
-              Service URL: <code>{getWhatsAppServiceUrl()}</code>
-            </small>
           </div>
           <span style={badgeStyle}>
             {status === "CONNECTED" ? (
@@ -386,17 +382,8 @@ export function WhatsAppAutomationPanel({
                 )}
                 {serviceOffline && (
                   <small className="muted" style={{ textAlign: "center" }}>
-                    {/localhost|127\.0\.0\.1/i.test(getWhatsAppServiceUrl()) ? (
-                      <>
-                        Start the local service in terminal:{" "}
-                        <code>npm run whatsapp:service</code>
-                      </>
-                    ) : (
-                      <>
-                        Ensure <code>ALLOWED_ORIGIN</code> on Render matches{" "}
-                        <code>{window.location.origin}</code> (or <code>*</code>).
-                      </>
-                    )}
+                    WhatsApp service is currently offline. Please try again in a
+                    moment.
                   </small>
                 )}
               </>

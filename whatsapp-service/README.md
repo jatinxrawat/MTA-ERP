@@ -1,6 +1,6 @@
 # MTA-ERP WhatsApp Automation Service
 
-Personal WhatsApp QR-pairing service (powered by `@whiskeysockets/baileys`, same setup as **SwaadSevak**) so Admin / Clerk can connect their WhatsApp number without paid WhatsApp Business API charges and send automated fee-due reminders.
+Personal WhatsApp QR-pairing service (powered by `@whiskeysockets/baileys`) so Admin / Clerk can connect their WhatsApp number and send automated fee-due reminders.
 
 ## Quick Start
 
