@@ -1,0 +1,5 @@
+.env
+.env.*
+Credential_Slip_*.pdf
+node_modules/
+dist/

@@ -1,0 +1,144 @@
+.staff-insights {
+  background: var(--card, #fff);
+  color: var(--text, #172942);
+  border: 1px solid #8299b53d;
+  border-radius: 18px;
+  padding: 18px;
+  min-width: 0;
+  font-size: 14px;
+}
+.staff-insights :is(header, form, button, li) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.staff-insights header {
+  font-size: 16px;
+  flex-wrap: wrap;
+}
+.staff-insights header small {
+  margin-left: auto;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.staff-insights button {
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+}
+.si-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 8px;
+  margin: 15px 0;
+}
+.si-list button {
+  border-radius: 10px;
+  background: #7697ab10;
+  text-align: left;
+  padding: 10px;
+  flex-wrap: wrap;
+}
+.si-list button:hover {
+  background: #7697ab26;
+}
+.si-list b {
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #8199be26;
+}
+.si-list b.si-attention {
+  background: #ffebc9;
+  color: #864308;
+}
+.si-list span {
+  flex: 1;
+}
+.staff-insights input {
+  border: 1px solid #8299b565;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  padding: 11px;
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+}
+.staff-insights form button {
+  background: #146558;
+  color: white;
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+.staff-insights button:disabled {
+  opacity: 0.65;
+}
+.si-chat {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.si-chat > button {
+  float: right;
+  text-decoration: underline;
+  font-size: 12px;
+}
+.si-chat article {
+  border-top: 1px solid #8299b53d;
+  padding: 12px 0;
+}
+.si-chat article p {
+  margin: 0 0 10px;
+  opacity: 0.8;
+}
+.si-chat input {
+  margin-top: 10px;
+}
+.si-chat ul {
+  max-height: 240px;
+  overflow: auto;
+  padding: 0;
+}
+.si-chat li {
+  padding: 8px;
+  justify-content: space-between;
+  border-bottom: 1px solid #8299b53d;
+}
+.si-chat li b {
+  text-align: right;
+  font-weight: 500;
+}
+.si-answer {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.si-answer .si-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+.si-answer .si-scroll {
+  overflow: auto;
+  max-height: 340px;
+  border: 1px solid #8299b53d;
+  border-radius: 10px;
+}
+.si-answer table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 13px;
+}
+.si-answer :is(th, td) {
+  padding: 10px 14px;
+  white-space: nowrap;
+  text-align: left;
+  border-bottom: 1px solid #8299b52d;
+}
+.si-answer th {
+  background: var(--page, #f6f8fb);
+  position: sticky;
+  top: 0;
+}

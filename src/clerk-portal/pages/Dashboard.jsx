@@ -1,3 +1,4 @@
+import StaffInsights from "../../shared/components/StaffInsights.jsx";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -97,6 +98,7 @@ export default function ClerkDashboard({ workspace }) {
         subtitle={`Mother Teresa Academy · Daily Office Operations (${displayDate(refDate)})`}
       />
 
+      <StaffInsights key={sessionId} db={db} sessionId={sessionId} can={can} feeSummary={feeSummary}/>
       {/* Permission-scoped live operational metrics */}
       <section className="clerk-stats-grid" aria-label="Office metrics">
         {can("students.view") && (

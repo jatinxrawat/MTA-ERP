@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:staff": "node --env-file=.env.local scripts/staff-preview.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --test tests/teacher-payroll.test.js tests/services.test.js tests/admin-services.test.js tests/integrations.test.js tests/examination-integration.test.js tests/clerk-integration.test.js tests/student-integration.test.js tests/student-account-lifecycle.test.js",
+    "test": "node --test tests/teacher-payroll.test.js tests/services.test.js tests/admin-services.test.js tests/integrations.test.js tests/examination-integration.test.js tests/clerk-integration.test.js tests/student-integration.test.js tests/student-account-lifecycle.test.js tests/staff-insights.test.js tests/school-questions.test.js tests/school-chat.test.js",
     "test:payroll-browser": "node tests/payroll-browser.mjs",
     "test:payroll-rules": "node --test tests/payroll-rules.test.js",
     "test:browser": "node tests/browser.mjs",
@@ -30,6 +31,7 @@
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.6.0",
     "recharts": "^3.1.0",
+    "sql.js": "^1.17.0",
     "tailwindcss": "^4.1.0"
   },
   "devDependencies": {

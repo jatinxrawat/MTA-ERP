@@ -1,3 +1,4 @@
+import StaffInsights from "../../shared/components/StaffInsights.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -345,6 +346,7 @@ export default function Dashboard({ db, sessionId }) {
         </div>
         <img src="/academy-campus.jpg" alt="Academy campus" />
       </section>
+      <StaffInsights key={sessionId} db={db} sessionId={sessionId} admin pending={pending}/>
       <div className="admin-stats">
         {cards.map(([label, value, path, Icon]) => (
           <Link to={"/admin/" + path} key={path}>
