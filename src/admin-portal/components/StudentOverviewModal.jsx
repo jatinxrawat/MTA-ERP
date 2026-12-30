@@ -243,14 +243,16 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
           const u = (draftDb.users || []).find(
             (x) => x.profileId === rec.id && x.role === "student",
           );
-          if (u && nextMobile !== prevMobile) {
-            u.studentId = nextMobile;
-            u.loginId = nextMobile;
+          if (u) {
+            if (nextMobile !== prevMobile) {
+              u.studentId = nextMobile;
+              u.loginId = nextMobile;
+            }
             if (u.id && u.authEmail) {
               mobileSync = {
                 uid: u.id,
                 authEmail: String(u.authEmail).trim().toLowerCase(),
-                oldMobile: prevMobile,
+                oldMobile: prevMobile !== nextMobile ? prevMobile : "",
                 newMobile: nextMobile,
               };
             }

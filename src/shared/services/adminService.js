@@ -558,21 +558,23 @@ export function editPerson(role, id, input, reason) {
               ),
             "Another student already uses this mobile number.",
           );
-          if (nextMobile !== normalizeStudentMobile(row.studentId || row.phone)) {
-            const oldMobile = normalizeStudentMobile(row.studentId || row.phone);
+          const oldMobile = normalizeStudentMobile(row.studentId || row.phone);
+          if (nextMobile !== oldMobile) {
             row.studentId = nextMobile;
-            const u = db.users.find((x) => x.profileId === id && x.role === "student");
-            if (u) {
+          }
+          const u = db.users.find((x) => x.profileId === id && x.role === "student");
+          if (u) {
+            if (nextMobile !== oldMobile) {
               u.studentId = nextMobile;
               u.loginId = nextMobile;
-              if (u.id && u.authEmail) {
-                mobileSync = {
-                  uid: u.id,
-                  authEmail: String(u.authEmail).trim().toLowerCase(),
-                  oldMobile,
-                  newMobile: nextMobile,
-                };
-              }
+            }
+            if (u.id && u.authEmail) {
+              mobileSync = {
+                uid: u.id,
+                authEmail: String(u.authEmail).trim().toLowerCase(),
+                oldMobile: oldMobile !== nextMobile ? oldMobile : "",
+                newMobile: nextMobile,
+              };
             }
           }
         }
