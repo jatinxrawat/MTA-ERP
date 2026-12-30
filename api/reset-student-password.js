@@ -115,9 +115,9 @@ export default async function handler(req, res) {
     const now = new Date().toISOString();
     await userDoc.ref.set(
       {
-        mustChangePassword: true,
-        passwordChangeRequired: true,
-        accountStatus: "Password Setup Pending",
+        mustChangePassword: false,
+        passwordChangeRequired: false,
+        accountStatus: "Active",
         lastResetAt: now,
         lastResetBy: decoded.uid,
         revision: (Number(user.revision) || 1) + 1,
