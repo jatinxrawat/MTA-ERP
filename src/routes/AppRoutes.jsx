@@ -75,17 +75,6 @@ function ScrollLockReset() {
 }
 
 export default function AppRoutes() {
-  const { session, logout } = useAuth();
-  const { pathname } = useLocation();
-  if (import.meta.env.VITE_STAFF_ONLY === "true") {
-    if (session && (!["admin", "clerk"].includes(session.role) ||
-      session.actingTeacherId || (session.actingRole && session.actingRole !== "clerk"))) {
-      return <main className="padded">Staff access only. <button onClick={() => logout()}>Sign out</button></main>;
-    }
-    if (!/^\/(admin|clerk|google-setup|forgot-password)(\/|$)/.test(pathname)) {
-      return <Navigate replace to={session ? homeFor(session) : "/admin/login"} />;
-    }
-  }
   return (
     <Suspense fallback={<Skeleton />}>
       <ScrollLockReset />

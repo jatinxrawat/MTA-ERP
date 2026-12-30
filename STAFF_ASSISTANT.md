@@ -2,7 +2,7 @@
 
 ## Using the assistant
 
-Run `npm run dev:staff` and sign in at http://127.0.0.1:5174/admin/login or http://127.0.0.1:5174/clerk/login. Look for **Gemini chat**. Ask a question, then refine it with a follow-up. For example, ask “Rank classes by fees collected this month” followed by “Show the top three only”. Use Clear chat to reset context. The five latest questions and results stay in component memory while the dashboard is open. Ask again for updated figures.
+All four portals use https://mtaerp.vercel.app. Sign in at /admin/login or /clerk/login. Look for **Gemini chat**. Ask a question, then refine it with a follow-up. For example, ask “Rank classes by fees collected this month” followed by “Show the top three only”. Use Clear chat to reset context. The five latest questions and results stay in component memory while the dashboard is open. Ask again for updated figures.
 
 Each question uses the current question and up to two earlier questions. The browser replaces numbers, dates, known name words and unfamiliar words with placeholders. Only permitted table names, a controlled vocabulary and placeholders reach the planner. It receives no database rows, results or bound values. Keep confidential details out of chat. Unfamiliar phrasing and names that overlap with ordinary vocabulary can affect interpretation.
 
@@ -10,16 +10,12 @@ Gemini proposes a read-only SQLite query. A dedicated browser worker runs it on 
 
 The projection in src/shared/services/schoolSchema.js defines searchable fields and clerk permissions. Authentication material, private messages, contact details, uploaded files and internal logs are excluded. Gemini cannot write to the ERP. Dashboard alert buttons stay local. The normal shared ERP and offline fallback support limited local reports.
 
-## Configuration
+## Deployment
 
-Use a separate adult staff deployment. Only active admins and clerks may access the planner. The school must reserve these roles for adults. Keep the student-facing deployment in normal mode. Check [Google's terms](https://ai.google.dev/gemini-api/terms) before rollout.
+The main project serves all portals. Only the admin and clerk dashboards mount StaffInsights. The browser sends requests to the same-origin /api/staff-intent route. Vercel forwards just that route to an authenticated staff service. Its old login URLs redirect to the original ERP. No second sign-in is necessary. Do not enable the Gemini key on the student-facing build.
 
-| Variable | Value |
-| --- | --- |
-| VITE_STAFF_ONLY | true at build and runtime on the separate deployment. The staff preview sets this automatically. Keep it out of shared .env.local. |
-| VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_API_KEY | Existing Firebase client configuration, also available at runtime to verify the caller |
-| GEMINI_API_KEY | Server-only replacement key in .env.local or Vercel. Never prefix a secret with VITE_. |
+The service verifies the Firebase ID token, active role and clerk permissions. The school must reserve admin and clerk roles for adults. Review Google's Gemini API terms, including age and unpaid service restrictions. Technical isolation does not determine contractual eligibility.
 
-Configure the same public Firebase client settings and authorized domains needed for staff sign-in. The planner checks the Firebase account and reads the caller's role and status with their own token. Other ERP operations may require FIREBASE_SERVICE_ACCOUNT.
+The service project uses VITE_STAFF_ONLY=true, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_API_KEY and server-only GEMINI_API_KEY. Keep secrets outside Git. To update only the staff service run node scripts/package-staff-service.mjs, link the resulting temporary directory to the existing mta-erp-staff Vercel project and deploy that directory. Do not deploy the web application to that project. Changes to the planner or schema need coordinated releases.
 
-Run `npm test` for offline checks. Before production rollout, verify with authenticated admin and restricted clerk accounts, and confirm denied access for non-staff.
+Run npm run dev:staff to test the integrated ERP with its local API at http://127.0.0.1:5174. Run npm test for offline checks.

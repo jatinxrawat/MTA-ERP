@@ -89,7 +89,7 @@ export default function StaffInsights({
     setQuery("");
 
     let unavailable;
-    if (import.meta.env.VITE_STAFF_ONLY === "true") {
+    if (import.meta.env.PROD || import.meta.env.VITE_STAFF_ONLY === "true") {
       setBusy(true);
       try {
         const previous = history
@@ -138,7 +138,7 @@ export default function StaffInsights({
         <strong>Smart insights</strong>
         <small>
           {displayDate(date)} ·{" "}
-          {import.meta.env.VITE_STAFF_ONLY === "true"
+          {import.meta.env.PROD || import.meta.env.VITE_STAFF_ONLY === "true"
             ? "Gemini chat"
             : "Local reports"}
         </small>

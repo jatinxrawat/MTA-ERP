@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": null,
+  "outputDirectory": "public",
+  "redirects": [
+    { "source": "/", "destination": "https://mtaerp.vercel.app/admin/login", "permanent": false },
+    { "source": "/admin/:path*", "destination": "https://mtaerp.vercel.app/admin/:path*", "permanent": false },
+    { "source": "/clerk/:path*", "destination": "https://mtaerp.vercel.app/clerk/:path*", "permanent": false },
+    { "source": "/teacher/:path*", "destination": "https://mtaerp.vercel.app/teacher/:path*", "permanent": false },
+    { "source": "/student/:path*", "destination": "https://mtaerp.vercel.app/student/:path*", "permanent": false }
+  ]
+}

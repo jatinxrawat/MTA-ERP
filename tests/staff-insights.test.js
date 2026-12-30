@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { insights } from "../src/shared/services/staffInsights.js";
 import { concepts, localIntent } from "../src/shared/services/staffIntent.js";
-import { createHandler, verifyStaff } from "../api/staff-intent.js";
+import { createHandler, verifyStaff } from "../staff-service/staff-intent.js";
 test("Gemini requires an active admin or clerk account", async () => {
   const env = {
     VITE_FIREBASE_PROJECT_ID: "demo-school",
@@ -35,7 +35,9 @@ test("Gemini requires an active admin or clerk account", async () => {
     };
   };
   const verify = () => verifyStaff("test", env, mock);
-  assert.equal(await verify(), true);
+  const clerkTables = await verify();
+  assert.ok(clerkTables.includes("classes"));
+  assert.ok(!clerkTables.includes("teacherSalarySettings"));
   role = "student";
   assert.equal(await verify(), false);
   role = "admin";
@@ -48,7 +50,7 @@ test("Gemini requires an active admin or clerk account", async () => {
   role = "teacher";
   assert.equal(await verify(), false);
   role = "admin";
-  assert.equal(await verify(), true);
+  assert.ok((await verify()).includes("teacherSalarySettings"));
   assert.equal(reads, 5);
 });
 const date = "2026-12-30";
@@ -136,7 +138,7 @@ test("endpoint gates access and only transmits fixed vocabulary", async (t) => {
   let allowed = false,
     calls = 0;
   const handler = createHandler(
-    async () => allowed,
+    async () => allowed && ["feePayments"],
     async (url, options) => {
       calls++;
       assert.doesNotMatch(options.body, /Private/);
@@ -166,6 +168,13 @@ test("endpoint gates access and only transmits fixed vocabulary", async (t) => {
   process.env.VITE_STAFF_ONLY = "true";
   assert.equal(await handler(req, res), 403);
   allowed = true;
+  assert.equal(
+    await handler(
+      { ...req, body: { ...req.body, tables: ["teacherSalarySettings"] } },
+      res,
+    ),
+    403,
+  );
   assert.equal(
     await handler(
       {

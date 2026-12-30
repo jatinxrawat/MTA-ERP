@@ -1,4 +1,5 @@
 import { queryPrompt } from "../src/shared/services/queryPlanner.js";
+import { permittedTables } from "../src/shared/services/schoolSchema.js";
 
 export async function verifyStaff(token, env = process.env, request = fetch) {
   const { VITE_FIREBASE_API_KEY: key, VITE_FIREBASE_PROJECT_ID: project } = env;
@@ -23,7 +24,7 @@ export async function verifyStaff(token, env = process.env, request = fetch) {
       encodeURIComponent(project) +
       "/databases/(default)/documents/users/" +
       encodeURIComponent(uid) +
-      "?mask.fieldPaths=role&mask.fieldPaths=status&mask.fieldPaths=accountStatus",
+      "?mask.fieldPaths=role&mask.fieldPaths=status&mask.fieldPaths=accountStatus&mask.fieldPaths=permissions",
     {
       headers: { Authorization: "Bearer " + token },
       signal: AbortSignal.timeout(4000),
@@ -31,14 +32,23 @@ export async function verifyStaff(token, env = process.env, request = fetch) {
   );
   if (!result.ok) return false;
   const user = (await result.json()).fields;
-  return (
-    user?.status?.stringValue === "Active" &&
-    !["Disabled", "Inactive"].includes(user.accountStatus?.stringValue) &&
-    ["admin", "clerk"].includes(user.role?.stringValue)
+  const role = user?.role?.stringValue;
+  if (
+    user?.status?.stringValue !== "Active" ||
+    ["Disabled", "Inactive"].includes(user.accountStatus?.stringValue) ||
+    !["admin", "clerk"].includes(role)
+  )
+    return false;
+  const permissions = new Set(
+    (user.permissions?.arrayValue?.values || []).map((p) => p.stringValue),
+  );
+  return permittedTables(role === "admin", (permission) =>
+    permissions.has(permission),
   );
 }
 export function createHandler(verify, request, env = process.env) {
   return async (req, res) => {
+    res.setHeader?.("Cache-Control", "private, no-store");
     const key = env.GEMINI_API_KEY;
     if (env.VITE_STAFF_ONLY !== "true" || !key) return res.status(404).end();
     if (req.method !== "POST") return res.status(405).end();
@@ -47,7 +57,9 @@ export function createHandler(verify, request, env = process.env) {
     const prompt = queryPrompt(req.body);
     if (!prompt) return res.status(400).end();
     try {
-      if (!(await verify(token))) return res.status(403).end();
+      const allowed = await verify(token);
+      if (!allowed || !req.body.tables.every((name) => allowed.includes(name)))
+        return res.status(403).end();
     } catch {
       return res.status(504).end();
     }

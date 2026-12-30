@@ -1,7 +1,7 @@
 import { createServer } from "vite";
 import { readFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
-import { createHandler, verifyStaff } from "../api/staff-intent.js";
+import { createHandler, verifyStaff } from "../staff-service/staff-intent.js";
 
 process.env.VITE_STAFF_ONLY = "true";
 const app = await createServer({
