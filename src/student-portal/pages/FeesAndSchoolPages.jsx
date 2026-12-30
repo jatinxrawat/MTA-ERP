@@ -296,7 +296,7 @@ export function StudentFeesPage({ workspace, initialTab = "Overview" }) {
 }
 
 export function StudentNoticesPage({ workspace }) {
-  const { notices } = workspace;
+  const { notices = [] } = workspace;
   const [category, setCategory] = useState("");
   const categories = [...new Set(notices.map((n) => n.category).filter(Boolean))];
   const filtered = notices.filter((n) => !category || n.category === category);
@@ -304,28 +304,30 @@ export function StudentNoticesPage({ workspace }) {
   return (
     <>
       <PageHeader
-        title="School Notices & Announcements"
-        subtitle="Official circulars applicable to your class and student group."
+        title="Notices"
+        subtitle="Official circulars and announcements from Admin, Clerk, and Teachers."
       />
-      <Panel title="Announcements">
+      <Panel title="School Notices & Announcements">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
-          <div className="actions" style={{ flexWrap: "wrap" }}>
-            <Button
-              kind={!category ? "primary" : undefined}
-              onClick={() => setCategory("")}
-            >
-              All
-            </Button>
-            {categories.map((cat) => (
+          {categories.length > 0 && (
+            <div className="actions" style={{ flexWrap: "wrap" }}>
               <Button
-                key={cat}
-                kind={category === cat ? "primary" : undefined}
-                onClick={() => setCategory(cat)}
+                kind={!category ? "primary" : undefined}
+                onClick={() => setCategory("")}
               >
-                {cat}
+                All
               </Button>
-            ))}
-          </div>
+              {categories.map((cat) => (
+                <Button
+                  key={cat}
+                  kind={category === cat ? "primary" : undefined}
+                  onClick={() => setCategory(cat)}
+                >
+                  {cat}
+                </Button>
+              ))}
+            </div>
+          )}
 
           {filtered.map((n) => (
             <div
@@ -350,7 +352,7 @@ export function StudentNoticesPage({ workspace }) {
             </div>
           ))}
           {!filtered.length && (
-            <EmptyState title="No student notices" detail="Published circulars appear here." />
+            <EmptyState title="No school notices" detail="Published circulars from Admin, Clerk, and Teachers appear here." />
           )}
         </div>
       </Panel>
@@ -711,17 +713,22 @@ export function NotificationsPage({ workspace }) {
         title="Notifications"
         subtitle={`${notifications.filter((n) => !n.read).length} unread alert(s)`}
         action={
-          !isPreview && (
-            <Button
-              icon={CheckCheck}
-              onClick={async () => {
-                await markAllStudentNotificationsRead(notifications.map((n) => n.id));
-                notify("All notifications marked as read");
-              }}
-            >
-              Mark all read
-            </Button>
-          )
+          <div className="actions" style={{ flexWrap: "wrap" }}>
+            <Link to="/student/notices" className="btn">
+              <Bell size={15} /> View Notices
+            </Link>
+            {!isPreview && (
+              <Button
+                icon={CheckCheck}
+                onClick={async () => {
+                  await markAllStudentNotificationsRead(notifications.map((n) => n.id));
+                  notify("All notifications marked as read");
+                }}
+              >
+                Mark all read
+              </Button>
+            )}
+          </div>
         }
       />
 

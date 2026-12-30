@@ -31,6 +31,7 @@ export function StudentLayout({ workspace, children }) {
     actor,
     isPreview,
     student,
+    studentClass,
     academicSessions,
     activeSessionId,
     setSessionId,
@@ -151,17 +152,23 @@ export function StudentLayout({ workspace, children }) {
             >
               MTA Student
             </Link>
-            <select
-              aria-label="Academic session"
-              value={activeSessionId}
-              onChange={(e) => setSessionId(e.target.value)}
-            >
-              {academicSessions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  Session {s.name}
-                </option>
-              ))}
-            </select>
+            <span className="student-header-title">
+              Student Portal
+              {studentClass?.name ? <small>· {studentClass.name}</small> : null}
+            </span>
+            {academicSessions?.length > 0 && (
+              <select
+                aria-label="Academic session"
+                value={activeSessionId}
+                onChange={(e) => setSessionId(e.target.value)}
+              >
+                {academicSessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    Session {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="student-top-right">
@@ -177,7 +184,7 @@ export function StudentLayout({ workspace, children }) {
             </Link>
             <Link
               to="/student/profile"
-              style={{ display: "inline-flex", alignItems: "center", gap: 8 }}
+              className="student-profile-chip"
               title="My Profile"
             >
               <StudentAvatar
@@ -186,6 +193,10 @@ export function StudentLayout({ workspace, children }) {
                 photo={student.photo}
                 photoId={student.photoId}
               />
+              <span className="student-profile-meta">
+                <strong>{student.name?.split(" ")[0] || "Student"}</strong>
+                <small>{studentClass?.name || "My Profile"}</small>
+              </span>
             </Link>
           </div>
         </header>

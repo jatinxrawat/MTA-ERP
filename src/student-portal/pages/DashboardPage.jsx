@@ -82,6 +82,97 @@ export default function StudentDashboard({ workspace }) {
 
       <WhatsAppJoinBanner db={workspace} audience="student" />
 
+      {/* Top Row: Notices (Admin/Clerk/Teacher + Class Announcements, up to 3) + Recent Alerts */}
+      {(() => {
+        const combinedNotices = [
+          ...notices.map((n) => ({
+            id: `n-${n.id}`,
+            title: n.title,
+            category: n.category || "Notice",
+            priority: n.priority,
+            date: n.date || n.publishedAt || "",
+            sender: n.sender || "",
+          })),
+          ...(workspace.announcements || []).map((p) => ({
+            id: `a-${p.id}`,
+            title: p.title,
+            category: "Class Post",
+            priority: "Normal",
+            date: p.publishedDate || "",
+            sender: p.teacherName || "",
+          })),
+        ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+        return (
+          <div className="student-two-col">
+            <Panel
+              title="Notices"
+              action={<Link className="text-btn" to="/student/notices">View all</Link>}
+            >
+              <div className="padded" style={{ display: "grid", gap: 10 }}>
+                {combinedNotices.slice(0, 3).map((n) => (
+                  <div
+                    key={n.id}
+                    style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}
+                  >
+                    <div className="actions between" style={{ gap: 8 }}>
+                      <strong>{n.title}</strong>
+                      {n.priority && n.priority !== "Normal" && (
+                        <StatusBadge status={n.priority} />
+                      )}
+                    </div>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {n.category} · {displayDate(n.date)}
+                      {n.sender ? ` · ${n.sender}` : ""}
+                    </div>
+                  </div>
+                ))}
+                {!combinedNotices.length && (
+                  <p className="muted" style={{ margin: 0 }}>
+                    No school notices yet.
+                  </p>
+                )}
+              </div>
+            </Panel>
+
+            <Panel
+              title="Recent Alerts"
+              action={<Link className="text-btn" to="/student/notifications">View all</Link>}
+            >
+              <div className="padded" style={{ display: "grid", gap: 8 }}>
+                {notifications.slice(0, 4).map((nf) => (
+                  <Link
+                    key={nf.id}
+                    to={nf.link || "/student/notifications"}
+                    style={{
+                      borderBottom: "1px solid var(--border)",
+                      paddingBottom: 8,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: 13 }}>{nf.title}</strong>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        {nf.category} · {displayDate(nf.date)}
+                      </div>
+                    </div>
+                    {!nf.read && <StatusBadge status="Unread" />}
+                  </Link>
+                ))}
+                {!notifications.length && (
+                  <p className="muted" style={{ margin: 0 }}>
+                    You are all caught up — no fee reminders or alerts.
+                  </p>
+                )}
+              </div>
+            </Panel>
+          </div>
+        );
+      })()}
+
       {workspace.announcements.length > 0 && (
         <Panel title="Class announcements">
           <div className="padded" style={{ display: "grid", gap: 16, overflowWrap: "anywhere" }}>
@@ -291,29 +382,6 @@ export default function StudentDashboard({ workspace }) {
           </div>
         </Panel>
 
-        <Panel
-          title="Notices & Recent Alerts"
-          action={<Link className="text-btn" to="/student/notifications">Inbox</Link>}
-        >
-          <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {notices.slice(0, 3).map((n) => (
-              <div
-                key={n.id}
-                style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}
-              >
-                <strong>{n.title}</strong>
-                <div className="muted" style={{ fontSize: 12 }}>
-                  {n.category} · {displayDate(n.date || n.publishedAt)}
-                </div>
-              </div>
-            ))}
-            {notifications.slice(0, 2).map((nf) => (
-              <Link key={nf.id} to={nf.link || "/student/notifications"} className="muted" style={{ fontSize: 12 }}>
-                • {nf.title}
-              </Link>
-            ))}
-          </div>
-        </Panel>
       </div>
     </>
   );
