@@ -34,8 +34,33 @@ import {
 
 function StudentWorkspaceRoutes() {
   const workspace = useStudentWorkspace();
+  const { logout } = useAuth();
   if (workspace.error) {
-    return <Navigate to="/student/login" replace />;
+    return (
+      <div
+        style={{
+          minHeight: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          padding: 24,
+          textAlign: "center",
+          background: "var(--bg)",
+          color: "var(--text)",
+        }}
+      >
+        <div style={{ display: "grid", gap: 12, maxWidth: 360 }}>
+          <h2 style={{ margin: 0 }}>Session unavailable</h2>
+          <p className="muted" style={{ margin: 0 }}>{workspace.error}</p>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => logout()}
+          >
+            Sign in again
+          </button>
+        </div>
+      </div>
+    );
   }
   return (
     <StudentLayout workspace={workspace}>
