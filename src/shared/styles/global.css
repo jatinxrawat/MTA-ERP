@@ -2425,10 +2425,11 @@ select {
   .dialog.admin-mobile-nav .dialog-body,
   .dialog.clerk-mobile-nav .dialog-body {
     padding: 0;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .nav-dialog .dialog-head {
@@ -2436,8 +2437,11 @@ select {
     border-color: #394962;
   }
   .nav-dialog .side-inner {
-    padding-top: 18px;
-    height: auto;
+    padding: 16px 14px calc(32px + env(safe-area-inset-bottom, 0px)) !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    overscroll-behavior: auto !important;
   }
   .nav-dialog .side-foot {
     padding-top: 18px;
