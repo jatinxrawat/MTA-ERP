@@ -21,9 +21,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Printer,
+  Trash2,
 } from "lucide-react";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   PageHeader,
   Panel,
@@ -32,6 +34,8 @@ import {
   Field,
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
+import { audit, transaction } from "../../shared/database/database.js";
+import { sessionFor } from "../../shared/services/authService.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
   downloadPdfDocument,
@@ -577,6 +581,16 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           {page === "teacher-allocation" && (
             <Button onClick={() => setDialog("batch")}>Bulk assign</Button>
           )}
+          {page === "notices" &&
+            basePrefix === "/admin/" &&
+            (db.notices || []).length > 0 && (
+              <Button
+                icon={Trash2}
+                onClick={() => setDialog("clearNotices")}
+              >
+                Clear all
+              </Button>
+            )}
         </div>
         <div className="table-caption">
           <span>
@@ -914,6 +928,37 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
               : undefined
           }
         />
+      )}
+      {dialog === "clearNotices" && (
+        <ConfirmDialog
+          title="Clear all notices"
+          label="Yes, clear all"
+          onClose={() => setDialog("")}
+          onConfirm={async () => {
+            try {
+              const count = await transaction((draft) => {
+                const actor = sessionFor(draft);
+                if (!actor || (actor.actingRole || actor.role) !== "admin") {
+                  throw Error("Only Admin can clear all notices.");
+                }
+                const n = (draft.notices || []).length;
+                draft.notices = [];
+                audit(draft, actor, "Cleared all notices", `${n} notice(s) removed`);
+                return n;
+              });
+              notify(`Cleared ${count} notice(s)`);
+              setDialog("");
+            } catch (err) {
+              notify(err?.message || "Could not clear notices.", true);
+            }
+          }}
+        >
+          <p>
+            Are you sure you want to permanently clear all{" "}
+            <strong>{(db.notices || []).length}</strong> notice(s)? This will
+            remove them across Admin, Clerk, Teacher, and Student portals.
+          </p>
+        </ConfirmDialog>
       )}
     </>
   );
