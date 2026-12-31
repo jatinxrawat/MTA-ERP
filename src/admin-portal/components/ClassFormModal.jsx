@@ -3,6 +3,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { DEFAULT_SECTIONS } from "../../shared/database/defaults.js";
 import { saveRecord } from "../../shared/services/adminService.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
+import "./ClassFormModal.css";
 
 function normalizeClassName(val) {
   return String(val || "")
