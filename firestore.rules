@@ -131,7 +131,7 @@ service cloud.firestore {
       allow write: if admin() || (active() && user().role == 'clerk');
     }
     match /leaveTypes/{id} {
-      allow read: if teacher();
+      allow read: if active();
     }
     function validWhatsAppUrl(v) {
       return v is string && (v == '' || v.matches('https://chat\\.whatsapp\\.com/.+') || v.matches('https://wa\\.me/.+') || v.matches('https://(www\\.)?whatsapp\\.com/.+'));
@@ -215,6 +215,7 @@ service cloud.firestore {
       allow write : if key in ['academicSessions', 'clerks', 'subjects', 'classes', 'sections', 'teacherAssignments', 'studentEnrollments', 'attendance', 'attendanceCorrectionRequests', 'timetables', 'homework', 'homeworkSubmissions', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'syllabusProgress', 'gradingSchemes', 'assessmentComponents', 'examinations', 'examinationClasses', 'examinationSubjects', 'examinationResponsibilities', 'examinationStudentRoster', 'studentMarks', 'marksSubmissions', 'marksCorrectionRequests', 'marksRevisionHistory', 'examinationResults', 'resultVersions', 'teacherRemarks', 'academicEvents', 'notices', 'noticeAcknowledgements', 'tasks', 'taskSubmissions', 'taskReviews', 'taskActivity', 'staffAttendance', 'staffAttendanceCorrectionRequests', 'leaveTypes', 'leaveBalances', 'leaveApplications', 'leaveApprovals', 'guardianRelationships', 'messageTemplates', 'conversations', 'messages', 'parentTeacherMeetings', 'teacherReviews', 'lessonPlans', 'notifications', 'activity', 'admissionEnquiries', 'admissionApplications', 'feeCategories', 'feeStructures', 'feeStructureVersions', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'paymentAllocations', 'feeReceipts', 'feeReceiptCancellationRequests', 'feeConcessionRequests', 'feeConcessions', 'feeRefundRequests', 'feeAdjustments', 'certificateTemplates', 'certificateRecords', 'studentDocuments', 'examSchedules', 'idCardHistory', 'approvalRequests', 'assignmentSubmissions', 'assignmentSubmissionVersions', 'submissionAttachments', 'assignmentEvaluations', 'learningResources', 'resourceBookmarks', 'studentProfileCorrectionRequests', 'studentDocumentRequests'] && (admin());
       allow read : if key in ['academicSessions', 'classes', 'sections', 'subjects', 'gradingSchemes', 'notices', 'academicEvents'] && (active() && passwordSetupComplete());
       allow read : if key in ['notices', 'academicEvents', 'syllabi', 'syllabusChapters', 'syllabusTopics', 'approvalRequests', 'leaveApplications', 'leaveTypes', 'attendance', 'teachers'] && (active() && user().role == 'clerk');
+      allow update : if key in ['leaveApplications'] && (active() && user().role == 'clerk');
       allow read : if key in ['studentEnrollments', 'guardianRelationships', 'studentFeeAssessments', 'feeInstalments', 'feePayments', 'feeReceipts', 'paymentAllocations', 'assignmentEvaluations', 'resourceBookmarks', 'certificateRecords', 'studentDocumentRequests', 'studentProfileCorrectionRequests', 'assignmentSubmissionVersions', 'submissionAttachments', 'homeworkSubmissions', 'notifications'] && (own(resource.data));
       allow create : if key in ['notifications'] && (own(request.resource.data));
       allow update : if key in ['notifications'] && (own(resource.data) && own(request.resource.data));

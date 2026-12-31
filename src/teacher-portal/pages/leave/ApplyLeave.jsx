@@ -17,6 +17,7 @@ import {
 import { displayDate, formatMonthYear, today } from "../../../shared/utils/dates.js";
 import { monthlyPaidLeave } from "../../../shared/services/teacherPayroll.js";
 import { uploadFiles } from "../../../shared/services/fileService.js";
+import { DEFAULT_LEAVE_TYPES } from "../../../shared/database/defaults.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
 import {
   calculateRequestedDays,
@@ -35,11 +36,22 @@ export default function ApplyLeave() {
     (a) => a.id === draftId && a.status === "Draft",
   );
 
+  const leaveTypes = (db.leaveTypes || []).length
+    ? db.leaveTypes
+    : DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }));
+  const [formId] = useState(() =>
+    existingDraft?.id ||
+    (typeof crypto !== "undefined" && crypto.randomUUID
+      ? `lv-${crypto.randomUUID().slice(0, 12)}`
+      : `lv-${Date.now()}`),
+  );
+
   const [form, setForm] = useState(() =>
     existingDraft
       ? { ...existingDraft }
       : {
-          leaveTypeId: db.leaveTypes?.[0]?.id || "lt-cl",
+          id: formId,
+          leaveTypeId: leaveTypes[0]?.id || "lt-cl",
           startDate: today(),
           endDate: today(),
           halfDay: false,
@@ -56,9 +68,7 @@ export default function ApplyLeave() {
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const leaveType = (db.leaveTypes || []).find(
-    (lt) => lt.id === form.leaveTypeId,
-  );
+  const leaveType = leaveTypes.find((lt) => lt.id === form.leaveTypeId);
   const balances = computeLeaveBalances(db);
   const paid = monthlyPaidLeave(db);
   const typeBalance = balances.find((b) => b.leaveType.id === form.leaveTypeId);
@@ -152,7 +162,7 @@ export default function ApplyLeave() {
                     halfDay: false,
                   }))
                 }
-                options={(db.leaveTypes || []).map((lt) => [lt.id, lt.name])}
+                options={leaveTypes.map((lt) => [lt.id, lt.name])}
               />
             </Field>
             <Field label="Leave type balance (academic session)">
@@ -319,6 +329,8 @@ export default function ApplyLeave() {
                   try {
                     const files = await uploadFiles(selected, {
                       folder: "mta-erp/leave",
+                      kind: "leaveApplications",
+                      recordId: form.id || formId,
                     });
                     setForm((f) => ({
                       ...f,

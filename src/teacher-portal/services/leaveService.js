@@ -1,6 +1,13 @@
 import { change, logActivity } from "./store.js";
+import { DEFAULT_LEAVE_TYPES } from "../../shared/database/defaults.js";
 import { dayOffset, isDate, weekday, schoolWorkingDay } from "../../shared/utils/dates.js";
 import { classInfo } from "../utils/records.js";
+
+function resolvedLeaveTypes(db) {
+  return Array.isArray(db?.leaveTypes) && db.leaveTypes.length
+    ? db.leaveTypes
+    : DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }));
+}
 
 const ACTIVE_LEAVE_STATES = [
   "Submitted",
@@ -62,7 +69,7 @@ export function findAffectedPeriods(db, startDate, endDate) {
 
 export function computeLeaveBalances(db) {
   const apps = db.leaveApplications || [];
-  return (db.leaveTypes || []).map((lt) => {
+  return resolvedLeaveTypes(db).map((lt) => {
     const bal = (db.leaveBalances || []).find((b) => b.leaveTypeId === lt.id);
     const allocated = bal?.allocated ?? lt.annualEntitlement ?? 0;
     const used = apps
@@ -96,13 +103,14 @@ export const leaveService = {
         throw Error("Teachers cannot approve or reject their own leave.");
       }
 
-      const old = (db.leaveApplications || []).find((a) => a.id === input.id);
-      if (input.id && !old) throw Error("Leave application not found.");
+      const old = input.id
+        ? (db.leaveApplications || []).find((a) => a.id === input.id)
+        : null;
       if (old && old.status !== "Draft") {
         throw Error("Only draft leave applications can be edited.");
       }
 
-      const leaveType = (db.leaveTypes || []).find(
+      const leaveType = resolvedLeaveTypes(db).find(
         (lt) => lt.id === input.leaveTypeId,
       );
       if (!leaveType) throw Error("Select a valid leave type.");
@@ -166,7 +174,7 @@ export const leaveService = {
 
       const now = new Date().toISOString();
       const record = {
-        id: old?.id || "leave-" + crypto.randomUUID(),
+        id: old?.id || input.id || "leave-" + crypto.randomUUID(),
         teacherId: db.teachers[0].id,
         academicSessionId: db.sessionId,
         sessionId: db.sessionId,

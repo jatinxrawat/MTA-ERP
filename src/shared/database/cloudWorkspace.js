@@ -10,6 +10,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { readEnv } from "../utils/env.js";
+import { DEFAULT_LEAVE_TYPES } from "./defaults.js";
 import {
   getFirebaseAuth,
   getFirestoreDb,
@@ -370,10 +371,17 @@ async function open(uid, version) {
         watch(
           collection(db, key),
           (snap) => {
-            data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+            const rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+            data[key] =
+              key === "leaveTypes" && !rows.length
+                ? DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }))
+                : rows;
           },
           () => {
-            data[key] = [];
+            data[key] =
+              key === "leaveTypes"
+                ? DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }))
+                : [];
           },
         );
       }
@@ -396,9 +404,14 @@ async function open(uid, version) {
       watch(
         collection(db, "leaveTypes"),
         (snap) => {
-          data.leaveTypes = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          const rows = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          data.leaveTypes = rows.length
+            ? rows
+            : DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }));
         },
-        () => { data.leaveTypes = []; },
+        () => {
+          data.leaveTypes = DEFAULT_LEAVE_TYPES.map((t) => ({ ...t }));
+        },
       );
       rows("payrollRecords", where("teacherId","==",id), where("status","==","Published"));
       for (const key of academic) rows(key);
