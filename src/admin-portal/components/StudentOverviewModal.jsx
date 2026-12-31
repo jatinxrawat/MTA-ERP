@@ -927,37 +927,65 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
                   </div>
                 </div>
               )}
-              {marks.length > 0 && (
-                <div>
-                  <strong style={{ display: "block", marginBottom: 6 }}>Subject-wise Marks</strong>
-                  <div className="table-wrap">
-                    <table className="admin-table">
-                      <thead>
-                        <tr>
-                          <th>Exam</th>
-                          <th>Subject</th>
-                          <th>Scores</th>
-                          <th>Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {marks.map((m) => {
-                          const exam = (db.examinations || []).find((e) => e.id === m.examId);
-                          const subj = (db.subjects || []).find((s) => s.id === m.subjectId);
-                          return (
-                            <tr key={m.id}>
-                              <td>{exam?.name || m.examId}</td>
-                              <td>{subj?.name || m.subjectId}</td>
-                              <td>{m.scores ? Object.values(m.scores).join(" / ") : "—"}</td>
-                              <td><StatusBadge status={m.examStatus || "Present"} /></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+              {marks.length > 0 && (() => {
+                const grouped = new Map();
+                marks.forEach((m) => {
+                  const exam = (db.examinations || []).find((e) => e.id === m.examId);
+                  const cid = m.classId || exam?.classId || student.classId || "unknown";
+                  const clsObj = (db.classes || []).find((c) => c.id === cid);
+                  const secObj = clsObj ? (db.sections || []).find((s) => s.id === clsObj.sectionId) : null;
+                  const label = clsObj
+                    ? `${clsObj.name}${secObj?.name ? ` · ${secObj.name}` : ""}`
+                    : "Unassigned Class";
+                  if (!grouped.has(label)) grouped.set(label, []);
+                  grouped.get(label).push({ m, exam });
+                });
+                return (
+                  <div style={{ display: "grid", gap: 12 }}>
+                    <strong style={{ display: "block" }}>Class-wise Subject Marks</strong>
+                    {[...grouped.entries()].map(([clsTitle, rows]) => (
+                      <div key={clsTitle} style={{ display: "grid", gap: 6 }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--brand, #1d4ed8)" }}>
+                          {clsTitle}
+                        </div>
+                        <div className="table-wrap">
+                          <table className="admin-table">
+                            <thead>
+                              <tr>
+                                <th>Exam</th>
+                                <th>Subject</th>
+                                <th>Marks / Scores</th>
+                                <th>Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {rows.map(({ m, exam }) => {
+                                const subj = (db.subjects || []).find((s) => s.id === m.subjectId);
+                                const scoreText =
+                                  m.absent || m.examStatus === "Absent"
+                                    ? "Absent"
+                                    : m.totalMarks != null
+                                      ? `${m.totalMarks}${m.maxMarks != null ? ` / ${m.maxMarks}` : ""}`
+                                      : m.scores
+                                        ? Object.values(m.scores).join(" / ")
+                                        : "—";
+                                return (
+                                  <tr key={m.id}>
+                                    <td>{exam?.name || m.examId}</td>
+                                    <td>{subj?.name || m.subjectId}</td>
+                                    <td>{scoreText}</td>
+                                    <td><StatusBadge status={m.absent ? "Absent" : m.examStatus || "Present"} /></td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                </div>
-              )}
+                );
+              })()}
               {!results.length && !marks.length && (
                 <p className="muted" style={{ margin: 0 }}>No marks or examination results recorded yet.</p>
               )}

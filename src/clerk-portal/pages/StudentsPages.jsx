@@ -99,8 +99,6 @@ export function StudentDirectoryPage({ workspace }) {
         };
       })
       .filter(({ student, feeAccount, accountState }) => {
-        if (sessionId && student.sessionId && student.sessionId !== sessionId)
-          return false;
         if (classFilter && student.classId !== classFilter) return false;
         if (statusFilter && student.status !== statusFilter) return false;
         if (accountStatusFilter && accountState.status !== accountStatusFilter)
@@ -1300,35 +1298,59 @@ export function StudentProfilePage({ workspace }) {
         </Panel>
       )}
 
-      {tab === "Academics" && (
-        <Panel title="Examination Marks Recorded">
-          <div className="padded" style={{ display: "grid", gap: 8 }}>
-            {marks.map((m) => {
-              const ex = db.examinations.find((e) => e.id === m.examId);
-              const sub = db.subjects.find((s) => s.id === m.subjectId);
-              return (
-                <div
-                  key={m.id}
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    borderBottom: "1px solid var(--border)",
-                    paddingBottom: 6,
-                  }}
-                >
-                  <span>
-                    {ex?.name || "Exam"} · {sub?.name || "Subject"}
-                  </span>
-                  <strong>
-                    {m.absent ? "Absent" : `${m.totalMarks ?? "—"} / ${m.maxMarks ?? "—"}`}
+      {tab === "Academics" && (() => {
+        const grouped = new Map();
+        marks.forEach((m) => {
+          const ex = (db.examinations || []).find((e) => e.id === m.examId);
+          const cid = m.classId || ex?.classId || student.classId || "unknown";
+          const label = cid === "unknown" ? "Unassigned Class" : classLabel(db, cid);
+          if (!grouped.has(label)) grouped.set(label, []);
+          grouped.get(label).push({ m, ex });
+        });
+        return (
+          <Panel title="Class-wise Examination Marks">
+            <div className="padded" style={{ display: "grid", gap: 14 }}>
+              {[...grouped.entries()].map(([clsTitle, rows]) => (
+                <div key={clsTitle} style={{ display: "grid", gap: 8 }}>
+                  <strong style={{ fontSize: 13.5, color: "var(--brand, #1d4ed8)" }}>
+                    {clsTitle}
                   </strong>
+                  {rows.map(({ m, ex }) => {
+                    const sub = (db.subjects || []).find((s) => s.id === m.subjectId);
+                    const scoreText =
+                      m.absent || m.examStatus === "Absent"
+                        ? "Absent"
+                        : m.totalMarks != null
+                          ? `${m.totalMarks}${m.maxMarks != null ? ` / ${m.maxMarks}` : ""}`
+                          : m.scores
+                            ? Object.values(m.scores).join(" / ")
+                            : "—";
+                    return (
+                      <div
+                        key={m.id}
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                          borderBottom: "1px solid var(--border)",
+                          paddingBottom: 6,
+                          gap: 8,
+                        }}
+                      >
+                        <span>
+                          {ex?.name || "Exam"} · {sub?.name || "Subject"}
+                        </span>
+                        <strong>{scoreText}</strong>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-            {!marks.length && <p className="muted">No marks entered yet.</p>}
-          </div>
-        </Panel>
-      )}
+              ))}
+              {!marks.length && <p className="muted">No marks entered yet.</p>}
+            </div>
+          </Panel>
+        );
+      })()}
 
       {editing && (
         <Modal title="Edit Student Profile" onClose={() => setEditing(false)}>

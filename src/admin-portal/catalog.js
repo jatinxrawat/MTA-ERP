@@ -479,11 +479,11 @@ const studentContact = [
 ];
 export const registration = {
   teachers: [
-    ["Personal information", [...identity, ...contact]],
+    ["Personal information", [...basicIdentity, ...basicContact]],
     [
       "Professional information",
       [
-        ...employment,
+        ...basicEmployment,
         f("monthlySalary", "Monthly salary", "number", true),
         f(
           "paidLeaveAllowance",
