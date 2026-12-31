@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
+import { StudentOverviewModal } from "../../admin-portal/components/StudentOverviewModal.jsx";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
@@ -12,6 +13,7 @@ import LessonPlanner from "../../shared/components/LessonPlanner.jsx";
 import StudentFeeTracker from "../../shared/components/StudentFeeTracker.jsx";
 import ClassTimetableBuilder from "../../shared/components/ClassTimetableBuilder.jsx";
 import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
+import ArchivedStudentsPanel from "../../shared/components/ArchivedStudentsPanel.jsx";
 import ClerkDashboard from "../pages/Dashboard.jsx";
 import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
@@ -101,6 +103,25 @@ function ClerkRegisterStudentRoute({ workspace }) {
   );
 }
 
+function ClerkStudentOverviewRoute({ workspace }) {
+  const { studentId } = useParams();
+  const navigate = useNavigate();
+  const student = (workspace.db?.students || []).find((s) => s.id === studentId);
+  if (!student) {
+    return <Navigate to="/clerk/students" replace />;
+  }
+  return (
+    <>
+      <StudentDirectoryPage workspace={workspace} />
+      <StudentOverviewModal
+        db={workspace.db}
+        student={student}
+        onClose={() => navigate("/clerk/students")}
+      />
+    </>
+  );
+}
+
 function ClerkWorkspaceRoutes() {
   const workspace = useClerkWorkspace();
   const guard = (perm, element) => (
@@ -118,8 +139,9 @@ function ClerkWorkspaceRoutes() {
 
         {/* Students & Guardians */}
         <Route path="students" element={guard("students.view", <StudentDirectoryPage workspace={workspace} />)} />
+        <Route path="students/archived" element={guard("students.view", <ArchivedStudentsPanel db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="students/register" element={guard("students.create", <ClerkRegisterStudentRoute workspace={workspace} />)} />
-        <Route path="students/:studentId" element={guard("students.view", <StudentProfilePage workspace={workspace} />)} />
+        <Route path="students/:studentId" element={guard("students.view", <ClerkStudentOverviewRoute workspace={workspace} />)} />
         <Route path="admissions" element={guard("students.create", <AdmissionsPage workspace={workspace} />)} />
         <Route path="parents" element={guard("guardians.view", <ParentDirectoryPage workspace={workspace} />)} />
         <Route path="documents" element={guard("documents.manage", <DocumentsPage workspace={workspace} />)} />

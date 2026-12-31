@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  Archive,
   ListChecks,
   Users,
   GraduationCap,
@@ -50,6 +51,7 @@ export const groups = [
       ["teachers", "Teachers", GraduationCap],
       ["clerks", "Clerks", BriefcaseBusiness],
       ["students", "Students", Contact],
+      ["archived-students", "Archived students", Archive],
       ["student-fees", "Student fees", IndianRupee],
     ],
   ],

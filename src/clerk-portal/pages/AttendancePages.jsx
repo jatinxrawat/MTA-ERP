@@ -7,6 +7,7 @@ import {
   Modal,
   PageHeader,
   Panel,
+  SearchBar,
   StatusBadge,
   Tabs,
 } from "../../shared/components/ui/index.jsx";
@@ -25,6 +26,7 @@ export function StudentAttendanceViewPage({ workspace }) {
   const { notify } = useToast();
   const [classId, setClassId] = useState(db.classes?.[0]?.id || "");
   const [dateFilter, setDateFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [editTarget, setEditTarget] = useState(null);
   const [correctedStatus, setCorrectedStatus] = useState("Present");
   const [reason, setReason] = useState("");
@@ -44,12 +46,22 @@ export function StudentAttendanceViewPage({ workspace }) {
   const selectedReg = registers[0] || null;
   const markEntries = useMemo(() => {
     if (!selectedReg) return [];
-    return Object.entries(selectedReg.marks || {}).map(([studentId, status]) => ({
-      studentId,
-      status,
-      student: db.students.find((s) => s.id === studentId),
-    }));
-  }, [selectedReg, db.students]);
+    const q = search.trim().toLowerCase();
+    return Object.entries(selectedReg.marks || {})
+      .map(([studentId, status]) => ({
+        studentId,
+        status,
+        student: db.students.find((s) => s.id === studentId),
+      }))
+      .filter(
+        ({ student, studentId, status }) =>
+          !q ||
+          [student?.name, student?.admission, student?.studentId, studentId, status]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      );
+  }, [selectedReg, db.students, search]);
 
   return (
     <>
@@ -76,6 +88,13 @@ export function StudentAttendanceViewPage({ workspace }) {
                     <option key={a.id} value={a.date}>{displayDate(a.date)}</option>
                   ))}
               </select>
+            </Field>
+            <Field label="Search Student">
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                placeholder="Search student name, admission no. or status"
+              />
             </Field>
           </div>
 

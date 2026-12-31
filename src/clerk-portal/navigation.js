@@ -1,5 +1,6 @@
 import {
   Activity,
+  Archive,
   Award,
   BarChart3,
   Bell,
@@ -47,6 +48,7 @@ export const CLERK_NAV_GROUPS = [
     group: "Students & Admissions",
     items: [
       { path: "students", label: "All Students", icon: Users, perm: "students.view" },
+      { path: "students/archived", label: "Archived Students", icon: Archive, perm: "students.view" },
       { path: "students/register", label: "Register Student", icon: UserPlus, perm: "students.create" },
       { path: "admissions", label: "Admissions & Enquiries", icon: BookOpenCheck, perm: "students.create" },
       { path: "parents", label: "Parent Directory", icon: Contact, perm: "guardians.view" },

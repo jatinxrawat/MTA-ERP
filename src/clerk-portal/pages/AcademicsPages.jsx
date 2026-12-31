@@ -1039,12 +1039,23 @@ export function ClerkMarksMonitoringPage({ workspace }) {
   const { notify } = useToast();
   const exams = listAdminExaminations(db, { sessionId }).map((r) => r.exam);
   const [examId, setExamId] = useState(exams[0]?.id || "");
+  const [search, setSearch] = useState("");
   const [editingRespId, setEditingRespId] = useState("");
 
   const items = useMemo(
     () => listMonitoringResponsibilities(db, { sessionId, examId }),
     [db, sessionId, examId],
   );
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((it) =>
+      [it.exam?.name, it.classLabel, it.subject?.name, it.teacher?.name, it.responsibility?.status]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [items, search]);
 
   const editContext = useMemo(() => {
     if (!editingRespId) return null;
@@ -1075,16 +1086,25 @@ export function ClerkMarksMonitoringPage({ workspace }) {
       />
       <Panel title="Teacher Marks Responsibilities">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
-          <Field label="Examination Filter">
-            <select value={examId} onChange={(e) => setExamId(e.target.value)}>
-              <option value="">All session examinations</option>
-              {exams.map((ex) => (
-                <option key={ex.id} value={ex.id}>{ex.name}</option>
-              ))}
-            </select>
-          </Field>
+          <div className="clerk-form-grid">
+            <Field label="Examination Filter">
+              <select value={examId} onChange={(e) => setExamId(e.target.value)}>
+                <option value="">All session examinations</option>
+                {exams.map((ex) => (
+                  <option key={ex.id} value={ex.id}>{ex.name}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Search">
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                placeholder="Search teacher, class, subject or exam"
+              />
+            </Field>
+          </div>
 
-          {items.map((it) => (
+          {filteredItems.map((it) => (
             <div
               key={it.responsibility.id}
               style={{
@@ -1135,6 +1155,12 @@ export function ClerkMarksMonitoringPage({ workspace }) {
               </div>
             </div>
           ))}
+          {!filteredItems.length && (
+            <EmptyState
+              title="No matching marks entries"
+              body="Try clearing the search or choosing another examination."
+            />
+          )}
         </div>
       </Panel>
 
@@ -1178,6 +1204,7 @@ export function ClerkExamResultsPage({ workspace }) {
     (ec) => ec.examId === examId,
   );
   const [classId, setClassId] = useState(examClasses[0]?.classId || "");
+  const [studentSearch, setStudentSearch] = useState("");
 
   const effectiveClassId =
     examClasses.some((ec) => ec.classId === classId)
@@ -1191,6 +1218,18 @@ export function ClerkExamResultsPage({ workspace }) {
         : null,
     [db, examId, effectiveClassId],
   );
+
+  const visibleResultRows = useMemo(() => {
+    const allRows = classResult?.rows || [];
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter((row) =>
+      [row.studentName, row.admission, row.roll, row.grade, row.resultStatus]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [classResult, studentSearch]);
 
   return (
     <>
@@ -1278,9 +1317,16 @@ export function ClerkExamResultsPage({ workspace }) {
                 ))}
               </select>
             </Field>
+            <Field label="Search Student">
+              <SearchBar
+                value={studentSearch}
+                onChange={setStudentSearch}
+                placeholder="Search student name, roll or admission no."
+              />
+            </Field>
           </div>
 
-          {classResult?.rows?.length ? (
+          {visibleResultRows.length ? (
             <div className="clerk-table-wrap">
               <table className="data-table">
                 <thead>
@@ -1295,7 +1341,7 @@ export function ClerkExamResultsPage({ workspace }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {classResult.rows.map((row) => (
+                  {visibleResultRows.map((row) => (
                     <tr key={row.student.id}>
                       <td>{row.roll || "—"}</td>
                       <td>

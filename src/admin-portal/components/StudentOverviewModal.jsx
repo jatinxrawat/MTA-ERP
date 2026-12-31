@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
+  Archive,
   Award,
   Camera,
   CheckCircle2,
@@ -28,7 +29,7 @@ import { classLabel } from "../catalog.js";
 import { authService } from "../../shared/services/authService.js";
 import { recordExport } from "../../shared/services/adminService.js";
 import { audit, transaction } from "../../shared/database/database.js";
-import { requireAdmin } from "../../shared/services/authService.js";
+import { requireAdmin, sessionFor } from "../../shared/services/authService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import {
@@ -69,6 +70,65 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
   const [editingInfo, setEditingInfo] = useState(false);
   const [infoForm, setInfoForm] = useState({});
   const [infoBusy, setInfoBusy] = useState(false);
+  const [leftModalOpen, setLeftModalOpen] = useState(false);
+  const [leftReason, setLeftReason] = useState("");
+  const [leftDate, setLeftDate] = useState(today());
+  const [leftBusy, setLeftBusy] = useState(false);
+
+  const isLeftOrArchived = ["Left School", "Archived", "Withdrawn", "Inactive", "TC Issued"].includes(
+    student.status,
+  );
+
+  async function handleUpdateStudentExitStatus(nextStatus) {
+    setLeftBusy(true);
+    try {
+      await transaction((draftDb) => {
+        const actor = sessionFor(draftDb);
+        if (!actor || !["admin", "clerk"].includes(actor.role)) {
+          throw new Error("Admin or clerk sign-in required.");
+        }
+        const rec = (draftDb.students || []).find((s) => s.id === student.id);
+        if (!rec) throw new Error("Student record not found.");
+        const before = structuredClone(rec);
+        rec.status = nextStatus;
+        if (nextStatus === "Left School") {
+          rec.leftDate = leftDate || today();
+          rec.leftReason = leftReason.trim() || "Left school";
+        } else {
+          rec.leftDate = "";
+          rec.leftReason = "";
+        }
+        rec.updatedAt = new Date().toISOString();
+        const user = (draftDb.users || []).find(
+          (u) => u.profileId === student.id && u.role === "student",
+        );
+        if (user) {
+          user.status = nextStatus === "Active" ? "Active" : "Inactive";
+          user.accountStatus = nextStatus === "Active" ? "Active" : "Disabled";
+        }
+        audit(
+          draftDb,
+          actor,
+          nextStatus === "Active" ? "Reactivated student" : "Marked student as left school",
+          "students",
+          rec.id,
+          before,
+          rec,
+        );
+      });
+      notify(
+        nextStatus === "Active"
+          ? `${student.name} reactivated`
+          : `${student.name} moved to Archived / Left Students`,
+      );
+      setLeftModalOpen(false);
+      setLeftReason("");
+    } catch (err) {
+      notify(err?.message || "Could not update student status.", true);
+    } finally {
+      setLeftBusy(false);
+    }
+  }
   const [editingResults, setEditingResults] = useState(false);
   const [resultDrafts, setResultDrafts] = useState({});
   const [resultsBusy, setResultsBusy] = useState(false);
@@ -514,6 +574,25 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
             >
               ID Card
             </Button>
+            {isLeftOrArchived ? (
+              <Button
+                disabled={leftBusy}
+                onClick={() => handleUpdateStudentExitStatus("Active")}
+              >
+                Reactivate
+              </Button>
+            ) : (
+              <Button
+                icon={Archive}
+                onClick={() => {
+                  setLeftReason("");
+                  setLeftDate(today());
+                  setLeftModalOpen(true);
+                }}
+              >
+                Left School
+              </Button>
+            )}
             <Button kind="primary" icon={ExternalLink} onClick={openStudentPortal}>
               Open Student Portal
             </Button>
@@ -1340,6 +1419,51 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
             }
           }}
         />
+      )}
+      {leftModalOpen && (
+        <Modal
+          title={`Mark ${student.name} as Left School`}
+          onClose={() => {
+            if (!leftBusy) setLeftModalOpen(false);
+          }}
+        >
+          <form
+            style={{ display: "grid", gap: 12 }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleUpdateStudentExitStatus("Left School");
+            }}
+          >
+            <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+              This will move the student to <strong>Archived &amp; Left Students</strong> and disable their portal login. Their fee dues, documents, and TC remain accessible.
+            </p>
+            <label className="field">
+              <span>Leaving date</span>
+              <input
+                type="date"
+                value={leftDate}
+                onChange={(e) => setLeftDate(e.target.value)}
+              />
+            </label>
+            <label className="field">
+              <span>Reason</span>
+              <input
+                required
+                placeholder="e.g. Transferred to another school / Session completed"
+                value={leftReason}
+                onChange={(e) => setLeftReason(e.target.value)}
+              />
+            </label>
+            <div className="actions" style={{ justifyContent: "flex-end" }}>
+              <Button type="button" disabled={leftBusy} onClick={() => setLeftModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" kind="primary" disabled={leftBusy}>
+                {leftBusy ? "Saving…" : "Confirm Left School"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </Modal>
   );

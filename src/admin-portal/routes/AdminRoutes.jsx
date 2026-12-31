@@ -49,6 +49,7 @@ import {
 import { PortalSwitcher } from "../../shared/components/PortalSwitcher.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
 import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
+import ArchivedStudentsPanel from "../../shared/components/ArchivedStudentsPanel.jsx";
 import { groups, navigation, labels, recordLabel } from "../catalog.js";
 import Dashboard from "../pages/Dashboard.jsx";
 import Records from "../pages/Records.jsx";
@@ -358,6 +359,8 @@ function AdminWorkspace() {
             <Dashboard {...{ db, sessionId }} />
           ) : page === "labs" ? (
             <TeacherLabLogsPanel db={db} mode="admin" sessionId={sessionId} />
+          ) : page === "archived-students" ? (
+            <ArchivedStudentsPanel db={db} sessionId={sessionId} />
           ) : page === "examinations" ? (
             <Routes>
               <Route

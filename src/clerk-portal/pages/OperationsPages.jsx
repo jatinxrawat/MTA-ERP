@@ -37,7 +37,7 @@ import {
   isNoticeVisibleToClerk,
 } from "../../shared/utils/noticeTargeting.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
-import { formatINRAscii, paiseToRupeesNumber } from "../../shared/utils/moneyUtils.js";
+import { formatINR, formatINRAscii, paiseToRupeesNumber } from "../../shared/utils/moneyUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
 import { NOTICE_TYPES, noticeTypeMeta } from "../../shared/utils/noticeCategories.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
@@ -47,12 +47,51 @@ export function CertificatesPage({ workspace }) {
   const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
   const [pendingCertDownload, setPendingCertDownload] = useState(null);
   const [form, setForm] = useState({
     studentId: db.students?.[0]?.id || "",
     templateId: db.certificateTemplates?.[0]?.id || "",
     purpose: "",
   });
+
+  const matchingStudents = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    return (db.students || [])
+      .filter((s) => s.status !== "Archived")
+      .filter(
+        (s) =>
+          !q ||
+          [s.name, s.admission, s.studentId, s.phone]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      )
+      .slice(0, q ? 20 : 8);
+  }, [db.students, studentSearch]);
+
+  function handleQuickStudentDownload(stu, typeLabel) {
+    let feeAccount = null;
+    try {
+      feeAccount = computeStudentFeeAccount(db, stu.id);
+    } catch {
+      feeAccount = null;
+    }
+    const cert = {
+      id: `quick-${stu.id}-${typeLabel.toLowerCase().replace(/\s+/g, "-")}`,
+      studentId: stu.id,
+      type: typeLabel,
+      certificateNumber: `${typeLabel.slice(0, 2).toUpperCase()}-${stu.admission || stu.studentId || "DOC"}`,
+      issuedDate: today(),
+      purpose: "Issued from Clerk Certificates Desk",
+      status: "Issued",
+    };
+    if ((feeAccount?.balancePaise || 0) > 0) {
+      setPendingCertDownload({ cert, stu, tpl: null, feeAccount });
+      return;
+    }
+    runCertificateDownload({ cert, stu, tpl: null });
+  }
 
   async function runCertificateDownload({ cert, stu, tpl }) {
     await generateCertificatePdf({
@@ -98,6 +137,79 @@ export function CertificatesPage({ workspace }) {
           )
         }
       />
+
+      <Panel title="Quick Search & Download Student Certificates">
+        <div className="padded" style={{ display: "grid", gap: 12 }}>
+          <SearchBar
+            value={studentSearch}
+            onChange={setStudentSearch}
+            placeholder="Search student name, admission no., student ID or phone"
+          />
+          {matchingStudents.map((stu) => {
+            let feeAccount = null;
+            try {
+              feeAccount = computeStudentFeeAccount(db, stu.id);
+            } catch {
+              feeAccount = null;
+            }
+            const balance = feeAccount?.balancePaise || 0;
+            const hasDue = balance > 0;
+            return (
+              <div
+                key={stu.id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: 12,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <strong>{stu.name}</strong>{" "}
+                  <small className="muted">
+                    ({stu.admission || stu.studentId || "—"}) · {classLabel(db, stu.classId)}
+                  </small>
+                  <div style={{ marginTop: 4 }}>
+                    <StatusBadge tone={hasDue ? "red" : "green"}>
+                      {hasDue ? `Fees Due: ${formatINR(balance)}` : "Fees Paid"}
+                    </StatusBadge>
+                  </div>
+                </div>
+                <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
+                  <Button
+                    icon={Download}
+                    onClick={() => handleQuickStudentDownload(stu, "Transfer Certificate")}
+                  >
+                    TC
+                  </Button>
+                  <Button
+                    icon={Download}
+                    onClick={() => handleQuickStudentDownload(stu, "Character Certificate")}
+                  >
+                    Character
+                  </Button>
+                  <Button
+                    icon={Download}
+                    onClick={() => handleQuickStudentDownload(stu, "Bonafide Certificate")}
+                  >
+                    Bonafide
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+          {!matchingStudents.length && (
+            <EmptyState
+              title="No matching students"
+              body="Try another name, admission number, or phone."
+            />
+          )}
+        </div>
+      </Panel>
 
       <Panel title="Issued & Pending Certificates">
         <div className="padded" style={{ display: "grid", gap: 10 }}>
@@ -229,29 +341,24 @@ export function CertificatesPage({ workspace }) {
 export function IdCardsPage({ workspace }) {
   const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
-  const [kind, setKind] = useState("Student");
   const [classId, setClassId] = useState("");
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
+  const [downloading, setDownloading] = useState(false);
 
   const candidates = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list =
-      kind === "Student"
-        ? (db.students || []).filter(
-            (s) => s.status === "Active" && (!classId || s.classId === classId),
-          )
-        : [...(db.teachers || []), ...(db.clerks || [])].filter(
-            (st) => st.status !== "Archived",
-          );
+    const list = (db.students || []).filter(
+      (s) => s.status !== "Archived" && (!classId || s.classId === classId),
+    );
     if (!q) return list;
     return list.filter((c) =>
-      [c.name, c.admission, c.studentId, c.employeeId, c.department]
+      [c.name, c.admission, c.studentId, c.phone]
         .join(" ")
         .toLowerCase()
         .includes(q),
     );
-  }, [db, kind, classId, search]);
+  }, [db.students, classId, search]);
 
   const targetList = selectedIds.length
     ? candidates.filter((c) => selectedIds.includes(c.id))
@@ -260,78 +367,72 @@ export function IdCardsPage({ workspace }) {
   const allVisibleSelected =
     candidates.length > 0 && candidates.every((c) => selectedIds.includes(c.id));
 
+  async function handleDownload() {
+    if (!targetList.length || downloading) return;
+    setDownloading(true);
+    try {
+      await generateIdCardsPdf({
+        db,
+        entities: targetList,
+        kind: "Student",
+        sessionName: sessionLabel(db, sessionId),
+      });
+      if (!isPreview) {
+        recordIdCardGeneration({
+          kind: "Student",
+          classId,
+          count: targetList.length,
+        }).catch(() => {});
+      }
+      notify(`Generated ${targetList.length} Student ID card(s) PDF`);
+    } catch (err) {
+      notify(err?.message || "Could not generate ID cards PDF.", true);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
-        title="Printable ID Cards"
-        subtitle="Generate single or class-wide multi-card A4 PDFs (8 cards per sheet)."
+        title="Printable Student ID Cards"
+        subtitle="Generate single or class-wide multi-card A4 PDFs (8 student cards per sheet)."
         action={
           <Button
             kind="primary"
             icon={IdCard}
-            disabled={!targetList.length}
-            onClick={async () => {
-              if (!isPreview) {
-                await recordIdCardGeneration({
-                  kind,
-                  classId,
-                  count: targetList.length,
-                });
-              }
-              await generateIdCardsPdf({
-                db,
-                entities: targetList,
-                kind,
-                sessionName: sessionLabel(db, sessionId),
-              });
-              notify(`Generated ${targetList.length} ${kind} ID card(s) PDF`);
-            }}
+            disabled={!targetList.length || downloading}
+            onClick={handleDownload}
           >
-            Download ID Cards PDF ({targetList.length})
+            {downloading
+              ? "Generating PDF…"
+              : `Download Student ID Cards PDF (${targetList.length})`}
           </Button>
         }
       />
 
-      <Panel title="Select Students or Staff">
+      <Panel title="Select Students">
         <div className="padded" style={{ display: "grid", gap: 14 }}>
           <div className="clerk-form-grid">
-            <Field label="Card Type">
+            <Field label="Class Filter">
               <select
-                value={kind}
+                value={classId}
                 onChange={(e) => {
-                  setKind(e.target.value);
+                  setClassId(e.target.value);
                   setSelectedIds([]);
                 }}
               >
-                <option value="Student">Student ID Cards</option>
-                <option value="Staff">Teacher &amp; Staff ID Cards</option>
+                <option value="">All classes</option>
+                {(db.classes || []).map((c) => (
+                  <option key={c.id} value={c.id}>{classLabel(db, c.id)}</option>
+                ))}
               </select>
             </Field>
-            {kind === "Student" && (
-              <Field label="Class Filter">
-                <select
-                  value={classId}
-                  onChange={(e) => {
-                    setClassId(e.target.value);
-                    setSelectedIds([]);
-                  }}
-                >
-                  <option value="">All classes</option>
-                  {(db.classes || []).map((c) => (
-                    <option key={c.id} value={c.id}>{classLabel(db, c.id)}</option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            <Field label="Search">
+            <Field label="Search Student">
               <SearchBar
                 value={search}
                 onChange={setSearch}
-                placeholder={
-                  kind === "Student"
-                    ? "Search student name or admission no."
-                    : "Search staff name or employee ID"
-                }
+                placeholder="Search student name, admission no. or phone"
               />
             </Field>
           </div>
@@ -447,12 +548,8 @@ export function IdCardsPage({ workspace }) {
                         {c.name}
                       </div>
                       <small className="muted" style={{ display: "block", fontSize: 11.5 }}>
-                        {c.admission || c.employeeId || "—"}
-                        {kind === "Student" && c.classId
-                          ? ` · ${classLabel(db, c.classId)}`
-                          : c.department
-                            ? ` · ${c.department}`
-                            : ""}
+                        {c.admission || c.studentId || "—"}
+                        {c.classId ? ` · ${classLabel(db, c.classId)}` : ""}
                       </small>
                     </div>
                   </label>
