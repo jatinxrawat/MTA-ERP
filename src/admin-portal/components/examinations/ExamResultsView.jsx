@@ -71,6 +71,7 @@ export function ExamResultsView({ db, sessionId, fixedExamId = "" }) {
       : examClasses[0]?.classId || "";
 
   const [studentFilter, setStudentFilter] = useState("");
+  const [studentSearch, setStudentSearch] = useState("");
   const [selectedStudents, setSelectedStudents] = useState([]);
   const [actionModal, setActionModal] = useState(""); // "finalise" | "publish" | ""
   const [reason, setReason] = useState("");
@@ -93,9 +94,24 @@ export function ExamResultsView({ db, sessionId, fixedExamId = "" }) {
 
   const visibleRows = useMemo(() => {
     if (!classResults) return [];
-    if (!studentFilter) return classResults.rows;
-    return classResults.rows.filter((r) => r.student.id === studentFilter);
-  }, [classResults, studentFilter]);
+    const q = studentSearch.trim().toLowerCase();
+    return classResults.rows.filter((r) => {
+      if (studentFilter && r.student.id !== studentFilter) return false;
+      if (!q) return true;
+      return [
+        r.studentName,
+        r.roll,
+        r.student?.admission,
+        r.student?.studentId,
+        r.grade,
+        r.resultStatus,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [classResults, studentFilter, studentSearch]);
 
   async function handleFinalise(e) {
     e.preventDefault();
@@ -316,6 +332,14 @@ export function ExamResultsView({ db, sessionId, fixedExamId = "" }) {
                 </option>
               ))}
             </select>
+          </Field>
+          <Field label="Search student">
+            <input
+              type="search"
+              value={studentSearch}
+              onChange={(e) => setStudentSearch(e.target.value)}
+              placeholder="Name, roll no., admission no., grade..."
+            />
           </Field>
           <Field label="Individual student">
             <select

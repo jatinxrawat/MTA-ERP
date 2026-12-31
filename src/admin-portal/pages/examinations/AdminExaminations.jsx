@@ -35,6 +35,7 @@ import { useToast } from "../../../shared/context/ToastContext.jsx";
 
 const SECTIONS = [
   ["examinations", "Examinations"],
+  ["schedules", "Date Sheets"],
   ["monitoring", "Marks Monitoring"],
   ["results", "Results"],
   ["settings", "Examination Settings"],
@@ -303,6 +304,72 @@ export default function AdminExaminations({
               detail="Create a new examination or adjust your search and filters."
             />
           )}
+        </Panel>
+      )}
+
+      {activeSection === "schedules" && (
+        <Panel title="Exam Schedules & Date Sheets">
+          <div className="padded">
+            {examList.length ? (
+              <div className="table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Examination</th>
+                      <th>Type</th>
+                      <th>Dates</th>
+                      <th>Classes</th>
+                      <th>Subjects</th>
+                      <th>Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {examList.map((item) => {
+                      const exam = item.exam || item;
+                      const subjects = (db.examinationSubjects || []).filter(
+                        (s) => s.examId === exam.id,
+                      );
+                      const classes = (db.examinationClasses || []).filter(
+                        (c) => c.examId === exam.id,
+                      );
+                      return (
+                        <tr key={exam.id}>
+                          <td>
+                            <strong>{exam.name}</strong>
+                          </td>
+                          <td>{exam.examType || "—"}</td>
+                          <td>
+                            {exam.startDate ? displayDate(exam.startDate) : "—"}
+                            {exam.endDate ? ` – ${displayDate(exam.endDate)}` : ""}
+                          </td>
+                          <td>{classes.length} class(es)</td>
+                          <td>{subjects.length} subject(s)</td>
+                          <td>
+                            <StatusBadge status={exam.status || "Draft"} />
+                          </td>
+                          <td>
+                            <Link
+                              className="btn"
+                              style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
+                              to={`${basePath}/${exam.id}`}
+                            >
+                              View Schedule
+                            </Link>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                title="No exam schedules yet"
+                detail="Create an examination to generate schedules and date sheets."
+              />
+            )}
+          </div>
         </Panel>
       )}
 

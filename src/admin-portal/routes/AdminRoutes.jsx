@@ -396,6 +396,16 @@ function AdminWorkspace() {
                 }
               />
               <Route
+                path="examinations/schedules"
+                element={
+                  <AdminExaminations
+                    db={db}
+                    sessionId={sessionId}
+                    section="schedules"
+                  />
+                }
+              />
+              <Route
                 path="examinations/monitoring"
                 element={
                   <AdminExaminations

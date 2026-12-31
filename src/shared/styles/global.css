@@ -4075,3 +4075,190 @@ select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Shared Admin Records / Calendar / Syllabus / Form classes (used by both Admin & Clerk portals) */
+.admin-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 17px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text);
+}
+.admin-line b {
+  font-weight: 620;
+}
+.admin-line small,
+.indicator-grid small,
+.access-modes small {
+  color: var(--muted);
+  display: block;
+}
+.admin-line .date-tile + div {
+  margin-right: auto;
+}
+.date-tile {
+  text-align: center;
+  border-radius: 6px;
+  padding: 5px 10px;
+  background: var(--soft);
+  color: var(--link);
+  font-weight: 700;
+}
+.admin-expand summary,
+.record-fold summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 14px 17px;
+}
+.record-toolbar,
+.table-caption,
+.pagination,
+.credential-line,
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+}
+.record-toolbar .search {
+  flex: 1;
+  min-width: 180px;
+}
+.table-caption,
+.pagination,
+.credential-line,
+.form-actions {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+}
+.table-caption,
+.pagination {
+  font-size: 12px;
+  color: var(--muted);
+}
+.table-caption select {
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  width: auto;
+}
+.pagination span {
+  margin-right: auto;
+}
+.admin-records {
+  overflow: auto;
+}
+.admin-records table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.admin-records th,
+.admin-records td {
+  text-align: left;
+  padding: 11px 12px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.admin-records th {
+  background: var(--hover);
+  font-weight: 650;
+  color: var(--muted);
+}
+.admin-records tr:hover {
+  background: var(--hover);
+}
+.record-name {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  min-height: 36px;
+}
+.record-name i {
+  font-style: normal;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--link);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-weight: 650;
+}
+.admin-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 15px 0;
+}
+.admin-details div {
+  border-top: 1px solid var(--border);
+  padding: 9px 0 0;
+  min-width: 0;
+}
+.admin-details dt,
+.credential-line small {
+  font-size: 11px;
+  color: var(--muted);
+  display: block;
+}
+.admin-details dd {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin: 3px 0;
+}
+.admin-form,
+.admin-detail {
+  width: min(720px, 94vw);
+}
+.admin-form h3,
+.admin-detail h3 {
+  margin: 8px 0 16px;
+}
+.step-progress {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 9px;
+}
+.step-progress i {
+  height: 4px;
+  border-radius: 3px;
+  background: var(--border);
+  flex: 1;
+}
+.step-progress .done {
+  background: #288576;
+}
+.form-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--card);
+  margin: 16px -2px -2px;
+  padding: 12px 2px 2px;
+  z-index: 1;
+}
+.permission-grid,
+.access-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.permission-grid label {
+  white-space: normal;
+}
+.component-inputs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}

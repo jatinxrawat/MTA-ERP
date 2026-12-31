@@ -82,9 +82,6 @@ export const CLERK_NAV_GROUPS = [
         icon: FileSpreadsheet,
         perm: ["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"],
       },
-      { path: "examinations/schedules", label: "Exam Schedules & Date Sheets", icon: CalendarDays, perm: ["examinations.schedule", "examinations.monitor"] },
-      { path: "examinations/marks", label: "Marks Monitoring", icon: CheckCircle2, perm: ["examinations.monitor", "marks.view"] },
-      { path: "examinations/results", label: "Results & Report Cards", icon: FileCheck2, perm: ["results.view", "results.export"] },
     ],
   },
   {
