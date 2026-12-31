@@ -1,5 +1,4 @@
 import { readClassPdf, storeClassPdf } from "./classPdf.js";
-import { readLeaveAttachment, storeLeaveAttachment } from "./leaveAttachment.js";
 import { readEnv } from "../utils/env.js";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import { privateAssetUrl, uploadPrivateAsset } from "./privateAssets.js";
@@ -59,9 +58,6 @@ export async function downloadStoredFile(fileMeta) {
   let blob = null;
   if (fileMeta.classPdf) {
     blob = await readClassPdf(fileMeta.classPdf);
-  }
-  if (fileMeta.leaveDoc) {
-    blob = await readLeaveAttachment(fileMeta.leaveDoc);
   }
   if (fileMeta.storageKey) {
     blob = await getLocalBlob(fileMeta.storageKey);
@@ -133,34 +129,32 @@ export async function uploadFile(
   { imageOnly = false, folder, tags, fetchImpl, kind, recordId } = {},
 ) {
   const meta = fileMetadata(file, imageOnly);
-  if (isFirebaseConfigured() && kind === "leaveApplications") {
-    return storeLeaveAttachment(file, recordId);
+  if (isCloudinaryConfigured()) {
+    const uploaded = await uploadToCloudinary(file, {
+      imageOnly,
+      folder: folder || (kind ? `mta-erp/${kind}` : undefined),
+      tags,
+      fetchImpl,
+    });
+    if (uploaded.secureUrl) {
+      previews.set(uploaded.id, uploaded.secureUrl);
+    }
+    return uploaded;
   }
-  if (isFirebaseConfigured()) return uploadPrivateAsset(file,{kind,recordId});
-  if (!isCloudinaryConfigured()) {
-    const storageKey = `file-${meta.id}`;
-    await saveLocalBlob(storageKey, file);
-    const localUrl = (await getLocalBlobUrl(storageKey)) || previews.get(meta.id) || "";
-    if (localUrl) previews.set(storageKey, localUrl);
-    return {
-      ...meta,
-      storageKey,
-      storage: "indexeddb",
-      provider: "local",
-      url: localUrl,
-    };
+  if (isFirebaseConfigured() && readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true") {
+    return uploadPrivateAsset(file, { kind, recordId });
   }
-
-  const uploaded = await uploadToCloudinary(file, {
-    imageOnly,
-    folder,
-    tags,
-    fetchImpl,
-  });
-  if (uploaded.secureUrl) {
-    previews.set(uploaded.id, uploaded.secureUrl);
-  }
-  return uploaded;
+  const storageKey = `file-${meta.id}`;
+  await saveLocalBlob(storageKey, file);
+  const localUrl = (await getLocalBlobUrl(storageKey)) || previews.get(meta.id) || "";
+  if (localUrl) previews.set(storageKey, localUrl);
+  return {
+    ...meta,
+    storageKey,
+    storage: "indexeddb",
+    provider: "local",
+    url: localUrl,
+  };
 }
 
 export function uploadImage(file, options = {}) {
@@ -173,6 +167,13 @@ export function uploadFiles(fileList, options = {}) {
 }
 
 export function uploadClassPdf(file, kind, recordId, classId, teacherId) {
+  if (isCloudinaryConfigured()) {
+    return uploadFile(file, {
+      folder: `mta-erp/${kind || "documents"}`,
+      kind,
+      recordId,
+    });
+  }
   if (!isFirebaseConfigured() || readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true")
     return uploadFile(file, { kind, recordId });
   return storeClassPdf(file, kind, recordId, classId, teacherId);

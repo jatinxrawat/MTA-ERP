@@ -134,10 +134,6 @@ service cloud.firestore {
       allow read: if active();
       allow create, update: if admin() || (active() && user().role == 'clerk');
     }
-    match /leaveApplications/{record}/fileParts/{part} {
-      allow read: if admin() || (active() && user().role == 'clerk') || (teacher() && resource.data.uploadedBy == request.auth.uid);
-      allow create, update, delete: if admin() || (teacher() && request.resource.data.uploadedBy == request.auth.uid);
-    }
     function validWhatsAppUrl(v) {
       return v is string && (v == '' || v.matches('https://chat\\.whatsapp\\.com/.+') || v.matches('https://wa\\.me/.+') || v.matches('https://(www\\.)?whatsapp\\.com/.+'));
     }
@@ -182,9 +178,10 @@ service cloud.firestore {
       allow create: if assigned(request.resource.data) && teaches(request.resource.data.classId)
         && 'Homework' in user().permissions && request.resource.data.id == id
         && request.resource.data.status == 'Published'
-        && request.resource.data.externalUrl == '' && request.resource.data.secureUrl == ''
+        && request.resource.data.externalUrl == ''
+        && (request.resource.data.secureUrl == '' || request.resource.data.secureUrl.matches('https://res\\.cloudinary\\.com/.+'))
         && request.resource.data.storageKey == ''
-        && (request.resource.data.url == '' || request.resource.data.url.matches('asset://[a-zA-Z0-9]+'));
+        && (request.resource.data.url == '' || request.resource.data.url.matches('asset://[a-zA-Z0-9]+') || request.resource.data.url.matches('https://res\\.cloudinary\\.com/.+'));
     }
     match /resourceBookmarks/{id} {
       allow create: if own(request.resource.data) && request.resource.data.id == id;
