@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   CalendarDays,
+  CalendarMinus,
   CheckCircle2,
   Clock3,
   FileWarning,
@@ -145,6 +146,12 @@ export default function StaffAttendance() {
         title="My staff attendance"
         subtitle="Personal daily check-in, working duration, monthly history and correction requests."
       >
+        <Button
+          icon={CalendarMinus}
+          onClick={() => navigate("/teacher/leave/apply")}
+        >
+          Apply for leave
+        </Button>
         <Button icon={Plus} onClick={() => setCorrOpen(true)}>
           Request correction
         </Button>

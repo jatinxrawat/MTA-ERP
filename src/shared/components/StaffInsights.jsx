@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Sparkles, ChevronRight, Send } from "lucide-react";
+import { MessageSquareText, ChevronRight, Send } from "lucide-react";
 import { computeOutstandingSummary } from "../services/clerkFeeService.js";
 import { insights } from "../services/staffInsights.js";
 import { schoolQuery, schoolAnswer } from "../services/schoolQuestions.js";
@@ -114,7 +114,8 @@ export default function StaffInsights({
               "I couldn't verify the calculation. Try specifying a class, metric or date range.",
             auth: "I couldn't verify staff access. Sign in again to refresh your session.",
             input: "Please rephrase the question in a shorter sentence.",
-            quota: "The Gemini request limit was reached. Try again later.",
+            quota:
+              "The Muse Models request limit was reached. Try again later.",
             setup: "Chat isn't configured on this deployment.",
             timeout: "The request timed out. Please try again.",
           }[error.message] ||
@@ -131,25 +132,32 @@ export default function StaffInsights({
       return add(question, "", null, { title: unavailable });
     add(question, id, plan);
   }
+  const isMuseModels =
+    import.meta.env.PROD || import.meta.env.VITE_STAFF_ONLY === "true";
+
   return (
-    <section className="staff-insights" aria-label="Smart insights">
+    <section className="staff-insights" aria-label="Smart Muse">
       <header>
-        <Sparkles size={19} />
-        <strong>Smart insights</strong>
+        <span className="si-icon" aria-hidden="true">
+          <MessageSquareText size={16} />
+        </span>
+        <strong>Smart Muse</strong>
         <small>
-          {displayDate(date)} ·{" "}
-          {import.meta.env.PROD || import.meta.env.VITE_STAFF_ONLY === "true"
-            ? "Gemini chat"
-            : "Local reports"}
+          {displayDate(date)} · {isMuseModels ? "Muse Models" : "Local reports"}
         </small>
       </header>
       <div className="si-list">
         {groups.map((g) => (
-          <button type="button" key={g.id} onClick={() => add(g.label, g.id)}>
+          <button
+            type="button"
+            key={g.id}
+            className={g.alert ? "is-alert" : ""}
+            onClick={() => add(g.label, g.id)}
+          >
             <b className={g.alert ? "si-attention" : ""}>{g.rows.length}</b>
             <span>{g.label}</span>
-            <strong>{g.total}</strong>
-            <ChevronRight size={15} />
+            {g.total ? <strong>{g.total}</strong> : null}
+            <ChevronRight size={15} aria-hidden="true" />
           </button>
         ))}
       </div>
@@ -163,14 +171,17 @@ export default function StaffInsights({
         />
         <button disabled={busy || !query.trim()}>
           {busy ? "Checking…" : "Ask"}
-          <Send size={15} />
+          <Send size={14} aria-hidden="true" />
         </button>
       </form>
       {history.length > 0 && (
         <div className="si-chat" aria-live="polite">
-          <button type="button" onClick={() => setHistory([])}>
-            Clear chat
-          </button>
+          <div className="si-chat-head">
+            <span>Recent</span>
+            <button type="button" onClick={() => setHistory([])}>
+              Clear
+            </button>
+          </div>
           {history.map(({ question, id, plan, result }, i) => (
             <article key={history.length + "-" + i + question}>
               <p>{question}</p>

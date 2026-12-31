@@ -139,16 +139,25 @@ function resolveLoginEmailCandidates(identifier) {
   if (!clean) return [];
   if (clean.includes("@")) return [clean.toLowerCase()];
   if (clean.toLowerCase() === "admin") return ["admin@mta.local"];
-  const normalizedMobile = normalizeStudentMobile(clean);
-  if (isValidStudentMobile(normalizedMobile)) {
-    return [
-      `${normalizedMobile}@student.mta.local`,
-      `${normalizedMobile}@staff.mta.local`,
-      `${normalizedMobile}@mta.local`,
-    ];
+  const hasLetters = /[a-zA-Z]/.test(clean);
+  if (!hasLetters) {
+    const normalizedMobile = normalizeStudentMobile(clean);
+    if (isValidStudentMobile(normalizedMobile)) {
+      return [
+        `${normalizedMobile}@students.mta.internal`,
+        `${normalizedMobile}@student.mta.local`,
+        `${normalizedMobile}@staff.mta.local`,
+        `${normalizedMobile}@mta.local`,
+      ];
+    }
   }
   const slug = clean.toLowerCase().replace(/\s+/g, "");
-  return [`${slug}@staff.mta.local`, `${slug}@mta.local`];
+  return [
+    `${slug}@students.mta.internal`,
+    `${slug}@student.mta.local`,
+    `${slug}@staff.mta.local`,
+    `${slug}@mta.local`,
+  ];
 }
 
 export async function provisionFirebaseAuthUser({
@@ -455,7 +464,8 @@ export const authService = {
     const id = String(identifier || "")
       .trim()
       .toLowerCase();
-    const normalizedMobile = normalizeStudentMobile(id);
+    const isPhoneOnly = !/[a-z]/.test(id);
+    const normalizedMobile = isPhoneOnly ? normalizeStudentMobile(id) : "";
     const rateKey = `login_${normalizedMobile || id || "empty"}`;
     checkRateLimit(rateKey, 10, 15 * 60 * 1000);
 
@@ -474,15 +484,19 @@ export const authService = {
                 c.employeeId?.toLowerCase() === id),
           )) ||
         (u.role === "student" &&
-          ((normalizedMobile &&
-            (normalizeStudentMobile(u.studentId) === normalizedMobile ||
-              normalizeStudentMobile(u.loginId) === normalizedMobile)) ||
+          (u.studentId?.toLowerCase() === id ||
+            u.loginId?.toLowerCase() === id ||
+            (isPhoneOnly &&
+              normalizedMobile &&
+              (normalizeStudentMobile(u.studentId) === normalizedMobile ||
+                normalizeStudentMobile(u.loginId) === normalizedMobile)) ||
             db.students?.some(
               (s) =>
                 s.id === u.profileId &&
-                ((normalizedMobile &&
-                  (normalizeStudentMobile(s.studentId) === normalizedMobile ||
-                    normalizeStudentMobile(s.phone) === normalizedMobile)) ||
+                (s.studentId?.toLowerCase() === id ||
+                  (isPhoneOnly &&
+                    normalizedMobile &&
+                    normalizeStudentMobile(s.studentId) === normalizedMobile) ||
                   s.admission?.toLowerCase() === id),
             ))),
     );

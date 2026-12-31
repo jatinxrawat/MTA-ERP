@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
+  Settings as SettingsIcon,
   ShieldCheck,
   UserRound,
   CalendarDays,
@@ -38,7 +39,6 @@ import {
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import {
   Brand,
-  Button,
   IconButton,
   Modal,
   SearchBar,
@@ -113,13 +113,32 @@ function AdminNav({ compact, setCompact, onGo, logout, page }) {
 function AdminWorkspace() {
   const loc = useLocation(),
     go = useNavigate(),
-    { logout } = useAuth();
+    { session, logout } = useAuth();
   const [db, setDb] = useState(null),
     [err, setErr] = useState(""),
     [compact, setCompact] = useState(false),
     [overlay, setOverlay] = useState(""),
+    [accountOpen, setAccountOpen] = useState(false),
     [q, setQ] = useState(""),
     [selected, setSelected] = useState("");
+  const profileRef = useRef(null);
+  useEffect(() => {
+    if (!accountOpen) return;
+    const onPointerDown = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setAccountOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountOpen]);
   const refresh = () => {
     try {
       setDb(readAdminWorkspace());
@@ -243,13 +262,64 @@ function AdminWorkspace() {
               <Bell size={18} />
               {approvals(db).length > 0 && <i />}
             </Link>
-            <IconButton
-              className="iconbtn admin-profile"
-              label="Admin profile menu"
-              onClick={() => setOverlay("account")}
-            >
-              <UserRound size={18} />
-            </IconButton>
+            <div className="admin-profile-wrap" ref={profileRef}>
+              <IconButton
+                className="iconbtn admin-profile"
+                label="Admin profile menu"
+                aria-expanded={accountOpen}
+                aria-haspopup="menu"
+                onClick={() => setAccountOpen((open) => !open)}
+              >
+                <UserRound size={18} />
+              </IconButton>
+              {accountOpen && (
+                <div
+                  className="admin-account-menu"
+                  role="menu"
+                  aria-label="Super Admin account"
+                >
+                  <div className="admin-account-head">
+                    <span className="admin-account-avatar" aria-hidden="true">
+                      <ShieldCheck size={17} />
+                    </span>
+                    <div className="admin-account-info">
+                      <strong>{session?.name || "Super Admin"}</strong>
+                      <span>
+                        {session?.email ||
+                          session?.username ||
+                          "Super Admin portal"}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="admin-account-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="admin-account-item"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      go("/admin/account");
+                    }}
+                  >
+                    <SettingsIcon size={15} aria-hidden="true" />
+                    <span>Account settings</span>
+                  </button>
+                  <div className="admin-account-divider" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="admin-account-item is-danger"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      logout();
+                    }}
+                  >
+                    <LogOut size={15} aria-hidden="true" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
         </div>
@@ -369,21 +439,6 @@ function AdminWorkspace() {
               </button>
             ))}
             {!results.length && <p>No matching records.</p>}
-          </div>
-        </Modal>
-      )}
-      {overlay === "account" && (
-        <Modal title="Super Admin account" onClose={close}>
-          <div className="actions">
-            <Button
-              onClick={() => {
-                close();
-                go("/admin/account");
-              }}
-            >
-              Account settings
-            </Button>
-            <Button onClick={logout}>Log out</Button>
           </div>
         </Modal>
       )}

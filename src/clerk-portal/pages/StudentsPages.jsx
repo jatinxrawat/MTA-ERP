@@ -31,9 +31,13 @@ import { StudentCredentialsSuccessModal } from "../../shared/components/StudentC
 import { StudentAccountManagementPanel } from "../../shared/components/StudentAccountManagementPanel.jsx";
 import { deriveStudentAccountState } from "../../shared/services/studentAccountService.js";
 import {
+  generateDefaultStudentId,
+  isValidStudentId,
   isValidStudentMobile,
   normalizeStudentMobile,
+  normalizeStudentUsername,
 } from "../../shared/utils/studentId.js";
+import { generateStudentTemporaryPassword } from "../../shared/utils/passwordPolicy.js";
 import {
   archiveOrWithdrawStudentViaClerk,
   createStudentViaClerk,
@@ -564,6 +568,11 @@ export function RegisterStudentPage({ workspace }) {
     guardianName: "",
     relationship: "Father",
     phone: "",
+    motherPhone: "",
+    studentPhone: "",
+    emergencyContact: "",
+    studentId: "",
+    temporaryPassword: "",
     email: "",
     address: "",
     emergencyNotes: "",
@@ -574,8 +583,19 @@ export function RegisterStudentPage({ workspace }) {
     assignFeeStructure: true,
     accountStatus: "Active",
   });
+  const [studentIdEdited, setStudentIdEdited] = useState(false);
+  const [passwordEdited, setPasswordEdited] = useState(false);
 
   const set = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
+
+  const autoStudentId = generateDefaultStudentId(form.name, form.phone);
+  const resolvedStudentId = studentIdEdited
+    ? normalizeStudentUsername(form.studentId)
+    : autoStudentId;
+  const autoPassword = generateStudentTemporaryPassword(form.name);
+  const resolvedPassword = passwordEdited
+    ? form.temporaryPassword
+    : autoPassword;
 
   async function submit() {
     setBusy(true);
@@ -583,6 +603,8 @@ export function RegisterStudentPage({ workspace }) {
     try {
       const created = await createStudentViaClerk({
         ...form,
+        studentId: resolvedStudentId,
+        temporaryPassword: resolvedPassword || undefined,
         sessionId,
         idempotencyKey,
         requireMobile: true,
@@ -684,14 +706,61 @@ export function RegisterStudentPage({ workspace }) {
                   placeholder="Defaults to Father/Mother if set"
                 />
               </Field>
-              <Field label="Student Mobile Number (Unique Student ID) *">
+              <Field label="Father's Mobile Number *">
                 <input
                   required
                   type="tel"
                   inputMode="tel"
                   value={form.phone}
                   onChange={(e) => set("phone", e.target.value)}
-                  placeholder="10-digit mobile e.g. 9810112233"
+                  placeholder="10-digit mobile e.g. 8077354100"
+                />
+              </Field>
+              <Field label="Mother's Mobile Number">
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={form.motherPhone}
+                  onChange={(e) => set("motherPhone", e.target.value)}
+                  placeholder="Optional"
+                />
+              </Field>
+              <Field label="Student Mobile Number">
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={form.studentPhone}
+                  onChange={(e) => set("studentPhone", e.target.value)}
+                  placeholder="Optional"
+                />
+              </Field>
+              <Field label="Emergency Contact">
+                <input
+                  type="tel"
+                  inputMode="tel"
+                  value={form.emergencyContact}
+                  onChange={(e) => set("emergencyContact", e.target.value)}
+                  placeholder="Optional"
+                />
+              </Field>
+              <Field label="Student Login ID / Username *">
+                <input
+                  value={studentIdEdited ? form.studentId : autoStudentId}
+                  onChange={(e) => {
+                    setStudentIdEdited(true);
+                    set("studentId", e.target.value);
+                  }}
+                  placeholder="Auto: e.g. kus8077354100"
+                />
+              </Field>
+              <Field label="Default Login Password">
+                <input
+                  value={passwordEdited ? form.temporaryPassword : autoPassword}
+                  onChange={(e) => {
+                    setPasswordEdited(true);
+                    set("temporaryPassword", e.target.value);
+                  }}
+                  placeholder="Auto: e.g. kushal@2026"
                 />
               </Field>
               <Field label="Email Address (optional)">
@@ -770,7 +839,12 @@ export function RegisterStudentPage({ workspace }) {
               <div><dt>Class & Section</dt><dd>{classLabel(db, form.classId)}</dd></div>
               <div><dt>Admission No</dt><dd>{form.admission || "Auto-generated"}</dd></div>
               <div><dt>Primary Guardian</dt><dd>{form.guardianName || form.fatherName || "—"}</dd></div>
-              <div><dt>Student ID (Mobile No.)</dt><dd>{normalizeStudentMobile(form.phone) || form.phone || "—"}</dd></div>
+              <div><dt>Father&apos;s Mobile</dt><dd>{normalizeStudentMobile(form.phone) || form.phone || "—"}</dd></div>
+              <div><dt>Mother&apos;s Mobile</dt><dd>{form.motherPhone || "—"}</dd></div>
+              <div><dt>Student Mobile</dt><dd>{form.studentPhone || "—"}</dd></div>
+              <div><dt>Emergency Contact</dt><dd>{form.emergencyContact || "—"}</dd></div>
+              <div><dt>Student Login ID</dt><dd>{resolvedStudentId || "—"}</dd></div>
+              <div><dt>Default Password</dt><dd>{resolvedPassword || "—"}</dd></div>
               <div><dt>Fee Structure</dt><dd>{form.assignFeeStructure ? "Auto-assign class plan" : "Manual later"}</dd></div>
             </dl>
           )}
@@ -793,8 +867,12 @@ export function RegisterStudentPage({ workspace }) {
                     return;
                   }
                   if (step === 1 && !isValidStudentMobile(form.phone)) {
+                    setError("Enter a valid father's mobile number.");
+                    return;
+                  }
+                  if (step === 1 && !isValidStudentId(resolvedStudentId)) {
                     setError(
-                      "Enter a valid student mobile number (this is used as their unique Student ID).",
+                      "Enter a valid Student ID (at least 4 letters/digits).",
                     );
                     return;
                   }

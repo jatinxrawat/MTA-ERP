@@ -3,8 +3,11 @@ import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import { requireClerk, verifier, provisionFirebaseAuthUser } from "./authService.js";
 import { readEnv } from "../utils/env.js";
 import {
+  generateDefaultStudentId,
+  isValidStudentId,
   isValidStudentMobile,
   normalizeStudentMobile,
+  normalizeStudentUsername,
   studentIdToAuthEmail,
 } from "../utils/studentId.js";
 import { generateStudentTemporaryPassword } from "../utils/passwordPolicy.js";
@@ -129,23 +132,35 @@ async function createStudentInternal(db, actor, input) {
     "Another student already has this admission number.",
   );
 
-  const rawPhone = String(input.phone || input.mobile || input.studentId || "").trim();
+  const rawPhone = String(input.phone || input.mobile || "").trim();
   const normalizedMobile = normalizeStudentMobile(rawPhone);
   if (input.requireMobile || rawPhone) {
     check(
       isValidStudentMobile(normalizedMobile),
-      "Enter a valid student mobile number (this is used as their unique Student ID).",
+      "Enter a valid father's mobile number.",
+    );
+  }
+  const explicitStudentId = normalizeStudentUsername(input.studentId || input.loginId || "");
+  const resolvedStudentId =
+    explicitStudentId ||
+    generateDefaultStudentId(name, rawPhone) ||
+    "";
+  if (resolvedStudentId) {
+    check(
+      isValidStudentId(resolvedStudentId),
+      "Enter a valid Student ID (at least 4 letters/digits).",
     );
     check(
       !db.students.some(
-        (s) => normalizeStudentMobile(s.studentId || s.phone) === normalizedMobile,
+        (s) => String(s.studentId || "").trim().toLowerCase() === resolvedStudentId,
       ) &&
         !db.users.some(
           (u) =>
             u.role === "student" &&
-            normalizeStudentMobile(u.studentId || u.loginId) === normalizedMobile,
+            (String(u.studentId || "").trim().toLowerCase() === resolvedStudentId ||
+              String(u.loginId || "").trim().toLowerCase() === resolvedStudentId),
         ),
-      "Another student already uses this mobile number as their Student ID.",
+      `Student ID "${resolvedStudentId}" is already in use. Choose a different ID.`,
     );
   }
 
@@ -156,7 +171,7 @@ async function createStudentInternal(db, actor, input) {
 
   const student = {
     id: `stu-${uid().slice(0, 8)}`,
-    studentId: normalizedMobile || "",
+    studentId: resolvedStudentId || "",
     authUid,
     provisioningStatus: "Provisioned",
     accountStatus,
@@ -172,6 +187,10 @@ async function createStudentInternal(db, actor, input) {
       String(input.guardianName || input.fatherName || input.motherName || "").trim(),
     relationship: input.relationship || "Guardian",
     phone: rawPhone || normalizedMobile || "",
+    motherPhone: String(input.motherPhone || "").trim(),
+    studentPhone: String(input.studentPhone || "").trim(),
+    emergencyContact: String(input.emergencyContact || "").trim(),
+    emergencyPhone: String(input.emergencyPhone || "").trim(),
     email: String(input.email || "").trim(),
     address: String(input.address || "").trim(),
     previousSchool: String(input.previousSchool || "").trim(),
@@ -305,18 +324,25 @@ export async function createStudentViaClerk(input) {
   if (isFirebaseConfigured()) {
     const preDb = readDatabase();
     requireClerk(preDb, "students.create");
-    const normalizedMobile = normalizeStudentMobile(
-      nextInput.phone || nextInput.mobile || nextInput.studentId || "",
-    );
+    const rawPhone = String(nextInput.phone || nextInput.mobile || "").trim();
+    const normalizedMobile = normalizeStudentMobile(rawPhone);
     check(
       isValidStudentMobile(normalizedMobile),
-      "Enter a valid student mobile number (this is used as their unique Student ID).",
+      "Enter a valid father's mobile number.",
     );
+    const resolvedStudentId =
+      normalizeStudentUsername(nextInput.studentId || nextInput.loginId || "") ||
+      generateDefaultStudentId(nextInput.name, rawPhone);
+    check(
+      isValidStudentId(resolvedStudentId),
+      "Enter a valid Student ID (at least 4 letters/digits).",
+    );
+    nextInput.studentId = resolvedStudentId;
     const tempPw = nextInput.temporaryPassword || generateStudentTemporaryPassword(nextInput.name);
     const createdAuth = await provisionFirebaseAuthUser({
-      email: studentIdToAuthEmail(normalizedMobile),
+      email: studentIdToAuthEmail(resolvedStudentId),
       password: tempPw,
-      displayName: nextInput.name || normalizedMobile,
+      displayName: nextInput.name || resolvedStudentId,
     });
     nextInput.authUid = createdAuth.uid;
     nextInput.authEmail = createdAuth.email;

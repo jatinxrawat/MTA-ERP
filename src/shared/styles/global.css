@@ -2107,11 +2107,12 @@ select {
 .input-icon {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   padding-left: 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--muted);
+  overflow: hidden;
 }
 .input-icon input {
   width: 100%;
@@ -2119,6 +2120,7 @@ select {
   outline: 0;
   padding-left: 0;
   background: transparent;
+  box-shadow: none;
 }
 .check-label {
   display: flex;
@@ -2169,14 +2171,15 @@ select {
 .login-form .btn {
   min-height: 46px;
 }
-.login-form .input-icon,
-.login-form .input-icon input {
-  background: rgba(255, 255, 255, 0.72);
-  color: #193557;
-}
 .login-form .input-icon {
+  background: rgba(255, 255, 255, 0.72);
   border-color: rgba(25, 53, 87, 0.2);
   backdrop-filter: blur(8px);
+  color: #193557;
+}
+.login-form .input-icon input {
+  background: transparent !important;
+  color: #193557;
 }
 .login-form .input-icon:focus-within {
   background: rgba(255, 255, 255, 0.92);
@@ -2186,21 +2189,36 @@ select {
 .login-form .input-icon input::placeholder {
   color: #5b7493;
 }
-.login[data-theme="dark"] .login-form .input-icon,
-.login[data-theme="dark"] .login-form .input-icon input {
-  background: rgba(15, 29, 48, 0.68);
-  color: #f1f5fc;
+.login-form .input-icon input:-webkit-autofill,
+.login-form .input-icon input:-webkit-autofill:hover,
+.login-form .input-icon input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #193557;
+  -webkit-box-shadow: 0 0 0 1000px #e8eef6 inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 .login[data-theme="dark"] .login-form .input-icon {
-  border-color: rgba(147, 197, 253, 0.25);
+  background: rgba(15, 29, 48, 0.62);
+  border-color: rgba(147, 197, 253, 0.24);
+  color: #f1f5fc;
+}
+.login[data-theme="dark"] .login-form .input-icon input {
+  background: transparent !important;
+  color: #f1f5fc;
 }
 .login[data-theme="dark"] .login-form .input-icon:focus-within {
-  background: rgba(15, 29, 48, 0.88);
+  background: rgba(15, 29, 48, 0.82);
   border-color: #60a5fa;
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.22);
 }
 .login[data-theme="dark"] .login-form .input-icon input::placeholder {
   color: #94a3b8;
+}
+.login[data-theme="dark"] .login-form .input-icon input:-webkit-autofill,
+.login[data-theme="dark"] .login-form .input-icon input:-webkit-autofill:hover,
+.login[data-theme="dark"] .login-form .input-icon input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f1f5fc;
+  -webkit-box-shadow: 0 0 0 1000px #16253b inset;
+  transition: background-color 9999s ease-in-out 0s;
 }
 [data-theme="dark"] .welcome,
 [data-theme="dark"] .profile-banner {

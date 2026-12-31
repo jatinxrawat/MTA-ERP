@@ -419,14 +419,19 @@ const account = [
 ];
 const studentAccount = [
   f(
+    "studentId",
+    "Student ID / Username (auto: first 3 letters + father's mobile if blank)",
+    "text",
+  ),
+  f(
     "temporaryPassword",
-    "Temporary password (auto-generated if blank)",
+    "Temporary password (auto: firstname@2026 if blank)",
     "password",
   ),
   f("accountStatus", "Account status", ["Active", "Inactive"]),
 ];
 const studentContact = [
-  f("phone", "Father's mobile number (unique Student ID)", "tel", true),
+  f("phone", "Father's mobile number", "tel", true),
   f("motherPhone", "Mother's mobile number", "tel", false),
   f("studentPhone", "Student mobile number", "tel", false),
   f("emergencyPhone", "Emergency / additional mobile number", "tel", false),

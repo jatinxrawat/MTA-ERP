@@ -34,8 +34,11 @@ import {
 } from "../utils/dates.js";
 import { normalizeGoogleDriveLink } from "../utils/validation.js";
 import {
+  generateDefaultStudentId,
+  isValidStudentId,
   isValidStudentMobile,
   normalizeStudentMobile,
+  normalizeStudentUsername,
   studentIdToAuthEmail,
 } from "../utils/studentId.js";
 import {
@@ -318,11 +321,16 @@ export async function registerPerson(role, input) {
     );
     let authEmail = "";
     if (role === "student") {
+      const rawPhone = String(nextInput.phone || nextInput.mobile || "").trim();
+      const resolvedStudentId =
+        normalizeStudentUsername(nextInput.studentId || nextInput.loginId || "") ||
+        generateDefaultStudentId(nextInput.name, rawPhone);
       check(
-        isValidStudentMobile(normalizedMobile),
-        "Enter a valid 10-digit mobile number for Student ID.",
+        isValidStudentId(resolvedStudentId),
+        "Enter a valid Student ID (at least 4 letters/digits) or father's mobile number.",
       );
-      authEmail = studentIdToAuthEmail(normalizedMobile);
+      nextInput.studentId = resolvedStudentId;
+      authEmail = studentIdToAuthEmail(resolvedStudentId);
     } else if (isValidStudentMobile(normalizedMobile)) {
       authEmail = `${normalizedMobile}@staff.mta.local`;
     } else if (String(nextInput.email || "").includes("@")) {
@@ -380,27 +388,40 @@ export async function registerPerson(role, input) {
       profile.admission = input.admission || serial(list, "admission", "ADM-");
       unique(list, "admission", profile.admission);
       profile.admissionDate = input.admissionDate || today();
-      const rawPhone = String(input.phone || input.mobile || input.studentId || "").trim();
+      const rawPhone = String(input.phone || input.mobile || "").trim();
       const normalizedMobile = normalizeStudentMobile(rawPhone);
       if (input.requireMobile || rawPhone) {
         check(
           isValidStudentMobile(normalizedMobile),
-          "Enter a valid student mobile number (this is used as their unique Student ID).",
+          "Enter a valid father's mobile number.",
+        );
+        profile.phone = rawPhone || normalizedMobile;
+      }
+      const explicitStudentId = normalizeStudentUsername(
+        nextInput.studentId || input.studentId || input.loginId || "",
+      );
+      const resolvedStudentId =
+        explicitStudentId ||
+        generateDefaultStudentId(name, rawPhone) ||
+        "";
+      if (resolvedStudentId) {
+        check(
+          isValidStudentId(resolvedStudentId),
+          "Enter a valid Student ID (at least 4 letters/digits).",
         );
         check(
           !list.some(
-            (s) =>
-              normalizeStudentMobile(s.studentId || s.phone) === normalizedMobile,
+            (s) => String(s.studentId || "").trim().toLowerCase() === resolvedStudentId,
           ) &&
             !db.users.some(
               (u) =>
                 u.role === "student" &&
-                normalizeStudentMobile(u.studentId || u.loginId) === normalizedMobile,
+                (String(u.studentId || "").trim().toLowerCase() === resolvedStudentId ||
+                  String(u.loginId || "").trim().toLowerCase() === resolvedStudentId),
             ),
-          "Another student already uses this mobile number as their Student ID.",
+          `Student ID "${resolvedStudentId}" is already in use. Choose a different ID.`,
         );
-        profile.phone = rawPhone || normalizedMobile;
-        profile.studentId = normalizedMobile;
+        profile.studentId = resolvedStudentId;
       } else {
         profile.studentId = "";
       }

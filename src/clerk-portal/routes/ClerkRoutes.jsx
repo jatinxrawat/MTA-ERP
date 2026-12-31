@@ -42,6 +42,7 @@ import {
   TimetableManagerPage,
 } from "../pages/AcademicsPages.jsx";
 import {
+  ClerkLeaveApplicationsPage,
   StaffAttendanceViewPage,
   StudentAttendanceViewPage,
 } from "../pages/AttendancePages.jsx";
@@ -115,6 +116,7 @@ function ClerkWorkspaceRoutes() {
         {/* Attendance */}
         <Route path="attendance/students" element={guard("attendance.view", <StudentAttendanceViewPage workspace={workspace} />)} />
         <Route path="attendance/staff" element={guard("attendance.view", <StaffAttendanceViewPage workspace={workspace} />)} />
+        <Route path="attendance/leave" element={guard("attendance.view", <ClerkLeaveApplicationsPage workspace={workspace} />)} />
 
         {/* Certificates & ID Cards */}
         <Route path="certificates" element={guard("certificates.generate", <CertificatesPage workspace={workspace} />)} />

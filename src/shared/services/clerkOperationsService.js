@@ -542,6 +542,71 @@ export async function saveEventViaClerk(input, eventId = null) {
   });
 }
 
+export async function reviewLeaveApplicationViaClerk({
+  applicationId,
+  decision,
+  remarks = "",
+}) {
+  return transaction((db) => {
+    const actor = requireClerk(db, "attendance.view");
+    const app = (db.leaveApplications || []).find((a) => a.id === applicationId);
+    check(app, "Leave application not found.");
+    const isCancelRequest = app.status === "Cancellation Requested";
+    check(
+      ["Submitted", "Under Review", "Cancellation Requested"].includes(
+        app.status,
+      ),
+      "Only pending leave applications can be reviewed.",
+    );
+    const approved = decision === "approve";
+    const before = structuredClone(app);
+    const clerk = (db.clerks || []).find((c) => c.id === actor.clerkProfileId);
+    const reviewerName = clerk?.name || "Office Clerk";
+    const now = stamp();
+
+    app.status = isCancelRequest
+      ? approved
+        ? "Cancelled"
+        : "Approved"
+      : approved
+        ? "Approved"
+        : "Rejected";
+    app.reviewedAt = now;
+    app.reviewedBy = reviewerName;
+    app.reviewedByUserId = actor.userId;
+    app.reviewRemarks = String(remarks || "").trim();
+    app.decisionRemarks = app.reviewRemarks;
+    app.lastUpdatedAt = now;
+    app.timeline = [
+      ...(app.timeline || []),
+      {
+        at: now,
+        actor: reviewerName,
+        role: "Clerk",
+        action: isCancelRequest
+          ? approved
+            ? "Cancellation approved"
+            : "Cancellation rejected"
+          : approved
+            ? "Approved"
+            : "Rejected",
+        note: app.reviewRemarks,
+      },
+    ];
+
+    audit(
+      db,
+      actor,
+      `${app.status} teacher leave application`,
+      "leaveApplications",
+      app.id,
+      before,
+      app,
+    );
+    return app;
+  });
+}
+
 export async function recordClerkExport(reportName, format = "CSV") {
   return transaction((db) => {
     const actor = requireClerk(db, "reports.export", { allowPreview: true });

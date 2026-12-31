@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Edit3 } from "lucide-react";
+import { Check, Edit3, X } from "lucide-react";
 import {
   Button,
   EmptyState,
@@ -8,8 +8,12 @@ import {
   PageHeader,
   Panel,
   StatusBadge,
+  Tabs,
 } from "../../shared/components/ui/index.jsx";
-import { submitAttendanceCorrectionViaClerk } from "../../shared/services/clerkOperationsService.js";
+import {
+  reviewLeaveApplicationViaClerk,
+  submitAttendanceCorrectionViaClerk,
+} from "../../shared/services/clerkOperationsService.js";
 import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
 import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
 import { displayDate, today } from "../../shared/utils/dates.js";
@@ -229,6 +233,275 @@ export function StaffAttendanceViewPage({ workspace }) {
           )}
         </div>
       </Panel>
+    </>
+  );
+}
+
+const PENDING_LEAVE_STATUSES = [
+  "Submitted",
+  "Under Review",
+  "Cancellation Requested",
+];
+
+export function ClerkLeaveApplicationsPage({ workspace }) {
+  const { db, isPreview } = workspace;
+  const { notify } = useToast();
+  const [filter, setFilter] = useState("pending");
+  const [reviewTarget, setReviewTarget] = useState(null);
+  const [remarks, setRemarks] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const allApps = useMemo(
+    () =>
+      (db.leaveApplications || [])
+        .filter((a) => a.status !== "Draft")
+        .sort((a, b) =>
+          String(b.submittedAt || b.lastUpdatedAt || b.startDate || "").localeCompare(
+            String(a.submittedAt || a.lastUpdatedAt || a.startDate || ""),
+          ),
+        ),
+    [db.leaveApplications],
+  );
+
+  const counts = useMemo(
+    () => ({
+      pending: allApps.filter((a) => PENDING_LEAVE_STATUSES.includes(a.status)).length,
+      approved: allApps.filter((a) => a.status === "Approved").length,
+      rejected: allApps.filter((a) => a.status === "Rejected").length,
+      all: allApps.length,
+    }),
+    [allApps],
+  );
+
+  const visible = useMemo(() => {
+    if (filter === "pending") {
+      return allApps.filter((a) => PENDING_LEAVE_STATUSES.includes(a.status));
+    }
+    if (filter === "approved") return allApps.filter((a) => a.status === "Approved");
+    if (filter === "rejected") return allApps.filter((a) => a.status === "Rejected");
+    return allApps;
+  }, [allApps, filter]);
+
+  async function submitReview() {
+    if (!reviewTarget || busy) return;
+    setBusy(true);
+    try {
+      const updated = await reviewLeaveApplicationViaClerk({
+        applicationId: reviewTarget.app.id,
+        decision: reviewTarget.decision,
+        remarks,
+      });
+      notify(`Leave application marked as ${updated.status}.`, "success");
+      setReviewTarget(null);
+      setRemarks("");
+    } catch (error) {
+      notify(error.message || "Could not update leave application.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="Teacher Leave Applications"
+        subtitle="Review, approve, or reject leave requests submitted by teachers."
+      />
+
+      <section className="clerk-stats-grid" aria-label="Leave summary">
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Pending Review</span>
+          <strong>{counts.pending}</strong>
+          <small>Awaiting clerk or admin decision</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Approved</span>
+          <strong>{counts.approved}</strong>
+          <small>Approved teacher leave requests</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Rejected</span>
+          <strong>{counts.rejected}</strong>
+          <small>Declined leave applications</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Total Submitted</span>
+          <strong>{counts.all}</strong>
+          <small>All non-draft teacher applications</small>
+        </div>
+      </section>
+
+      <Tabs
+        items={[
+          ["pending", `Pending (${counts.pending})`],
+          ["approved", `Approved (${counts.approved})`],
+          ["rejected", `Rejected (${counts.rejected})`],
+          ["all", `All (${counts.all})`],
+        ]}
+        value={filter}
+        onChange={setFilter}
+      />
+
+      <Panel title="Leave Requests">
+        <div className="padded" style={{ display: "grid", gap: 12 }}>
+          {visible.map((app) => {
+            const teacher = (db.teachers || []).find((t) => t.id === app.teacherId);
+            const leaveType = (db.leaveTypes || []).find(
+              (lt) => lt.id === app.leaveTypeId,
+            );
+            const isPending = PENDING_LEAVE_STATUSES.includes(app.status);
+            const days =
+              app.days ?? app.requestedDays ?? (app.halfDay ? 0.5 : "—");
+            return (
+              <div
+                key={app.id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: 14,
+                  display: "grid",
+                  gap: 8,
+                  background: "var(--card)",
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "flex-start",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <strong style={{ fontSize: 15 }}>
+                      {teacher?.name || app.teacherId || "Teacher"}
+                    </strong>
+                    <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                      {leaveType?.name || "Leave"} · {displayDate(app.startDate)}
+                      {app.endDate && app.endDate !== app.startDate
+                        ? ` – ${displayDate(app.endDate)}`
+                        : ""}
+                      {" · "}
+                      {days} {Number(days) === 1 ? "day" : "days"}
+                      {app.halfDay ? ` (${app.halfDaySlot || "Half day"})` : ""}
+                    </div>
+                  </div>
+                  <StatusBadge status={app.status} />
+                </div>
+
+                {app.reason && (
+                  <p style={{ margin: 0, fontSize: 13.5 }}>{app.reason}</p>
+                )}
+
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {app.contactDuringLeave
+                      ? `Contact: ${app.contactDuringLeave}`
+                      : "No contact provided"}
+                    {app.reviewedBy ? ` · Reviewed by ${app.reviewedBy}` : ""}
+                    {app.reviewRemarks ? ` · "${app.reviewRemarks}"` : ""}
+                  </div>
+                  {isPending && !isPreview && (
+                    <div className="actions">
+                      <Button
+                        icon={Check}
+                        variant="primary"
+                        onClick={() => {
+                          setReviewTarget({ app, decision: "approve", teacher });
+                          setRemarks("");
+                        }}
+                      >
+                        {app.status === "Cancellation Requested"
+                          ? "Approve cancellation"
+                          : "Approve"}
+                      </Button>
+                      <Button
+                        icon={X}
+                        onClick={() => {
+                          setReviewTarget({ app, decision: "reject", teacher });
+                          setRemarks("");
+                        }}
+                      >
+                        {app.status === "Cancellation Requested"
+                          ? "Reject cancellation"
+                          : "Reject"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+
+          {!visible.length && (
+            <EmptyState
+              title="No leave applications here"
+              body={
+                filter === "pending"
+                  ? "All submitted teacher leave requests have been reviewed."
+                  : "Switch tabs to inspect other leave requests."
+              }
+            />
+          )}
+        </div>
+      </Panel>
+
+      {reviewTarget && (
+        <Modal
+          title={
+            reviewTarget.decision === "approve"
+              ? "Approve leave request"
+              : "Reject leave request"
+          }
+          onClose={() => {
+            if (!busy) setReviewTarget(null);
+          }}
+        >
+          <div style={{ display: "grid", gap: 12 }}>
+            <p style={{ margin: 0, fontSize: 14 }}>
+              <strong>{reviewTarget.teacher?.name || "Teacher"}</strong> ·{" "}
+              {displayDate(reviewTarget.app.startDate)}
+              {reviewTarget.app.endDate &&
+              reviewTarget.app.endDate !== reviewTarget.app.startDate
+                ? ` – ${displayDate(reviewTarget.app.endDate)}`
+                : ""}
+            </p>
+            <Field label="Remarks (optional)">
+              <textarea
+                rows={3}
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Add a note for the teacher or administration…"
+              />
+            </Field>
+            <div className="actions" style={{ justifyContent: "flex-end" }}>
+              <Button disabled={busy} onClick={() => setReviewTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                disabled={busy}
+                onClick={submitReview}
+              >
+                {busy
+                  ? "Saving…"
+                  : reviewTarget.decision === "approve"
+                    ? "Confirm approval"
+                    : "Confirm rejection"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

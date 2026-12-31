@@ -48,6 +48,16 @@ export default function ClerkDashboard({ workspace }) {
     [db, refDate, can],
   );
 
+  const pendingLeaveCount = useMemo(
+    () =>
+      (db.leaveApplications || []).filter((a) =>
+        ["Submitted", "Under Review", "Cancellation Requested"].includes(
+          a.status,
+        ),
+      ).length,
+    [db.leaveApplications],
+  );
+
   const pendingRequestsCount = useMemo(() => {
     const sets = [
       db.feeConcessionRequests || [],
@@ -127,6 +137,13 @@ export default function ClerkDashboard({ workspace }) {
             <span className="muted" style={{ fontSize: 12 }}>Outstanding Balance</span>
             <strong>{formatINR(feeSummary.totalOutstandingPaise)}</strong>
             <small>{feeSummary.defaulterCount} account(s) with overdue dues</small>
+          </Link>
+        )}
+        {can("attendance.view") && (
+          <Link to="/clerk/attendance/leave" className="clerk-stat-card">
+            <span className="muted" style={{ fontSize: 12 }}>Teacher Leave Requests</span>
+            <strong>{pendingLeaveCount}</strong>
+            <small>Pending leave applications to approve or reject</small>
           </Link>
         )}
         <Link to="/clerk/my-requests" className="clerk-stat-card">

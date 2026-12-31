@@ -6,6 +6,7 @@ import {
   BookOpenCheck,
   CalendarClock,
   CalendarDays,
+  CalendarMinus,
   CheckCircle2,
   ClipboardCheck,
   Contact,
@@ -91,6 +92,7 @@ export const CLERK_NAV_GROUPS = [
     items: [
       { path: "attendance/students", label: "Student Attendance", icon: ClipboardCheck, perm: "attendance.view" },
       { path: "attendance/staff", label: "Staff Attendance", icon: UserCheck, perm: "attendance.view" },
+      { path: "attendance/leave", label: "Leave Applications", icon: CalendarMinus, perm: "attendance.view" },
     ],
   },
   {
