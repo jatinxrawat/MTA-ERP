@@ -1,3 +1,4 @@
+import { StudentManageDialog } from "../../admin-portal/components/StudentManageDialog.jsx";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -66,6 +67,9 @@ export function StudentDirectoryPage({ workspace }) {
   const navigate = useNavigate();
   const { notify } = useToast();
 
+  const { studentId: routeStudentId } = useParams();
+  const [managedId, setManagedId] = useState(null);
+  const studentId = routeStudentId || managedId;
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [classFilter, setClassFilter] = useState("");
@@ -267,7 +271,7 @@ export function StudentDirectoryPage({ workspace }) {
                         <Button aria-label={`Profile ${student.name}`}
                           onClick={() => navigate(`/clerk/students/${student.id}`)}>Profile</Button>
                         <Button aria-label={`Manage ${student.name}`}
-                          onClick={() => navigate(`/clerk/students/${student.id}/manage`)}>Manage</Button>
+                          onClick={() => setManagedId(student.id)}>Manage</Button>
                       </div>
                     </td>
                   </tr>
@@ -286,6 +290,15 @@ export function StudentDirectoryPage({ workspace }) {
           </div>
         )}
       </Panel>
+      {studentId && (
+        <StudentManageDialog
+          key={studentId}
+          db={db}
+          sessionId={sessionId}
+          studentId={studentId}
+          onClose={() => routeStudentId ? navigate("/clerk/students", { replace: true }) : setManagedId(null)}
+        />
+      )}
       {filtersOpen && (
         <Modal title="Filter students" onClose={() => setFiltersOpen(false)}>
           <div className="form-grid">

@@ -106,20 +106,6 @@ function ClerkStudentOverviewRoute({ workspace }) {
   );
 }
 
-function ClerkStudentManageRoute({ workspace }) {
-  const { studentId } = useParams();
-  return (
-    <div className="admin-shell" style={{ display: "contents" }}>
-      <Records
-        page="students"
-        db={workspace.db}
-        sessionId={workspace.sessionId}
-        subpath={studentId}
-      />
-    </div>
-  );
-}
-
 function ClerkWorkspaceRoutes() {
   const workspace = useClerkWorkspace();
   const guard = (perm, element) => (
@@ -141,7 +127,7 @@ function ClerkWorkspaceRoutes() {
         <Route path="students/register" element={guard("students.create", <ClerkRegisterStudentRoute workspace={workspace} />)} />
         <Route path="students/create" element={guard("students.create", <ClerkRegisterStudentRoute workspace={workspace} />)} />
         <Route path="students/:studentId" element={guard("students.view", <ClerkStudentOverviewRoute workspace={workspace} />)} />
-        <Route path="students/:studentId/manage" element={guard("students.view", <ClerkStudentManageRoute workspace={workspace} />)} />
+        <Route path="students/:studentId/manage" element={guard("students.view", <StudentDirectoryPage workspace={workspace} />)} />
         <Route path="admissions" element={guard("students.create", <AdmissionsPage workspace={workspace} />)} />
         <Route path="parents" element={guard("guardians.view", <ParentDirectoryPage workspace={workspace} />)} />
         <Route path="documents" element={guard("documents.manage", <DocumentsPage workspace={workspace} />)} />

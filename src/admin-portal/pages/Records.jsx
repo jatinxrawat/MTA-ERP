@@ -1,4 +1,4 @@
-import "../admin.css";
+import { StudentManageDialog } from "../components/StudentManageDialog.jsx";
 import SalarySettings from "../../shared/components/SalarySettings.jsx";
 import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
 import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
@@ -992,7 +992,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           onSaved={saved}
         />
       )}
-      {detail && !creating && !editing && !dialog && !credentials && (
+      {detail && !creating && !editing && !dialog && !credentials && (page === "students" ? (
+        <StudentManageDialog key={detail.id} db={db} sessionId={sessionId} studentId={detail.id} onClose={close} />
+      ) : (
         <RecordDetail
           {...{ db, page }}
           row={{ ...detail, source: detail.source || type }}
@@ -1000,7 +1002,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           onEdit={() => setDialog("edit")}
           onAction={setDialog}
         />
-      )}
+      ))}
       {[
         "correct",
         "reset",

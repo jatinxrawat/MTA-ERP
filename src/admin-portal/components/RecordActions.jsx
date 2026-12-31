@@ -232,7 +232,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Publish frozen payslip
           </Button>
         )}
-        {canEdit && allowed("students.edit") && <Button onClick={onEdit}>Edit record</Button>}
+        {canEdit && <Button disabled={!allowed("students.edit")} title={allowed("students.edit") ? undefined : "Requires student editing permission"} onClick={onEdit}>Edit record</Button>}
         {page === "teachers" && (
           <Link className="btn" to={"/admin/portal-access?teacher=" + row.id}>
             Open Teacher Portal
@@ -442,8 +442,8 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Correct attendance
           </Button>
         )}
-        {person && !account && !clerkStudent && (
-          <Button onClick={() => onAction("provision")}>
+        {person && !account && !summary.loading && !summary.failed && (
+          <Button disabled={clerkStudent} title={clerkStudent ? "Admin only" : undefined} onClick={() => onAction("provision")}>
             Create login account
           </Button>
         )}
@@ -464,8 +464,8 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
                 Manage account
               </Button>
             )}
-            {row.role !== "admin" && allowed("students.resetPassword") && (
-              <Button onClick={() => onAction("reset")}>
+            {row.role !== "admin" && (
+              <Button disabled={!allowed("students.resetPassword")} title={allowed("students.resetPassword") ? undefined : "Requires password reset permission"} onClick={() => onAction("reset")}>
                 Reset credentials
               </Button>
             )}
@@ -498,8 +498,10 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Delete clerk
           </Button>
         )}
-        {page === "students" && !clerkStudent && (
+        {page === "students" && (
           <Button
+            disabled={clerkStudent}
+            title={clerkStudent ? "Admin only" : undefined}
             onClick={() => onAction("deleteStudent")}
             style={{
               borderColor: "#dc2626",
@@ -584,11 +586,13 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
                   Live account details unavailable. <Button onClick={summary.reload}>Retry</Button>
                 </div>
               )}
-              {summary.loading ? <p>Loading student account…</p> : (!summary.failed || account) && (
+              {summary.loading ? <p>Loading student account…</p> : (
                 <StudentAccountManagementPanel
                   db={db}
                   student={row}
                   account={account}
+                  showRestrictedActions
+                  unavailable={summary.failed && !account}
                   isAdmin={!clerkStudent}
                   canManageAccounts={allowed("students.manageAccounts")}
                   canResetPassword={allowed("students.resetPassword")}

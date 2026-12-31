@@ -42,6 +42,8 @@ export function StudentAccountManagementPanel({
   db,
   student,
   account,
+  unavailable = false,
+  showRestrictedActions = false,
   isAdmin = false,
   canManageAccounts = false,
   canResetPassword = false,
@@ -52,7 +54,7 @@ export function StudentAccountManagementPanel({
   const user = account ?? (db?.users || []).find(
     (u) => u.profileId === student?.id && u.role === "student",
   );
-  const accountState = deriveStudentAccountState(student, user, { profileOnly: !!db?.clerkPermissions && account === undefined });
+  const accountState = unavailable ? { status: "Unavailable", tone: "neutral" } : deriveStudentAccountState(student, user, { profileOnly: !!db?.clerkPermissions && account === undefined });
 
   const [actionModal, setActionModal] = useState("");
   const [reason, setReason] = useState("");
@@ -128,15 +130,17 @@ export function StudentAccountManagementPanel({
             </div>
           </div>
           <div className="actions" style={{ flexWrap: "wrap" }}>
-            {!needsProvision && allowManage && (
-              <Button icon={Power} onClick={() => openModal(isDisabled ? "activate" : "deactivate")}>
+            {!needsProvision && (allowManage || showRestrictedActions) && (
+              <Button icon={Power} disabled={unavailable || !allowManage} title={!allowManage ? "Requires account management permission" : undefined} onClick={() => openModal(isDisabled ? "activate" : "deactivate")}>
                 {isDisabled ? "Activate account" : "Deactivate account"}
               </Button>
             )}
-            {needsProvision && allowProvision && (
+            {needsProvision && (allowProvision || showRestrictedActions) && (
               <Button
                 kind="primary"
                 icon={UserPlus}
+                disabled={!allowProvision}
+                title={!allowProvision ? "Requires student registration permission" : undefined}
                 onClick={() => openModal("provision")}
               >
                 Provision Portal Account
@@ -152,18 +156,18 @@ export function StudentAccountManagementPanel({
               {student.studentId || student.phone || "Not Assigned"}
             </dd>
           </div>
-          {isAdmin && (
+          {(isAdmin || showRestrictedActions) && (
             <div>
               <dt>Password</dt>
               <dd style={{ fontFamily: "monospace", fontSize: 12, fontWeight: 700 }}>
-                {!user
+                {unavailable || user?.partial ? "—" : !user
                   ? "Not Provisioned"
                   : user.lastResetAt
                     ? `Reset by Admin (${displayDate(String(user.lastResetAt).slice(0, 10))})`
                     : user.passwordChangedAt
                       ? "Changed by student"
                       : user.mustChangePassword || user.passwordChangeRequired
-                        ? generateStudentTemporaryPassword(student.name)
+                        ? (isAdmin ? generateStudentTemporaryPassword(student.name) : "Temporary password set")
                         : "Set (hidden for security)"}
               </dd>
             </div>
@@ -171,19 +175,19 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Account Creation Date</dt>
             <dd>
-              {user?.partial ? "—" : user?.createdAt || student.createdAt
+              {unavailable || user?.partial ? "—" : user?.createdAt || student.createdAt
                 ? displayDate((user?.createdAt || student.createdAt).slice(0, 10))
                 : "—"}
             </dd>
           </div>
           <div>
             <dt>Last Login Date</dt>
-            <dd>{user?.partial ? "—" : user?.lastLoginAt ? formatTimestamp(user.lastLoginAt) : "Never signed in"}</dd>
+            <dd>{unavailable || user?.partial ? "—" : user?.lastLoginAt ? formatTimestamp(user.lastLoginAt) : "Never signed in"}</dd>
           </div>
           <div>
             <dt>Password Setup Status</dt>
             <dd>
-              {user?.partial ? "—" : !user
+              {unavailable || user?.partial ? "—" : !user
                 ? "Not Provisioned"
                 : user.mustChangePassword || user.passwordChangeRequired
                   ? "Pending First-Login Setup"
@@ -193,7 +197,7 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Last Password Change</dt>
             <dd>
-              {user?.partial ? "—" : user?.passwordChangedAt
+              {unavailable || user?.partial ? "—" : user?.passwordChangedAt
                 ? formatTimestamp(user.passwordChangedAt)
                 : user?.lastResetAt
                   ? formatTimestamp(user.lastResetAt)
@@ -203,7 +207,7 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Verified Recovery Email</dt>
             <dd>
-              {user?.summaryOnly ? "Restricted" : user?.recoveryEmail
+              {unavailable ? "—" : (!isAdmin && showRestrictedActions) || user?.summaryOnly ? "Restricted" : user?.recoveryEmail
                 ? `${user.recoveryEmail} (${user.recoveryEmailVerified ? "Verified" : "Unverified"})`
                 : "School-assisted office reset only"}
             </dd>
