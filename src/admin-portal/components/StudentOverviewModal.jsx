@@ -38,7 +38,7 @@ import {
   generateOfficialTransferCertificatePdf,
 } from "../../shared/utils/academyDocumentsPdf.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
-import { displayDate } from "../../shared/utils/dates.js";
+import { displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
 import { PendingFeeCertModal } from "../../shared/components/PendingFeeCertModal.jsx";

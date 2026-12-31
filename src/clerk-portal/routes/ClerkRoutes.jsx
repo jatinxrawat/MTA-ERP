@@ -17,9 +17,7 @@ import ArchivedStudentsPanel from "../../shared/components/ArchivedStudentsPanel
 import ClerkDashboard from "../pages/Dashboard.jsx";
 import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
-  RegisterStudentPage,
   StudentDirectoryPage,
-  StudentProfilePage,
 } from "../pages/StudentsPages.jsx";
 import AdmissionsPage from "../pages/AdmissionsPages.jsx";
 import {
@@ -46,7 +44,6 @@ import {
   ClerkMarksMonitoringPage,
   RegisterTeacherPage,
   TeacherDirectoryPage,
-  TimetableManagerPage,
 } from "../pages/AcademicsPages.jsx";
 import {
   ClerkLeaveApplicationsPage,
