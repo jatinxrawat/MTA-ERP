@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
   CalendarDays,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   Command,
@@ -21,6 +22,8 @@ import {
 import {
   Brand,
   Button,
+  Drawer,
+  EmptyState,
   IconButton,
   Modal,
   SearchBar,
@@ -40,8 +43,32 @@ export function ClerkLayout({ workspace, children }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifFilter, setNotifFilter] = useState("All");
+  const [notifQuery, setNotifQuery] = useState("");
+  const readStorageKey = `mta_clerk_read_notifs_${session?.userId || "clerk"}`;
+  const [readIds, setReadIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(readStorageKey);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  function markNotifRead(ids) {
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      for (const id of ids) next.add(id);
+      try {
+        localStorage.setItem(readStorageKey, JSON.stringify([...next]));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     const onKey = (e) => {
@@ -89,7 +116,7 @@ export function ClerkLayout({ workspace, children }) {
     [can],
   );
 
-  // Recent notifications relevant to Clerk (new admission enquiries + Admin review decisions + recent notices)
+  // Notifications relevant to Clerk (enquiries + pending teacher leave + Admin review decisions + recent notices)
   const notifications = useMemo(() => {
     const items = [];
     const newEnquiries = [...(db.admissionEnquiries || [])]
@@ -99,11 +126,13 @@ export function ClerkLayout({ workspace, children }) {
           String(a.createdAt || a.enquiryDate || ""),
         ),
       );
-    for (const enq of newEnquiries.slice(0, 5)) {
+    for (const enq of newEnquiries.slice(0, 10)) {
       const grade = enq.targetClassLabel || "";
       items.push({
         id: `enq-${enq.id}`,
-        title: "You have a new enquiry",
+        category: "Enquiries",
+        date: enq.enquiryDate || String(enq.createdAt || "").slice(0, 10) || "",
+        title: "New admission enquiry",
         detail: [
           enq.applicantName || enq.guardianName,
           grade,
@@ -112,6 +141,29 @@ export function ClerkLayout({ workspace, children }) {
           .filter(Boolean)
           .join(" · "),
         to: "/clerk/admissions",
+      });
+    }
+    const pendingLeaves = [...(db.leaveApplications || [])]
+      .filter((l) => l.status === "Pending")
+      .sort((a, b) =>
+        String(b.appliedAt || b.startDate || "").localeCompare(
+          String(a.appliedAt || a.startDate || ""),
+        ),
+      );
+    for (const app of pendingLeaves.slice(0, 10)) {
+      const teacher = (db.teachers || []).find((t) => t.id === app.teacherId);
+      items.push({
+        id: `leave-${app.id}`,
+        category: "Leave",
+        date: app.startDate || "",
+        title: `${teacher?.name || "Teacher"} applied for leave`,
+        detail: [
+          app.isSpecialLeave ? `Special Leave${app.specialLeaveReason ? ` (${app.specialLeaveReason})` : ""}` : "Leave request",
+          app.startDate && app.endDate ? `${app.startDate} to ${app.endDate}` : app.startDate,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        to: "/clerk/attendance/leave",
       });
     }
     const reqSources = [
@@ -125,6 +177,8 @@ export function ClerkLayout({ workspace, children }) {
         if (r.status && r.status !== "Pending") {
           items.push({
             id: `${key}-${r.id}`,
+            category: "Approvals",
+            date: String(r.reviewedAt || r.updatedAt || r.date || "").slice(0, 10),
             title: `${label}: ${r.status}`,
             detail: r.name || r.receiptNumber || r.type || r.id,
             to: "/clerk/my-requests",
@@ -132,16 +186,42 @@ export function ClerkLayout({ workspace, children }) {
         }
       }
     }
-    for (const n of (db.notices || []).slice(0, 4)) {
+    for (const n of (db.notices || []).slice(0, 10)) {
       items.push({
         id: `n-${n.id}`,
+        category: "Notices",
+        date: n.date || "",
         title: n.title,
         detail: `${n.date || ""} · ${n.category || "Notice"}`,
         to: "/clerk/notices",
       });
     }
-    return items.slice(0, 12);
-  }, [db]);
+    return items.map((item) => ({ ...item, read: readIds.has(item.id) }));
+  }, [db, readIds]);
+
+  const unreadNotifCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications],
+  );
+
+  const filteredNotifications = useMemo(() => {
+    const q = notifQuery.trim().toLowerCase();
+    return notifications.filter((n) => {
+      if (notifFilter === "Unread" && n.read) return false;
+      if (
+        notifFilter !== "All" &&
+        notifFilter !== "Unread" &&
+        n.category !== notifFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return [n.title, n.detail, n.category, n.date]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [notifications, notifFilter, notifQuery]);
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -372,11 +452,11 @@ export function ClerkLayout({ workspace, children }) {
             <ThemeToggle />
             <IconButton
               className="clerk-bell-btn"
-              label="Notifications"
+              label={`Notifications${unreadNotifCount ? `, ${unreadNotifCount} unread` : ""}`}
               onClick={() => setNotifOpen(true)}
             >
               <Bell size={17} />
-              {notifications.length > 0 && <i aria-hidden="true" />}
+              {unreadNotifCount > 0 && <i aria-hidden="true" />}
             </IconButton>
             <button
               type="button"
@@ -510,30 +590,123 @@ export function ClerkLayout({ workspace, children }) {
       )}
 
       {notifOpen && (
-        <Modal title="Notifications & Request Updates" onClose={() => setNotifOpen(false)}>
-          <div style={{ display: "grid", gap: 10 }}>
-            {notifications.map((n) => (
-              <Link
-                key={n.id}
-                to={n.to}
-                onClick={() => setNotifOpen(false)}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 10,
-                  display: "grid",
-                  gap: 2,
-                }}
-              >
-                <strong>{n.title}</strong>
-                <small className="muted">{n.detail}</small>
-              </Link>
-            ))}
-            {!notifications.length && (
-              <p className="muted">No recent notifications.</p>
-            )}
+        <Drawer
+          title="Notifications"
+          onClose={() => setNotifOpen(false)}
+        >
+          <div style={{ display: "grid", gap: 14 }}>
+            <div className="actions between" style={{ flexWrap: "wrap", gap: 8 }}>
+              <span className="muted" style={{ fontSize: 13 }}>
+                {unreadNotifCount} unread alert(s)
+              </span>
+              <div className="actions" style={{ gap: 8, flexWrap: "wrap" }}>
+                <Link
+                  className="text-btn"
+                  to="/clerk/notices"
+                  onClick={() => setNotifOpen(false)}
+                >
+                  View Notices
+                </Link>
+                <Button
+                  icon={CheckCheck}
+                  disabled={unreadNotifCount === 0}
+                  onClick={() => markNotifRead(notifications.map((n) => n.id))}
+                >
+                  Mark all read
+                </Button>
+              </div>
+            </div>
+
+            <SearchBar
+              value={notifQuery}
+              onChange={setNotifQuery}
+              placeholder="Search notifications..."
+            />
+
+            <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
+              {["All", "Unread", "Enquiries", "Leave", "Approvals", "Notices"].map(
+                (cat) => (
+                  <Button
+                    key={cat}
+                    kind={notifFilter === cat ? "primary" : undefined}
+                    onClick={() => setNotifFilter(cat)}
+                  >
+                    {cat}
+                  </Button>
+                ),
+              )}
+            </div>
+
+            <div style={{ display: "grid", gap: 10 }}>
+              {filteredNotifications.map((n) => (
+                <article
+                  key={n.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    padding: 12,
+                    display: "grid",
+                    gap: 6,
+                    background: n.read
+                      ? "transparent"
+                      : "color-mix(in srgb, var(--accent) 5%, var(--surface))",
+                    opacity: n.read ? 0.72 : 1,
+                  }}
+                >
+                  <div className="actions between" style={{ gap: 8 }}>
+                    <small className="muted">
+                      {n.category}
+                      {n.date ? ` · ${n.date}` : ""}
+                    </small>
+                    <StatusBadge status={n.read ? "Read" : "Unread"} />
+                  </div>
+                  <Link
+                    to={n.to}
+                    onClick={() => {
+                      if (!n.read) markNotifRead([n.id]);
+                      setNotifOpen(false);
+                    }}
+                    style={{ display: "grid", gap: 2 }}
+                  >
+                    <strong style={{ fontSize: 14 }}>{n.title}</strong>
+                    {n.detail && (
+                      <small className="muted" style={{ fontSize: 12.5 }}>
+                        {n.detail}
+                      </small>
+                    )}
+                  </Link>
+                  <div className="actions" style={{ gap: 10 }}>
+                    <Link
+                      className="text-btn"
+                      to={n.to}
+                      onClick={() => {
+                        if (!n.read) markNotifRead([n.id]);
+                        setNotifOpen(false);
+                      }}
+                    >
+                      Open
+                    </Link>
+                    {!n.read && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() => markNotifRead([n.id])}
+                      >
+                        Mark as read
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+              {!filteredNotifications.length && (
+                <EmptyState
+                  title="No notifications here"
+                  detail="You are all caught up."
+                />
+              )}
+            </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {profileOpen && (

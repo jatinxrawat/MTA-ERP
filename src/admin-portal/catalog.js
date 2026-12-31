@@ -15,6 +15,7 @@ import {
   LibraryBig,
   NotebookPen,
   FileSpreadsheet,
+  FileText,
   FlaskConical,
   ClipboardList,
   UserCheck,
@@ -33,6 +34,7 @@ import {
   UserRound,
   ClipboardCheck,
   IndianRupee,
+  Percent,
   Inbox,
 } from "lucide-react";
 
@@ -54,7 +56,16 @@ export const groups = [
       ["clerks", "Clerks", BriefcaseBusiness],
       ["students", "Students", Contact],
       ["archived-students", "Archived students", Archive],
+    ],
+  ],
+  [
+    "Fees & finance",
+    [
+      ["fee-dashboard", "Fee dashboard", Wallet],
       ["student-fees", "Student fees", IndianRupee],
+      ["outstanding-fees", "Outstanding fees", Bell],
+      ["fee-concessions", "Fee concessions", Percent],
+      ["fee-reports", "Fee reports", FileText],
     ],
   ],
   [

@@ -55,6 +55,9 @@ import {
 } from "../../shared/utils/moneyUtils.js";
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
+import { audit, transaction, uid } from "../../shared/database/database.js";
+import { sessionFor } from "../../shared/services/authService.js";
+import { currentAcademicYearKey } from "../../shared/components/StudentFeeTracker.jsx";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
 import { resolveGuardianPhone } from "../../shared/services/feeReminderService.js";
@@ -1285,152 +1288,420 @@ export function PaymentsAndReceiptsPage({ workspace, mode = "receipts" }) {
 }
 
 export function ConcessionsAndRefundsPage({ workspace }) {
-  const { db, sessionId, can, isPreview } = workspace;
+  const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
+  const yearKey = currentAcademicYearKey();
+  const [search, setSearch] = useState("");
+  const [studentQuery, setStudentQuery] = useState("");
   const [conOpen, setConOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [cForm, setCForm] = useState({
-    studentId: db.students?.[0]?.id || "",
+    studentId: "",
     category: "Sibling Discount",
-    amount: "2000",
+    amount: "",
     reason: "",
   });
+
+  const activeStudents = useMemo(
+    () => (db.students || []).filter((s) => s.status !== "Archived"),
+    [db.students],
+  );
+
+  const matchingStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    if (!q) return activeStudents;
+    return activeStudents.filter((s) =>
+      [s.name, s.admission, s.studentId, s.phone]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [activeStudents, studentQuery]);
+
+  const concessionRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (db.studentFeePlans || [])
+      .filter((p) => Number(p.concessionAmount || 0) > 0)
+      .map((p) => {
+        const stu = (db.students || []).find((s) => s.id === p.studentId);
+        return { plan: p, student: stu };
+      })
+      .filter(({ plan, student }) => {
+        if (!q) return true;
+        return [
+          student?.name,
+          student?.admission,
+          student?.studentId,
+          plan.concessionReason,
+          plan.concessionCategory,
+          classLabel(db, student?.classId || plan.classId),
+        ]
+          .join(" ")
+          .toLowerCase()
+          .includes(q);
+      });
+  }, [db, search]);
+
+  const totalDiscount = useMemo(
+    () =>
+      concessionRows.reduce(
+        (sum, r) => sum + Math.max(0, Number(r.plan.concessionAmount || 0)),
+        0,
+      ),
+    [concessionRows],
+  );
+
+  const selectedStudentPlan = useMemo(() => {
+    if (!cForm.studentId) return null;
+    return (
+      (db.studentFeePlans || []).find(
+        (p) => p.studentId === cForm.studentId && p.yearKey === yearKey,
+      ) ||
+      (db.studentFeePlans || []).find((p) => p.studentId === cForm.studentId) ||
+      null
+    );
+  }, [db.studentFeePlans, cForm.studentId, yearKey]);
+
+  const previewAnnual = Number(selectedStudentPlan?.annualTotal || 0);
+  const previewPaid = Number(selectedStudentPlan?.paidAmount || 0);
+  const previewAmount = Math.max(0, Number(cForm.amount || 0));
+  const previewPending = Math.max(0, previewAnnual - previewAmount - previewPaid);
+
+  async function handleGrantConcession(e) {
+    e.preventDefault();
+    if (saving) return;
+    if (!cForm.studentId) {
+      notify("Select a student.", true);
+      return;
+    }
+    const amt = Math.max(0, Number(cForm.amount || 0));
+    if (!amt) {
+      notify("Enter a positive concession amount.", true);
+      return;
+    }
+    if (!cForm.reason.trim()) {
+      notify("Enter a reason for the concession.", true);
+      return;
+    }
+    setSaving(true);
+    try {
+      await transaction((draftDb) => {
+        const actor = sessionFor(draftDb);
+        if (!actor || !["admin", "clerk"].includes(actor.role)) {
+          throw new Error("Sign in as Admin or Clerk to grant concessions.");
+        }
+        const stu = (draftDb.students || []).find((s) => s.id === cForm.studentId);
+        if (!stu) throw new Error("Student not found.");
+        const now = new Date().toISOString();
+        const reasonText = `${cForm.category}: ${cForm.reason.trim()}`;
+        const plans = (draftDb.studentFeePlans ||= []);
+        const docId = `${stu.id}_${yearKey}`;
+        const existing = plans.find(
+          (p) => p.id === docId || (p.studentId === stu.id && p.yearKey === yearKey),
+        );
+        if (existing) {
+          const before = structuredClone(existing);
+          const annual = Number(existing.annualTotal || Number(existing.monthlyFee || 0) * 12);
+          const paid = Number(existing.paidAmount || 0);
+          existing.concessionAmount = amt;
+          existing.concessionCategory = cForm.category;
+          existing.concessionReason = reasonText;
+          existing.pendingAmount = Math.max(0, annual - amt - paid);
+          existing.updatedAt = now;
+          existing.updatedBy = actor.name || actor.role;
+          audit(draftDb, actor, "Granted fee concession", "studentFeePlans", existing.id, before, existing, reasonText);
+        } else {
+          const created = {
+            id: docId,
+            studentId: stu.id,
+            classId: stu.classId || "",
+            sessionId: sessionId || draftDb.sessionId || "",
+            yearKey,
+            monthlyFee: 0,
+            annualTotal: 0,
+            paidMonths: [],
+            paidCount: 0,
+            paidAmount: 0,
+            concessionAmount: amt,
+            concessionCategory: cForm.category,
+            concessionReason: reasonText,
+            pendingAmount: 0,
+            payments: [],
+            createdAt: now,
+            updatedAt: now,
+            updatedBy: actor.name || actor.role,
+          };
+          plans.unshift(created);
+          audit(draftDb, actor, "Granted fee concession", "studentFeePlans", created.id, null, created, reasonText);
+        }
+        draftDb.feeConcessionRequests ??= [];
+        draftDb.feeConcessionRequests.unshift({
+          id: `fcon-${uid().slice(0, 8)}`,
+          studentId: stu.id,
+          name: stu.name,
+          category: cForm.category,
+          amountPaise: Math.round(amt * 100),
+          reason: cForm.reason.trim(),
+          status: "Approved",
+          approvedAt: today(),
+          approvedBy: actor.name || actor.role,
+        });
+      });
+      notify("Concession applied directly to student fees & receipt.");
+      setConOpen(false);
+      setStudentQuery("");
+      setCForm({ studentId: "", category: "Sibling Discount", amount: "", reason: "" });
+    } catch (err) {
+      notify(err?.message || "Could not apply concession.", true);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRemoveConcession(plan) {
+    try {
+      await transaction((draftDb) => {
+        const actor = sessionFor(draftDb);
+        if (!actor || !["admin", "clerk"].includes(actor.role)) {
+          throw new Error("Admin or Clerk sign-in required.");
+        }
+        const target = (draftDb.studentFeePlans || []).find((p) => p.id === plan.id);
+        if (!target) return;
+        const before = structuredClone(target);
+        const annual = Number(target.annualTotal || Number(target.monthlyFee || 0) * 12);
+        const paid = Number(target.paidAmount || 0);
+        target.concessionAmount = 0;
+        target.concessionCategory = "";
+        target.concessionReason = "";
+        target.pendingAmount = Math.max(0, annual - paid);
+        target.updatedAt = new Date().toISOString();
+        audit(draftDb, actor, "Removed fee concession", "studentFeePlans", target.id, before, target);
+      });
+      notify("Concession removed");
+    } catch (err) {
+      notify(err?.message || "Could not remove concession.", true);
+    }
+  }
 
   return (
     <>
       <PageHeader
         title="Fee Concessions"
-        subtitle="Submit discount waivers for Super Admin approval."
+        subtitle="Grant direct fee discounts with a reason — instantly deducted from student pending fees and shown on receipts."
         action={
-          !isPreview &&
-          can("fees.concession.request") && (
-            <Button kind="primary" icon={Plus} onClick={() => setConOpen(true)}>
-              Request Concession
+          !isPreview && (
+            <Button
+              kind="primary"
+              icon={Plus}
+              onClick={() => {
+                setStudentQuery("");
+                setCForm({
+                  studentId: activeStudents[0]?.id || "",
+                  category: "Sibling Discount",
+                  amount: "",
+                  reason: "",
+                });
+                setConOpen(true);
+              }}
+            >
+              Grant Concession
             </Button>
           )
         }
       />
 
-      <div className="clerk-two-col">
-        <Panel title="Concession Requests">
-          <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {(db.feeConcessionRequests || []).map((req) => (
-              <div
-                key={req.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 10,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <div>
-                  <strong>{req.name}</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {formatINR(req.amountPaise)} · {req.reason}
-                  </div>
-                </div>
-                <StatusBadge status={req.status} />
-              </div>
-            ))}
-            {!(db.feeConcessionRequests || []).length && (
-              <p className="muted">No concession requests yet.</p>
-            )}
-          </div>
-        </Panel>
+      <section className="clerk-stats-grid" aria-label="Concession metrics">
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Students with Concession</span>
+          <strong>{concessionRows.length}</strong>
+          <small>Active direct discounts</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>Total Discount Granted</span>
+          <strong style={{ color: "#2563eb" }}>
+            {formatINR(Math.round(totalDiscount * 100))}
+          </strong>
+          <small>Deducted from pending balances</small>
+        </div>
+      </section>
 
-        <Panel title="Cancellation Requests">
-          <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {(db.feeReceiptCancellationRequests || []).map((req) => (
-              <div
-                key={req.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 10,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <div>
-                  <strong>{req.name}</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {formatINR(req.amountPaise)} · {req.reason}
-                  </div>
+      <Panel title={`Granted Concessions (${concessionRows.length})`}>
+        <div className="padded" style={{ display: "grid", gap: 12 }}>
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder="Search student name, admission no., category or reason"
+          />
+
+          {concessionRows.map(({ plan, student }) => (
+            <div
+              key={plan.id}
+              style={{
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                padding: "12px 14px",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 10,
+              }}
+            >
+              <div style={{ display: "grid", gap: 3 }}>
+                <strong>
+                  {student?.name || "Student"}{" "}
+                  <small className="muted">
+                    ({student?.admission || student?.studentId || "—"}) ·{" "}
+                    {classLabel(db, student?.classId || plan.classId)}
+                  </small>
+                </strong>
+                <div className="muted" style={{ fontSize: 12.5 }}>
+                  {plan.concessionReason || plan.concessionCategory || "Fee discount"}
                 </div>
-                <StatusBadge status={req.status} />
+                <div className="muted" style={{ fontSize: 12 }}>
+                  Annual Fee: {formatINR(Math.round(Number(plan.annualTotal || 0) * 100))} · Pending after discount:{" "}
+                  <strong>{formatINR(Math.round(Number(plan.pendingAmount || 0) * 100))}</strong>
+                </div>
               </div>
-            ))}
-            {!(db.feeReceiptCancellationRequests || []).length && (
-              <p className="muted">No cancellation requests yet.</p>
-            )}
-          </div>
-        </Panel>
-      </div>
+              <div className="actions" style={{ gap: 8 }}>
+                <StatusBadge tone="green">
+                  −{formatINR(Math.round(Number(plan.concessionAmount || 0) * 100))}
+                </StatusBadge>
+                {!isPreview && (
+                  <Button
+                    type="button"
+                    onClick={() => handleRemoveConcession(plan)}
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {!concessionRows.length && (
+            <EmptyState
+              title="No concessions granted yet"
+              body="Click Grant Concession above to directly discount a student's fee with a reason."
+            />
+          )}
+        </div>
+      </Panel>
 
       {conOpen && (
-        <Modal title="Submit Concession Request" onClose={() => setConOpen(false)}>
-          <form
-            style={{ display: "grid", gap: 10 }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await requestConcession(cForm.studentId, {
-                  sessionId,
-                  category: cForm.category,
-                  amountPaise: rupeesToPaise(cForm.amount),
-                  reason: cForm.reason,
-                });
-                notify("Concession request sent to Super Admin");
-                setConOpen(false);
-              } catch (err) {
-                notify(err.message, true);
-              }
-            }}
-          >
-            <Field label="Student">
+        <Modal
+          title="Grant Direct Fee Concession"
+          onClose={() => {
+            if (!saving) setConOpen(false);
+          }}
+        >
+          <form style={{ display: "grid", gap: 12 }} onSubmit={handleGrantConcession}>
+            <Field label="Search Student">
+              <SearchBar
+                value={studentQuery}
+                onChange={(val) => {
+                  setStudentQuery(val);
+                  const q = val.trim().toLowerCase();
+                  const first = activeStudents.find(
+                    (s) =>
+                      !q ||
+                      [s.name, s.admission, s.studentId, s.phone]
+                        .join(" ")
+                        .toLowerCase()
+                        .includes(q),
+                  );
+                  if (first) setCForm((prev) => ({ ...prev, studentId: first.id }));
+                }}
+                placeholder="Search by name, admission no., or phone"
+              />
+            </Field>
+            <Field label="Select Student" required>
               <select
+                required
                 value={cForm.studentId}
                 onChange={(e) => setCForm({ ...cForm, studentId: e.target.value })}
               >
-                {(db.students || []).map((s) => (
+                {matchingStudents.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name} ({s.admission})
+                    {s.name} ({s.admission || s.studentId || "—"}) · {classLabel(db, s.classId)}
                   </option>
                 ))}
+                {!matchingStudents.length && (
+                  <option value="">No matching students</option>
+                )}
               </select>
             </Field>
-            <Field label="Concession Type">
-              <select
-                value={cForm.category}
-                onChange={(e) => setCForm({ ...cForm, category: e.target.value })}
-              >
-                <option>Sibling Discount</option>
-                <option>Merit Scholarship</option>
-                <option>Staff Ward Waiver</option>
-                <option>Financial Hardship Relief</option>
-              </select>
-            </Field>
-            <Field label="Amount (INR)">
-              <input
-                type="number"
-                required
-                min="1"
-                value={cForm.amount}
-                onChange={(e) => setCForm({ ...cForm, amount: e.target.value })}
-              />
-            </Field>
-            <Field label="Justification Remarks">
+            <div className="clerk-form-grid">
+              <Field label="Concession Category">
+                <select
+                  value={cForm.category}
+                  onChange={(e) => setCForm({ ...cForm, category: e.target.value })}
+                >
+                  <option>Sibling Discount</option>
+                  <option>Merit Scholarship</option>
+                  <option>Staff Ward Waiver</option>
+                  <option>Financial Hardship Relief</option>
+                  <option>Other</option>
+                </select>
+              </Field>
+              <Field label="Discount Amount (₹)" required>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  value={cForm.amount}
+                  onChange={(e) => setCForm({ ...cForm, amount: e.target.value })}
+                  placeholder="e.g. 2000"
+                />
+              </Field>
+            </div>
+            <Field label="Reason for Concession" required>
               <textarea
                 required
                 rows={2}
                 value={cForm.reason}
                 onChange={(e) => setCForm({ ...cForm, reason: e.target.value })}
+                placeholder="Explain clearly why this concession is being granted..."
               />
             </Field>
-            <Button type="submit" kind="primary">Submit Request</Button>
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "var(--soft)",
+                border: "1px solid var(--border)",
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: 8,
+                textAlign: "center",
+                fontSize: 12.5,
+              }}
+            >
+              <div>
+                <small className="muted">Annual Fee</small>
+                <div><strong>{formatINR(Math.round(previewAnnual * 100))}</strong></div>
+              </div>
+              <div>
+                <small className="muted">Discount</small>
+                <div style={{ color: "#2563eb" }}>
+                  <strong>−{formatINR(Math.round(previewAmount * 100))}</strong>
+                </div>
+              </div>
+              <div>
+                <small className="muted">New Pending</small>
+                <div style={{ color: previewPending > 0 ? "#dc2626" : "#15803d" }}>
+                  <strong>{formatINR(Math.round(previewPending * 100))}</strong>
+                </div>
+              </div>
+            </div>
+            <div className="actions" style={{ justifyContent: "flex-end" }}>
+              <Button type="button" disabled={saving} onClick={() => setConOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" kind="primary" disabled={saving}>
+                {saving ? "Applying…" : "Apply Concession"}
+              </Button>
+            </div>
           </form>
         </Modal>
       )}

@@ -50,6 +50,12 @@ import { PortalSwitcher } from "../../shared/components/PortalSwitcher.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
 import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
 import ArchivedStudentsPanel from "../../shared/components/ArchivedStudentsPanel.jsx";
+import {
+  ConcessionsAndRefundsPage,
+  DailyCollectionAndReportsPage,
+  FeeDashboardPage,
+  OutstandingFeesPage,
+} from "../../clerk-portal/pages/FeesPages.jsx";
 import { groups, navigation, labels, recordLabel } from "../catalog.js";
 import Dashboard from "../pages/Dashboard.jsx";
 import Records from "../pages/Records.jsx";
@@ -199,7 +205,17 @@ function AdminWorkspace() {
     return <Navigate to="/admin/classes" replace />;
   const sessionId = selected || db.sessionId,
     close = () => setOverlay(""),
-    navProps = { compact, setCompact, logout, page, session, onGo: close };
+    navProps = { compact, setCompact, logout, page, session, onGo: close },
+    adminFeeWorkspace = {
+      db,
+      session,
+      sessionId,
+      setSessionId: setSelected,
+      isPreview: false,
+      can: () => true,
+      clerkProfile: { name: session?.name || "Super Admin" },
+      permissions: [],
+    };
   const results = [
     ...navigation.map(([p, n]) => [p, n, "Module"]),
     ...[
@@ -428,8 +444,16 @@ function AdminWorkspace() {
             <AdmissionEnquiries db={db} />
           ) : page === "lesson-plans" ? (
             <LessonPlanner db={db} roleLabel="Super Admin" />
+          ) : page === "fee-dashboard" ? (
+            <FeeDashboardPage workspace={adminFeeWorkspace} />
           ) : page === "student-fees" ? (
             <StudentFeeTracker db={db} canEdit roleLabel="Super Admin" />
+          ) : page === "outstanding-fees" ? (
+            <OutstandingFeesPage workspace={adminFeeWorkspace} />
+          ) : page === "fee-concessions" ? (
+            <ConcessionsAndRefundsPage workspace={adminFeeWorkspace} />
+          ) : page === "fee-reports" ? (
+            <DailyCollectionAndReportsPage workspace={adminFeeWorkspace} isReportHub />
           ) : page === "timetable" ? (
             <ClassTimetableBuilder db={db} roleLabel="Super Admin" />
           ) : page === "portal-access" ? (
