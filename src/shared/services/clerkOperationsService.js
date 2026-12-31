@@ -3,6 +3,7 @@ import { requireClerk } from "./authService.js";
 import { getEffectiveClerkPermissions } from "../utils/clerkPermissions.js";
 import { today } from "../utils/dates.js";
 import { transferClassTeacherData } from "./classHandover.js";
+import { scopeWorkspaceByBranch } from "../utils/branchScope.js";
 
 const stamp = () => new Date().toISOString();
 
@@ -29,14 +30,17 @@ export function readClerkWorkspace() {
   });
 
   const manage = permissions.includes("payroll.manage");
+  const scopedDb = scopeWorkspaceByBranch(db, actor.branchId);
   return {
-    ...db,
-    users: sanitizedUsers,
+    ...scopedDb,
+    users: sanitizedUsers.filter(
+      (u) => (u.branchId || "main") === (actor.branchId || "main"),
+    ),
     payrollRecords: [],
     payrollEstimates: [],
-    teacherSalarySettings: manage ? db.teacherSalarySettings : [],
-    teacherLeaveExceptions: manage ? db.teacherLeaveExceptions : [],
-    auditLogs: db.auditLogs.filter(
+    teacherSalarySettings: manage ? scopedDb.teacherSalarySettings : [],
+    teacherLeaveExceptions: manage ? scopedDb.teacherLeaveExceptions : [],
+    auditLogs: scopedDb.auditLogs.filter(
       (r) =>
         ![
           "teacherSalarySettings",

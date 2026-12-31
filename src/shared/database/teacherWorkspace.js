@@ -10,6 +10,7 @@ import { sessionFor } from "../services/authService.js";
 import { buildDerivedNotifications } from "../../teacher-portal/services/noticeService.js";
 import { isResponsibilityEditableByTeacher } from "../utils/examinationUtils.js";
 import { isNoticeVisibleToTeacher } from "../utils/noticeTargeting.js";
+import { scopeWorkspaceByBranch } from "../utils/branchScope.js";
 
 export function effective(row, date = today()) {
   return (
@@ -74,6 +75,11 @@ const relationships = {
   guardianRelationships: ["students", "studentId"],
 };
 function project(db, id) {
+  const actorBranch =
+    db.users?.find((u) => u.profileId === id && u.role === "teacher")?.branchId ||
+    db.teachers?.find((t) => t.id === id)?.branchId ||
+    "main";
+  db = scopeWorkspaceByBranch(db, actorBranch);
   const active = (row) => !row.sessionId || row.sessionId === db.sessionId;
   const assignments = db.teacherAssignments.filter(
     (a) =>

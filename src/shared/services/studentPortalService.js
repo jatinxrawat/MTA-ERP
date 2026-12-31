@@ -4,6 +4,7 @@ import { computeStudentFeeAccount } from "./clerkFeeService.js";
 import { dayOffset, schoolWorkingDay, today } from "../utils/dates.js";
 import { normalizeGoogleDriveLink } from "../utils/validation.js";
 import { isNoticeVisibleToStudent as checkNoticeForStudent } from "../utils/noticeTargeting.js";
+import { scopeWorkspaceByBranch } from "../utils/branchScope.js";
 
 const stamp = () => new Date().toISOString();
 
@@ -285,8 +286,9 @@ function buildStudentNotifications(db, ctx) {
  * staff payroll, staff-only notices, or admin remarks.
  */
 export function readStudentWorkspace(selectedSessionId = "") {
-  const db = readDatabase();
-  const actor = requireStudent(db, { allowPreview: true });
+  const rawDb = readDatabase();
+  const actor = requireStudent(rawDb, { allowPreview: true });
+  const db = scopeWorkspaceByBranch(rawDb, actor.branchId);
   const studentId = actor.studentId;
   const rawStudent = (db.students || []).find((s) => s.id === studentId);
   check(rawStudent, "Student profile not found.");

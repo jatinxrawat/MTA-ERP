@@ -88,6 +88,33 @@ export function buildDerivedNotifications(db) {
     );
   }
 
+  // Mandatory monthly lab logs reminder (3/month, weekly notification — NOT notice)
+  const monthPrefix = date.slice(0, 7);
+  const teacherId = db.teachers?.[0]?.id || "";
+  const monthLabs = (db.labLogs || []).filter(
+    (l) =>
+      l.status !== "Archived" &&
+      String(l.date || "").startsWith(monthPrefix) &&
+      (!teacherId || l.teacherId === teacherId),
+  );
+  const labTarget = 3;
+  if (monthLabs.length < labTarget) {
+    const remaining = labTarget - monthLabs.length;
+    const weekBucket = Math.ceil(Number(date.slice(8, 10)) / 7);
+    add(
+      `notif-labs-${monthPrefix}-w${weekBucket}`,
+      "Lab Logs",
+      monthLabs.length === 0
+        ? `Lab reminder: ${labTarget} labs required this month`
+        : `Lab reminder: ${monthLabs.length}/${labTarget} completed (${remaining} left)`,
+      monthLabs.length === 0
+        ? `You haven't logged any lab sessions for ${monthPrefix}. Conducting and logging ${labTarget} labs per month is mandatory.`
+        : `You have completed ${monthLabs.length} of ${labTarget} mandatory labs this month. Please log ${remaining} more.`,
+      "/teacher/labs",
+      date,
+    );
+  }
+
   // Marks submission deadlines & correction requests
   (db.examinationResponsibilities || []).forEach((resp) => {
     const exam = (db.examinations || []).find((e) => e.id === resp.examId);

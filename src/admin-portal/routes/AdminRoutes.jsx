@@ -47,6 +47,8 @@ import {
   Skeleton,
 } from "../../shared/components/ui/index.jsx";
 import { PortalSwitcher } from "../../shared/components/PortalSwitcher.jsx";
+import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
+import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
 import { groups, navigation, labels, recordLabel } from "../catalog.js";
 import Dashboard from "../pages/Dashboard.jsx";
 import Records from "../pages/Records.jsx";
@@ -333,6 +335,8 @@ function AdminWorkspace() {
         <main id="admin-main" className="admin-main">
           {page === "dashboard" ? (
             <Dashboard {...{ db, sessionId }} />
+          ) : page === "labs" ? (
+            <TeacherLabLogsPanel db={db} mode="admin" sessionId={sessionId} />
           ) : page === "examinations" ? (
             <Routes>
               <Route
@@ -477,5 +481,7 @@ export default function AdminRoutes() {
     );
   if (session.actingTeacherId)
     return <Navigate to="/teacher/dashboard" replace />;
+  if (session.branchId && session.mustChangePassword)
+    return <StaffFirstLoginPage role="admin" />;
   return <AdminWorkspace />;
 }

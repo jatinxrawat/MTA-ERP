@@ -3,6 +3,8 @@ import { Routes, Route, Navigate, Link } from "react-router-dom";
 import { Skeleton, PageHeader } from "../../shared/components/ui/index.jsx";
 import { ProtectedRoute } from "../layouts/TeacherLayout.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
+import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
+import { useTeacherPortal } from "../hooks/useTeacherPortal.js";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 
 const Login = lazy(() => import("../pages/Login.jsx"));
@@ -76,6 +78,18 @@ const HomeworkDetails = named(
 );
 const Settings = named(() => import("../pages/Profile.jsx"), "Settings");
 
+function TeacherLabLogsRoute() {
+  const { db } = useTeacherPortal();
+  return (
+    <TeacherLabLogsPanel
+      db={db}
+      mode="teacher"
+      teacherId={db.teachers?.[0]?.id}
+      sessionId={db.sessionId}
+    />
+  );
+}
+
 export default function TeacherRoutes() {
   const { session } = useAuth();
   if (
@@ -97,6 +111,7 @@ export default function TeacherRoutes() {
           <Route path="attendance" element={<Attendance />} />
           <Route path="attendance/history" element={<Attendance />} />
           <Route path="timetable" element={<Timetable />} />
+          <Route path="labs" element={<TeacherLabLogsRoute />} />
           <Route path="class-posts" element={<ClassPosts />} />
           <Route path="homework" element={<Homework />} />
           <Route path="homework/create" element={<HomeworkForm key="new" />} />

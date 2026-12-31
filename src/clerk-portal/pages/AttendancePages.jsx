@@ -377,6 +377,13 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
                     <strong style={{ fontSize: 15 }}>
                       {teacher?.name || app.teacherId || "Teacher"}
                     </strong>
+                    {app.isSpecialLeave && (
+                      <div style={{ marginTop: 4 }}>
+                        <StatusBadge
+                          status={`Special Leave${app.specialLeaveReason ? ` · ${app.specialLeaveReason}` : ""}`}
+                        />
+                      </div>
+                    )}
                     <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
                       {leaveType?.name || "Leave"} · {displayDate(app.startDate)}
                       {app.endDate && app.endDate !== app.startDate
@@ -385,6 +392,9 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
                       {" · "}
                       {days} {Number(days) === 1 ? "day" : "days"}
                       {app.halfDay ? ` (${app.halfDaySlot || "Half day"})` : ""}
+                      {app.attachments?.length
+                        ? ` · ${app.attachments.length} attachment(s)`
+                        : ""}
                     </div>
                   </div>
                   <StatusBadge status={app.status} />

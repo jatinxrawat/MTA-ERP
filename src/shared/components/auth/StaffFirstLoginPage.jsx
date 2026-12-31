@@ -26,9 +26,18 @@ export default function StaffFirstLoginPage({ role = "teacher" }) {
   const navigate = useNavigate();
 
   const isTeacher = role === "teacher";
-  const dashboardPath = isTeacher ? "/teacher/dashboard" : "/clerk/dashboard";
-  const loginPath = isTeacher ? "/teacher/login" : "/clerk/login";
-  const roleTitle = isTeacher ? "Teacher" : "Clerk";
+  const isAdmin = role === "admin";
+  const dashboardPath = isAdmin
+    ? "/admin/dashboard"
+    : isTeacher
+      ? "/teacher/dashboard"
+      : "/clerk/dashboard";
+  const loginPath = isAdmin
+    ? "/admin/login"
+    : isTeacher
+      ? "/teacher/login"
+      : "/clerk/login";
+  const roleTitle = isAdmin ? "Admin" : isTeacher ? "Teacher" : "Clerk";
 
   const [step, setStep] = useState(() =>
     session?.mustChangePassword ? "password" : "email",

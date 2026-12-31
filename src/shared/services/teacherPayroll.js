@@ -97,6 +97,8 @@ export function calculateCyclePayroll({
   const approved = leaveApplications.filter(
     (a) =>
       a.teacherId === teacherId &&
+      !a.isSpecialLeave &&
+      !a.exemptFromDeduction &&
       ["Approved", "Cancellation Requested"].includes(a.status) &&
       isDate(a.startDate) &&
       isDate(a.endDate),
@@ -230,6 +232,8 @@ export function calculateTeacherPayroll({
   const approved = leaveApplications.filter(
     (a) =>
       a.teacherId === teacherId &&
+      !a.isSpecialLeave &&
+      !a.exemptFromDeduction &&
       ["Approved", "Cancellation Requested"].includes(a.status) &&
       isDate(a.startDate) &&
       isDate(a.endDate),

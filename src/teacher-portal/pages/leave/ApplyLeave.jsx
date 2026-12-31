@@ -44,6 +44,8 @@ export default function ApplyLeave() {
           endDate: today(),
           halfDay: false,
           halfDaySlot: "First half",
+          isSpecialLeave: false,
+          specialLeaveReason: "Medical Emergency",
           reason: "",
           contactDuringLeave: db.teachers[0]?.phone || "",
           remarks: "",
@@ -157,12 +159,69 @@ export default function ApplyLeave() {
               <input
                 readOnly
                 value={
-                  !typeBalance ? "No leave category available" : typeBalance.available != null
-                    ? `${typeBalance.available} of ${typeBalance.allocated} days available`
-                    : "Policy-based (no fixed balance)"
+                  form.isSpecialLeave
+                    ? "Special Leave (no salary / quota deduction if approved)"
+                    : !typeBalance
+                      ? "No leave category available"
+                      : typeBalance.available != null
+                        ? `${typeBalance.available} of ${typeBalance.allocated} days available`
+                        : "Policy-based (no fixed balance)"
                 }
               />
             </Field>
+            <div
+              className="span2"
+              style={{
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                padding: 12,
+                display: "grid",
+                gap: 10,
+                background: form.isSpecialLeave
+                  ? "color-mix(in srgb, #16a34a 6%, var(--card))"
+                  : "var(--page)",
+              }}
+            >
+              <label className="check-label">
+                <input
+                  type="checkbox"
+                  checked={Boolean(form.isSpecialLeave)}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      isSpecialLeave: e.target.checked,
+                      specialLeaveReason:
+                        f.specialLeaveReason || "Medical Emergency",
+                    }))
+                  }
+                />
+                <strong>Special Leave (proof required, no salary deduction if approved)</strong>
+              </label>
+              {form.isSpecialLeave && (
+                <>
+                  <Field label="Special leave category" required>
+                    <SelectInput
+                      label="Special leave category"
+                      value={form.specialLeaveReason || "Medical Emergency"}
+                      onChange={(v) =>
+                        setForm((f) => ({ ...f, specialLeaveReason: v }))
+                      }
+                      options={[
+                        "Medical Emergency",
+                        "Family Bereavement",
+                        "Official / School Duty",
+                        "Personal Emergency",
+                      ]}
+                    />
+                  </Field>
+                  <small className="muted">
+                    Upload a supporting document (e.g. medical certificate or
+                    official proof) below. Once approved by Admin or Clerk, no
+                    salary or paid-leave quota will be deducted.
+                  </small>
+                </>
+              )}
+            </div>
             <DatePicker
               label="Start date"
               required

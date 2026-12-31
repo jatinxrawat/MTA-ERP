@@ -40,6 +40,7 @@
 .clerk-nav nav {
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #506171 transparent;
   flex: 1;

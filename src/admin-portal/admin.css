@@ -15,6 +15,7 @@
   height: 100dvh;
   position: sticky;
   top: 0;
+  overscroll-behavior: none;
 }
 .admin-nav {
   height: 100%;
@@ -90,6 +91,7 @@
 }
 .admin-nav nav {
   overflow: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #506171 transparent;
   flex: 1;

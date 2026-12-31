@@ -48,17 +48,24 @@ import {
   generateTemporaryPassword,
 } from "../utils/passwordPolicy.js";
 import { transferClassTeacherData } from "./classHandover.js";
+import {
+  MAIN_BRANCH_ID,
+  normalizeBranchId,
+  scopeWorkspaceByBranch,
+  stampBranch,
+} from "../utils/branchScope.js";
 
 export function readAdminWorkspace() {
   const db = readDatabase();
-  requireAdmin(db);
-  db.users = db.users.map((u) => {
+  const actor = requireAdmin(db);
+  const scoped = scopeWorkspaceByBranch(db, actor.branchId);
+  scoped.users = scoped.users.map((u) => {
     const record = { ...u };
     delete record.salt;
     delete record.verifier;
     return record;
   });
-  return db;
+  return scoped;
 }
 const tables = { teacher: "teachers", clerk: "clerks", student: "students" };
 const stamp = () => new Date().toISOString();
@@ -187,6 +194,7 @@ async function account(db, role, profile, input) {
       loginId,
       loginMobile: profile.mobile || profile.phone || loginId,
       role,
+      branchId: normalizeBranchId(profile.branchId),
       status: isInactive ? "Inactive" : "Active",
       accountStatus,
       permissions:
@@ -393,6 +401,7 @@ export async function registerPerson(role, input) {
       id: uid(),
       name,
       status: "Active",
+      branchId: normalizeBranchId(actor.branchId),
       createdAt: stamp(),
     };
     if (role === "student") {
@@ -492,6 +501,7 @@ export async function registerPerson(role, input) {
         category: "General Notice",
         priority: "High",
         sender: actor.name || "Administration",
+        actor,
       });
     }
     if (role === "teacher" && nextInput.authUid)
@@ -1414,30 +1424,42 @@ export function archiveRecord(type, id, reason) {
 
 function pushClerkComplianceNotice(
   db,
-  { title, body, category = "General Notice", priority = "High", sender = "Administration" },
+  {
+    title,
+    body,
+    category = "General Notice",
+    priority = "High",
+    sender = "Administration",
+    actor = null,
+  },
 ) {
   db.notices ??= [];
   const dateStr = today();
-  db.notices.unshift({
-    id: `notice-cb-${uid().slice(0, 8)}`,
-    title,
-    body,
-    content: body,
-    shortDescription: body.slice(0, 140),
-    category,
-    priority,
-    audience: "Clerk",
-    targetRole: "Clerk",
-    date: dateStr,
-    publishedDate: dateStr,
-    sessionId: db.sessionId,
-    sender,
-    publishedBy: sender,
-    sourceRole: "admin",
-    status: "Published",
-    readBy: [],
-    attachments: [],
-  });
+  db.notices.unshift(
+    stampBranch(
+      {
+        id: `notice-cb-${uid().slice(0, 8)}`,
+        title,
+        body,
+        content: body,
+        shortDescription: body.slice(0, 140),
+        category,
+        priority,
+        audience: "Clerk",
+        targetRole: "Clerk",
+        date: dateStr,
+        publishedDate: dateStr,
+        sessionId: db.sessionId,
+        sender,
+        publishedBy: sender,
+        sourceRole: "admin",
+        status: "Published",
+        readBy: [],
+        attachments: [],
+      },
+      actor,
+    ),
+  );
 }
 
 export function createSchoolBranchAdmin({
@@ -1449,6 +1471,10 @@ export function createSchoolBranchAdmin({
 }) {
   return transaction(async (db) => {
     const actor = requireAdmin(db);
+    check(
+      normalizeBranchId(actor.branchId) === MAIN_BRANCH_ID,
+      "Only the Super Admin can create new school branches and branch admins.",
+    );
     const name = String(branchName || "").trim();
     const cleanedAdminName = String(adminName || "").trim() || `${name} Admin`;
     const cleanedLogin = String(loginId || "").trim().toLowerCase().replace(/\s+/g, "");
@@ -1576,6 +1602,7 @@ export async function deleteTeacher(id, reason) {
       category: "Urgent Alert",
       priority: "High",
       sender: actor.name || "Administration",
+      actor,
     });
   });
 

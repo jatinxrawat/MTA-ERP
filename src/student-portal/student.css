@@ -47,6 +47,7 @@
 .student-nav nav {
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #3f5578 transparent;
   flex: 1;

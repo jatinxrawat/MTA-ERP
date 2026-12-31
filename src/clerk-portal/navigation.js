@@ -14,6 +14,7 @@ import {
   FileCheck2,
   FileSpreadsheet,
   FileText,
+  FlaskConical,
   FolderOpen,
   GraduationCap,
   IdCard,
@@ -76,6 +77,7 @@ export const CLERK_NAV_GROUPS = [
       { path: "teachers", label: "Teacher Directory", icon: GraduationCap, perm: ["teachers.view","teachers.create","payroll.manage"] },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
       { path: "lesson-plans", label: "Lesson Plans", icon: NotebookPen, perm: null },
+      { path: "labs", label: "Teacher Lab Logs", icon: FlaskConical, perm: null },
       {
         path: "examinations",
         label: "Examinations",

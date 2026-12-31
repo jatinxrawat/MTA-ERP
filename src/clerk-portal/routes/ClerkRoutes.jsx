@@ -9,6 +9,7 @@ import { AccessDenied } from "../pages/AccessDenied.jsx";
 import LessonPlanner from "../../shared/components/LessonPlanner.jsx";
 import StudentFeeTracker from "../../shared/components/StudentFeeTracker.jsx";
 import ClassTimetableBuilder from "../../shared/components/ClassTimetableBuilder.jsx";
+import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
 import ClerkDashboard from "../pages/Dashboard.jsx";
 import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
@@ -106,6 +107,7 @@ function ClerkWorkspaceRoutes() {
         <Route path="teachers" element={guard(["teachers.view","teachers.create","payroll.manage"], <TeacherDirectoryPage workspace={workspace} />)} />
         <Route path="lesson-plans" element={<LessonPlanner db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="timetable" element={<ClassTimetableBuilder db={workspace.db} roleLabel="Office Clerk" />} />
+        <Route path="labs" element={<TeacherLabLogsPanel db={workspace.db} mode="clerk" sessionId={workspace.sessionId} />} />
         <Route path="examinations" element={guard(["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"], <ClerkExaminationsPage workspace={workspace} />)} />
         <Route path="examinations/create" element={guard("examinations.create", <ClerkExamWizardWrapper workspace={workspace} />)} />
         <Route path="examinations/:examId/edit" element={guard("examinations.edit", <ClerkExamWizardWrapper workspace={workspace} />)} />

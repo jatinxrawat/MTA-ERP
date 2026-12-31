@@ -130,6 +130,16 @@ export const leaveService = {
         if (!input.reason?.trim()) {
           throw Error("Enter a reason for your leave application.");
         }
+        if (input.isSpecialLeave) {
+          if (!String(input.specialLeaveReason || "").trim()) {
+            throw Error("Select a Special Leave category.");
+          }
+          if (!Array.isArray(input.attachments) || input.attachments.length === 0) {
+            throw Error(
+              "Upload a supporting document (e.g. medical certificate) to apply for Special Leave.",
+            );
+          }
+        }
         const overlap = (db.leaveApplications || []).some(
           (a) =>
             a.id !== input.id &&
@@ -142,7 +152,7 @@ export const leaveService = {
           );
         }
 
-        if (leaveType.balanceTracked) {
+        if (!input.isSpecialLeave && leaveType.balanceTracked) {
           const bal = computeLeaveBalances(db).find(
             (b) => b.leaveType.id === leaveType.id,
           );
@@ -165,6 +175,11 @@ export const leaveService = {
         endDate: input.endDate,
         halfDay: Boolean(input.halfDay),
         halfDaySlot: input.halfDay ? input.halfDaySlot || "First half" : "",
+        isSpecialLeave: Boolean(input.isSpecialLeave),
+        exemptFromDeduction: Boolean(input.isSpecialLeave),
+        specialLeaveReason: input.isSpecialLeave
+          ? String(input.specialLeaveReason || "").trim()
+          : "",
         requestedDays,
         reason: (input.reason || "").trim(),
         contactDuringLeave: (input.contactDuringLeave || "").trim(),

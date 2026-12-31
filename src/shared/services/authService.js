@@ -272,6 +272,10 @@ export function sessionFor(db) {
     studentId: user.studentId || profile?.studentId || "",
     authUid: user.authUid || user.uid || profile?.authUid || "",
     accountStatus: user.accountStatus || user.status || "Active",
+    branchId: user.branchId || "",
+    branchName: user.branchName || "",
+    isSuperAdmin:
+      user.role === "admin" && !user.branchId && user.isSuperAdmin !== false,
     googleLinked: Boolean(user.googleLinked),
     googleEmail: user.googleEmail || "",
     googleLinkedAt: user.googleLinkedAt || null,

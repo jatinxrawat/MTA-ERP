@@ -3,6 +3,7 @@ import { useState } from "react";
 import AccountSecuritySection from "@/shared/components/auth/AccountSecuritySection.jsx";
 import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
 import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
+import { PasswordInput } from "../../shared/components/PasswordInput.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Building2, Eye, ShieldCheck, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { authService } from "../../shared/services/authService.js";
@@ -212,8 +213,8 @@ export function PortalAccess({ db }) {
               />
             </Field>
             <Field label="Temporary password (auto if blank)">
-              <input
-                type="password"
+              <PasswordInput
+                autoComplete="new-password"
                 placeholder="Auto: firstname@2026"
                 value={branchPassword}
                 onChange={(e) => setBranchPassword(e.target.value)}

@@ -1,6 +1,7 @@
 import {
   LayoutDashboard,
   FileUp,
+  FlaskConical,
   School,
   ClipboardCheck,
   CalendarDays,
@@ -74,6 +75,12 @@ export const navGroups = [
         label: "Homework & assignments",
         short: "Homework",
         icon: NotebookPen,
+      },
+      {
+        path: "/teacher/labs",
+        label: "Lab logs (3/month)",
+        short: "Labs",
+        icon: FlaskConical,
       },
     ],
   },
