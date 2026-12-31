@@ -2831,17 +2831,31 @@ select {
     display: none !important;
   }
   .login-form-side {
-    padding: 12px 18px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 18px
+      calc(10px + env(safe-area-inset-bottom, 0px)) !important;
     flex: 1;
     min-height: 0;
-    display: flex;
+    display: flex !important;
     flex-direction: column;
     justify-content: space-between;
+    gap: 8px;
     overflow: hidden !important;
+  }
+  .login-top {
+    flex-shrink: 0 !important;
+    position: relative;
+    z-index: 10;
+    width: 100%;
+    min-height: 42px;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
   }
   .login-form {
     margin-block: auto;
     padding: 4px 0 !important;
+    flex-shrink: 1;
+    min-height: 0;
   }
   .login-form h2 {
     margin: 6px 0 4px !important;
@@ -2857,6 +2871,7 @@ select {
   }
   .login-footer,
   .login-foot {
+    flex-shrink: 0 !important;
     padding-top: 8px !important;
     font-size: 0.72rem !important;
   }
