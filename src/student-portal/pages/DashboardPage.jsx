@@ -1,14 +1,4 @@
 import { Link } from "react-router-dom";
-import {
-  Bell,
-  BookOpen,
-  CalendarCheck2,
-  CalendarClock,
-  FileCheck2,
-  IdCard,
-  IndianRupee,
-  NotebookPen,
-} from "lucide-react";
 import { Panel, StatusBadge, StudentAvatar } from "../../shared/components/ui/index.jsx";
 import { WhatsAppJoinBanner } from "../../shared/components/WhatsAppJoinBanner.jsx";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
@@ -104,13 +94,13 @@ export default function StudentDashboard({ workspace }) {
         ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
         return (
-          <div className="student-two-col">
+          <div className="student-two-col student-top-grid">
             <Panel
               title="Notices"
               action={<Link className="text-btn" to="/student/notices">View all</Link>}
             >
               <div className="padded" style={{ display: "grid", gap: 10 }}>
-                {combinedNotices.slice(0, 3).map((n) => (
+                {combinedNotices.slice(0, 6).map((n) => (
                   <div
                     key={n.id}
                     style={{ borderBottom: "1px solid var(--border)", paddingBottom: 8 }}
@@ -135,40 +125,153 @@ export default function StudentDashboard({ workspace }) {
               </div>
             </Panel>
 
-            <Panel
-              title="Recent Alerts"
-              action={<Link className="text-btn" to="/student/notifications">View all</Link>}
-            >
-              <div className="padded" style={{ display: "grid", gap: 8 }}>
-                {notifications.slice(0, 4).map((nf) => (
+            <div className="student-right-stack">
+              <Panel
+                title="Recent Alerts"
+                action={<Link className="text-btn" to="/student/notifications">View all</Link>}
+              >
+                <div className="padded" style={{ display: "grid", gap: 8 }}>
+                  {notifications.slice(0, 3).map((nf) => (
+                    <Link
+                      key={nf.id}
+                      to={nf.link || "/student/notifications"}
+                      style={{
+                        borderBottom: "1px solid var(--border)",
+                        paddingBottom: 8,
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 8,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <strong style={{ fontSize: 13 }}>{nf.title}</strong>
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          {nf.category} · {displayDate(nf.date)}
+                        </div>
+                      </div>
+                      {!nf.read && <StatusBadge status="Unread" />}
+                    </Link>
+                  ))}
+                  {!notifications.length && (
+                    <p className="muted" style={{ margin: 0 }}>
+                      You are all caught up — no fee reminders or alerts.
+                    </p>
+                  )}
+                </div>
+              </Panel>
+
+              {(() => {
+                const total = attendance.workingDays || 0;
+                const present = attendance.presentDays || 0;
+                const absent = attendance.absentDays || 0;
+                const other = Math.max(0, total - present - absent);
+                const presentPct = total > 0 ? Math.round((present * 100) / total) : 0;
+                const absentPct = total > 0 ? Math.round((absent * 100) / total) : 0;
+                const otherPct = total > 0 ? Math.max(0, 100 - presentPct - absentPct) : 0;
+                const radius = 29;
+                const circumference = 2 * Math.PI * radius;
+                const presentLen = total > 0 ? (present / total) * circumference : 0;
+                const absentLen = total > 0 ? (absent / total) * circumference : 0;
+                const otherLen = total > 0 ? (other / total) * circumference : 0;
+
+                return (
                   <Link
-                    key={nf.id}
-                    to={nf.link || "/student/notifications"}
-                    style={{
-                      borderBottom: "1px solid var(--border)",
-                      paddingBottom: 8,
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
+                    to="/student/attendance"
+                    className="student-attendance-donut-card is-compact"
+                    aria-label={`Attendance breakdown: ${presentPct}% present, ${absentPct}% absent`}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ fontSize: 13 }}>{nf.title}</strong>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        {nf.category} · {displayDate(nf.date)}
+                    <div className="student-donut-wrap is-compact">
+                      <svg width="72" height="72" viewBox="0 0 72 72" aria-hidden="true">
+                        <circle
+                          cx="36"
+                          cy="36"
+                          r={radius}
+                          fill="none"
+                          stroke="var(--border)"
+                          strokeWidth="8"
+                        />
+                        {total > 0 && presentLen > 0 && (
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={radius}
+                            fill="none"
+                            stroke="#16a34a"
+                            strokeWidth="8"
+                            strokeDasharray={`${presentLen} ${circumference}`}
+                            strokeDashoffset={0}
+                            transform="rotate(-90 36 36)"
+                          />
+                        )}
+                        {total > 0 && absentLen > 0 && (
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={radius}
+                            fill="none"
+                            stroke="#dc2626"
+                            strokeWidth="8"
+                            strokeDasharray={`${absentLen} ${circumference}`}
+                            strokeDashoffset={-presentLen}
+                            transform="rotate(-90 36 36)"
+                          />
+                        )}
+                        {total > 0 && otherLen > 0 && (
+                          <circle
+                            cx="36"
+                            cy="36"
+                            r={radius}
+                            fill="none"
+                            stroke="#d97706"
+                            strokeWidth="8"
+                            strokeDasharray={`${otherLen} ${circumference}`}
+                            strokeDashoffset={-(presentLen + absentLen)}
+                            transform="rotate(-90 36 36)"
+                          />
+                        )}
+                      </svg>
+                      <div className="student-donut-center">
+                        <strong>{total > 0 ? `${presentPct}%` : "—"}</strong>
                       </div>
                     </div>
-                    {!nf.read && <StatusBadge status="Unread" />}
+
+                    <div className="student-donut-legend">
+                      <strong className="student-donut-title">Attendance</strong>
+                      <div className="student-donut-row">
+                        <span>
+                          <i style={{ background: "#16a34a" }} />
+                          Present
+                        </span>
+                        <b>
+                          {total > 0 ? `${presentPct}%` : "0%"} · {present}d
+                        </b>
+                      </div>
+                      <div className="student-donut-row">
+                        <span>
+                          <i style={{ background: "#dc2626" }} />
+                          Absent
+                        </span>
+                        <b>
+                          {total > 0 ? `${absentPct}%` : "0%"} · {absent}d
+                        </b>
+                      </div>
+                      {other > 0 && (
+                        <div className="student-donut-row">
+                          <span>
+                            <i style={{ background: "#d97706" }} />
+                            Late / Leave
+                          </span>
+                          <b>
+                            {otherPct}% · {other}d
+                          </b>
+                        </div>
+                      )}
+                    </div>
                   </Link>
-                ))}
-                {!notifications.length && (
-                  <p className="muted" style={{ margin: 0 }}>
-                    You are all caught up — no fee reminders or alerts.
-                  </p>
-                )}
-              </div>
-            </Panel>
+                );
+              })()}
+            </div>
           </div>
         );
       })()}
@@ -217,63 +320,35 @@ export default function StudentDashboard({ workspace }) {
           </div>
         </Panel>
 
-        <section className="student-stats-grid" aria-label="Academic metrics">
-          <Link to="/student/attendance" className="student-stat-card">
-            <small>Attendance</small>
-            <strong>{attendance.overallPct}%</strong>
-            <small>{attendance.presentDays} present / {attendance.workingDays} days</small>
-          </Link>
-          <Link to="/student/assignments" className="student-stat-card">
-            <small>Pending Work</small>
-            <strong>{pendingAssignments.length}</strong>
-            <small>{assignments.length} published total</small>
-          </Link>
-          <Link to="/student/results" className="student-stat-card">
-            <small>Latest Result</small>
-            <strong>{latestResult ? `${latestResult.percentage}%` : "—"}</strong>
-            <small>{latestResult ? latestResult.examName : "No published results yet"}</small>
-          </Link>
-          <Link to="/student/fees" className="student-stat-card">
-            <small>Fee Balance</small>
-            <strong>{formatINR(feeAccount?.balancePaise || 0)}</strong>
-            <small>
-              {nextDueInstalment
-                ? `Next due ${displayDate(nextDueInstalment.dueDate)}`
-                : "All dues settled"}
-            </small>
-          </Link>
+        <section className="student-metrics-stack" aria-label="Academic metrics">
+          <div className="student-stats-grid student-stats-2x2">
+            <Link to="/student/attendance" className="student-stat-card">
+              <small>Attendance</small>
+              <strong>{attendance.workingDays > 0 ? `${attendance.overallPct}%` : "—"}</strong>
+              <small>{attendance.presentDays} present / {attendance.workingDays} days</small>
+            </Link>
+            <Link to="/student/assignments" className="student-stat-card">
+              <small>Pending Work</small>
+              <strong>{pendingAssignments.length}</strong>
+              <small>{assignments.length} published total</small>
+            </Link>
+            <Link to="/student/results" className="student-stat-card">
+              <small>Latest Result</small>
+              <strong>{latestResult ? `${latestResult.percentage}%` : "—"}</strong>
+              <small>{latestResult ? latestResult.examName : "No published results yet"}</small>
+            </Link>
+            <Link to="/student/fees" className="student-stat-card">
+              <small>Fee Balance</small>
+              <strong>{formatINR(feeAccount?.balancePaise || 0)}</strong>
+              <small>
+                {nextDueInstalment
+                  ? `Next due ${displayDate(nextDueInstalment.dueDate)}`
+                  : "All dues settled"}
+              </small>
+            </Link>
+          </div>
         </section>
       </div>
-
-      {/* Quick Actions */}
-      <Panel title="Quick Actions">
-        <div className="padded student-quick-grid">
-          <Link to="/student/timetable" className="student-quick-btn">
-            <CalendarClock size={18} /> Timetable
-          </Link>
-          <Link to="/student/assignments" className="student-quick-btn">
-            <NotebookPen size={18} /> Assignments
-          </Link>
-          <Link to="/student/results" className="student-quick-btn">
-            <FileCheck2 size={18} /> Results
-          </Link>
-          <Link to="/student/fees" className="student-quick-btn">
-            <IndianRupee size={18} /> My Fees
-          </Link>
-          <Link to="/student/attendance" className="student-quick-btn">
-            <CalendarCheck2 size={18} /> Attendance
-          </Link>
-          <Link to="/student/materials" className="student-quick-btn">
-            <BookOpen size={18} /> Study Materials
-          </Link>
-          <Link to="/student/id-card" className="student-quick-btn">
-            <IdCard size={18} /> Digital ID Card
-          </Link>
-          <Link to="/student/notices" className="student-quick-btn">
-            <Bell size={18} /> Notices
-          </Link>
-        </div>
-      </Panel>
 
       {/* Upcoming Deadlines, Feedback, Exams & Notices */}
       <div className="student-two-col">

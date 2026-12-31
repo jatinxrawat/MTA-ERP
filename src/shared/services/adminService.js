@@ -43,6 +43,8 @@ import {
 } from "../utils/studentId.js";
 import {
   generateStudentTemporaryPassword,
+  generateTeacherLoginId,
+  generateTeacherTemporaryPassword,
   generateTemporaryPassword,
 } from "../utils/passwordPolicy.js";
 
@@ -145,11 +147,14 @@ function enrol(db, student, input) {
   Object.assign(student, { classId: cls.id, sessionId: cls.sessionId, roll });
 }
 async function account(db, role, profile, input) {
+  const defaultLoginId =
+    role === "student"
+      ? profile.studentId
+      : role === "teacher"
+        ? generateTeacherLoginId(profile.name)
+        : null;
   const loginId = String(
-    input.loginId ||
-      (role === "student" ? profile.studentId : null) ||
-      profile.employeeId ||
-      profile.admission,
+    input.loginId || defaultLoginId || profile.employeeId || profile.admission,
   ).trim();
   check(loginId, "Enter a login ID.");
   unique(db.users, "loginId", loginId);
@@ -157,10 +162,13 @@ async function account(db, role, profile, input) {
     input.temporaryPassword ||
     (role === "student"
       ? generateStudentTemporaryPassword(profile.name)
-      : "Mta-" + uid().slice(0, 12));
+      : role === "teacher"
+        ? generateTeacherTemporaryPassword(profile.name)
+        : "Mta-" + uid().slice(0, 12));
+  const minPwLen = ["student", "teacher"].includes(role) ? 6 : 8;
   check(
-    password.length >= (role === "student" ? 6 : 8),
-    role === "student"
+    password.length >= minPwLen,
+    minPwLen === 6
       ? "Use at least six characters for the temporary password."
       : "Use at least eight characters for the temporary password.",
   );
@@ -315,7 +323,9 @@ export async function registerPerson(role, input) {
       nextInput.temporaryPassword ||
       (role === "student"
         ? generateStudentTemporaryPassword(nextInput.name)
-        : "Mta-" + uid().slice(0, 12));
+        : role === "teacher"
+          ? generateTeacherTemporaryPassword(nextInput.name)
+          : "Mta-" + uid().slice(0, 12));
     const normalizedMobile = normalizeStudentMobile(
       nextInput.phone || nextInput.mobile || nextInput.loginId || "",
     );
@@ -674,7 +684,7 @@ export function editPerson(role, id, input, reason) {
     return res;
   });
 }
-export function manageAccount(id, action, value, reason) {
+export function manageAccount(id, action, value, reason, options = {}) {
   return transaction(async (db) => {
     const actor = requireAdmin(db),
       u = ref(db, "users", id),
@@ -686,12 +696,37 @@ export function manageAccount(id, action, value, reason) {
     check(reason?.trim(), "Enter a reason.");
     let credentials;
     if (action === "reset") {
+      const nextLoginId = String(options?.loginId || "").trim();
+      if (nextLoginId && nextLoginId.toLowerCase() !== String(u.loginId || "").trim().toLowerCase()) {
+        check(
+          !db.users.some(
+            (other) =>
+              other.id !== u.id &&
+              String(other.loginId || "").trim().toLowerCase() === nextLoginId.toLowerCase(),
+          ),
+          `Login ID "${nextLoginId}" is already in use.`,
+        );
+        u.loginId = nextLoginId;
+        if (u.role === "student") {
+          u.studentId = nextLoginId;
+          const stuMatch = db.students.find((s) => s.id === u.profileId);
+          if (stuMatch) stuMatch.studentId = nextLoginId;
+        }
+      }
       const password =
         value ||
         (u.role === "student"
           ? generateTemporaryPassword(14)
-          : "Mta-" + uid().slice(0, 12));
-      check(password.length >= 8, "Use at least eight characters.");
+          : u.role === "teacher"
+            ? generateTeacherTemporaryPassword(u.name)
+            : "Mta-" + uid().slice(0, 12));
+      const minPwLen = ["student", "teacher"].includes(u.role) ? 6 : 8;
+      check(
+        password.length >= minPwLen,
+        minPwLen === 6
+          ? "Use at least six characters."
+          : "Use at least eight characters.",
+      );
       u.salt = uid();
       u.verifier = await verifier(password, u.salt);
       u.mustChangePassword = true;
@@ -1369,14 +1404,14 @@ export async function deleteTeacher(id, reason) {
   if (isFirebaseConfigured()) {
     const firestore = getFirestoreDb();
     const cleanups = [
-      deleteDoc(doc(firestore, "teachers", id)),
+      deleteDoc(doc(firestore, "teachers", id)).catch(() => {}),
       deleteDoc(doc(firestore, "teacherAccess", id)).catch(() => {}),
       ...removedAssignmentIds.map((aid) =>
         deleteDoc(doc(firestore, "teacherAssignments", aid)).catch(() => {}),
       ),
     ];
     if (removedUser?.id) {
-      cleanups.push(deleteDoc(doc(firestore, "users", removedUser.id)));
+      cleanups.push(deleteDoc(doc(firestore, "users", removedUser.id)).catch(() => {}));
     }
     const keys = new Set(
       [removedUser?.loginId, removedTeacher?.employeeId]

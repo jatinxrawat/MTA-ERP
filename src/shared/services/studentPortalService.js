@@ -34,10 +34,11 @@ function isNoticeVisibleToStudent(notice, refDate, studentClassId) {
   if (aud.includes("staff only")) return false;
   const cat = String(notice.category || "").toLowerCase();
   if (cat === "staff notice" || cat === "attendance") return false;
+  const noticeClassId = notice.targetClassId || notice.classId;
   if (
-    notice.targetClassId &&
+    noticeClassId &&
     studentClassId &&
-    notice.targetClassId !== studentClassId
+    noticeClassId !== studentClassId
   ) {
     return false;
   }
@@ -54,7 +55,8 @@ function buildStudentAttendanceSummary(db, studentId, classIds, sessionId, refDa
 
   const registersByDate = new Map();
   for (const reg of db.attendance || []) {
-    if (sessionId && reg.sessionId && reg.sessionId !== sessionId) continue;
+    const regSession = reg.sessionId || reg.academicSessionId;
+    if (sessionId && regSession && regSession !== sessionId) continue;
     if (!classSet.has(reg.classId) && !Object.hasOwn(reg.marks || {}, studentId)) {
       continue;
     }
@@ -87,7 +89,7 @@ function buildStudentAttendanceSummary(db, studentId, classIds, sessionId, refDa
 
   const workingDays = presentDays + absentDays + lateDays + leaveDays;
   const attended = presentDays + lateDays;
-  const overallPct = workingDays > 0 ? Math.round((attended * 100) / workingDays) : 100;
+  const overallPct = workingDays > 0 ? Math.round((attended * 100) / workingDays) : 0;
 
   const currentMonth = refDate.slice(0, 7);
   const monthRecords = dailyRecords.filter((r) => r.date.startsWith(currentMonth));
@@ -97,7 +99,7 @@ function buildStudentAttendanceSummary(db, studentId, classIds, sessionId, refDa
   const monthPct =
     monthRecords.length > 0
       ? Math.round((monthAttended * 100) / monthRecords.length)
-      : 100;
+      : 0;
 
   // Monthly breakdown sorted chronologically
   const monthMap = new Map();
@@ -333,6 +335,10 @@ export function readStudentWorkspace(selectedSessionId = "") {
     guardianName: rawStudent.guardianName || "",
     relationship: rawStudent.relationship || "",
     phone: rawStudent.phone || "",
+    motherPhone: rawStudent.motherPhone || "",
+    studentPhone: rawStudent.studentPhone || "",
+    emergencyContact: rawStudent.emergencyContact || "",
+    emergencyPhone: rawStudent.emergencyPhone || "",
     email: rawStudent.email || "",
     address: rawStudent.address || "",
     transport: rawStudent.transport || "",
@@ -402,13 +408,109 @@ export function readStudentWorkspace(selectedSessionId = "") {
       isPrimary: Boolean(g.isPrimary),
     }));
 
-  // Assigned teachers ONLY for student's class & session — sanitize private fields!
-  const teacherAssignments = (db.teacherAssignments || []).filter(
-    (ta) =>
+  // Assigned teachers for student's class & session — combine authoritative
+  // allocations, class teacher link, published timetable, syllabi, homework & posts.
+  const sameSession = (rec) => {
+    const recSession = rec?.sessionId || rec?.academicSessionId;
+    return !recSession || recSession === activeSessionId;
+  };
+  const assignmentMap = new Map();
+  const pushAssignment = (entry) => {
+    if (!entry?.teacherId) return;
+    const key = `${entry.teacherId}|${entry.subjectId || ""}|${entry.classTeacher ? "CT" : "ST"}`;
+    if (!assignmentMap.has(key)) {
+      assignmentMap.set(key, {
+        id: entry.id || `ta-sync-${key}`,
+        teacherId: entry.teacherId,
+        classId: activeClassId,
+        subjectId: entry.subjectId || "",
+        classTeacher: Boolean(entry.classTeacher),
+        sessionId: entry.sessionId || activeSessionId,
+        status: entry.status || "Active",
+      });
+    }
+  };
+  for (const ta of db.teacherAssignments || []) {
+    if (
       ta.classId === activeClassId &&
       ta.status !== "Archived" &&
-      (!ta.sessionId || ta.sessionId === activeSessionId),
-  );
+      sameSession(ta)
+    ) {
+      pushAssignment(ta);
+    }
+  }
+  const directClassTeacherId =
+    studentClass?.classTeacherId || studentClass?.teacherId || "";
+  if (directClassTeacherId) {
+    pushAssignment({
+      id: `ta-ct-${activeClassId}-${directClassTeacherId}`,
+      teacherId: directClassTeacherId,
+      classTeacher: true,
+    });
+  }
+  for (const p of db.timetables || []) {
+    if (
+      p.classId === activeClassId &&
+      p.teacherId &&
+      p.status !== "Archived" &&
+      p.status !== "Draft" &&
+      sameSession(p)
+    ) {
+      pushAssignment({
+        id: `ta-tt-${p.teacherId}-${p.subjectId || ""}`,
+        teacherId: p.teacherId,
+        subjectId: p.subjectId || "",
+        classTeacher: false,
+      });
+    }
+  }
+  for (const syl of db.syllabi || []) {
+    if (
+      syl.classId === activeClassId &&
+      syl.teacherId &&
+      syl.status !== "Archived" &&
+      sameSession(syl)
+    ) {
+      pushAssignment({
+        id: `ta-syl-${syl.teacherId}-${syl.subjectId || ""}`,
+        teacherId: syl.teacherId,
+        subjectId: syl.subjectId || "",
+        classTeacher: false,
+      });
+    }
+  }
+  for (const hw of db.homework || []) {
+    if (
+      hw.classId === activeClassId &&
+      hw.teacherId &&
+      hw.state === "Published" &&
+      sameSession(hw)
+    ) {
+      pushAssignment({
+        id: `ta-hw-${hw.teacherId}-${hw.subjectId || ""}`,
+        teacherId: hw.teacherId,
+        subjectId: hw.subjectId || "",
+        classTeacher: false,
+      });
+    }
+  }
+  for (const res of db.learningResources || []) {
+    if (
+      res.classId === activeClassId &&
+      res.teacherId &&
+      res.status === "Published" &&
+      sameSession(res)
+    ) {
+      pushAssignment({
+        id: `ta-lr-${res.teacherId}-${res.subjectId || ""}`,
+        teacherId: res.teacherId,
+        subjectId: res.subjectId || "",
+        classTeacher: false,
+      });
+    }
+  }
+
+  const teacherAssignments = [...assignmentMap.values()];
   const teacherIds = new Set(teacherAssignments.map((ta) => ta.teacherId));
   const teachers = (db.teachers || [])
     .filter((t) => teacherIds.has(t.id) && t.status !== "Archived")
@@ -466,8 +568,8 @@ export function readStudentWorkspace(selectedSessionId = "") {
     .filter(
       (h) =>
         h.state === "Published" &&
-        h.classId === activeClassId && h.classId === student.classId &&
-        (!h.sessionId || h.sessionId === activeSessionId),
+        h.classId === activeClassId &&
+        sameSession(h),
     )
     .map((hw) => {
       const sub = (db.assignmentSubmissions || []).find(
@@ -502,8 +604,8 @@ export function readStudentWorkspace(selectedSessionId = "") {
     .filter(
       (r) =>
         r.status === "Published" &&
-        r.classId === activeClassId && r.classId === student.classId &&
-        (!r.sessionId || r.sessionId === activeSessionId),
+        r.classId === activeClassId &&
+        sameSession(r),
     )
     .map((r) => ({
       ...r,
@@ -523,7 +625,7 @@ export function readStudentWorkspace(selectedSessionId = "") {
       (s) =>
         s.classId === activeClassId &&
         s.status !== "Archived" &&
-        (!s.sessionId || s.sessionId === activeSessionId),
+        sameSession(s),
     )
     .map((syl) => {
       const chapters = (db.syllabusChapters || [])

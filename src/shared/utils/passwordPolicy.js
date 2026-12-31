@@ -35,6 +35,24 @@ export function generateStudentTemporaryPassword(name, year = 2026) {
   return `${first || "student"}@${year}`;
 }
 
+export function generateTeacherLoginId(name) {
+  return (
+    String(name || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "") || "teacher"
+  );
+}
+
+export function generateTeacherTemporaryPassword(name, year = 2026) {
+  const first = String(name || "")
+    .trim()
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  return `${first || "teacher"}@${year}`;
+}
+
 export function generateTemporaryPassword(length = 14) {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const lower = "abcdefghijkmnopqrstuvwxyz";

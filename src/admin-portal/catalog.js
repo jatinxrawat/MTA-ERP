@@ -408,10 +408,13 @@ const employment = [
   ]),
 ];
 const account = [
-  f("loginId", "Login ID (auto-generated if blank)"),
+  f(
+    "loginId",
+    "Login ID / Username (auto: full name lowercase if blank)",
+  ),
   f(
     "temporaryPassword",
-    "Temporary password (auto-generated if blank)",
+    "Temporary password (auto: firstname@2026 if blank)",
     "password",
   ),
   f("accountStatus", "Account status", ["Active", "Inactive"]),

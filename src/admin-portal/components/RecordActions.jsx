@@ -600,6 +600,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     [status, setStatus] = useState(action === "account" ? u.status : "Present"),
     [student, setStudent] = useState(Object.keys(row.marks || {})[0] || ""),
     [password, setPassword] = useState(""),
+    [newLoginId, setNewLoginId] = useState(u?.loginId || ""),
     [monthlySalary,setMonthlySalary]=useState(""),
     [role, setRole] = useState(u?.role),
     [scores, setScores] = useState(row.scores || {}),
@@ -624,6 +625,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
   };
   async function submit(e) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -651,7 +653,9 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             },
           );
         } else {
-          result = await manageAccount(u.id, "reset", password, reason);
+          result = await manageAccount(u.id, "reset", password, reason, {
+            loginId: newLoginId,
+          });
         }
       }
       if (action === "account")
@@ -668,6 +672,18 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       notify("Changes saved");
       onSaved(result);
     } catch (e) {
+      if (
+        (action === "delete" || action === "deleteStudent") &&
+        /Select an existing (teachers|students) record/i.test(e?.message || "")
+      ) {
+        notify(
+          action === "delete"
+            ? "Teacher already removed."
+            : "Student already removed.",
+        );
+        onSaved();
+        return;
+      }
       setError(e.message);
       notify(e.message, true);
     } finally {
@@ -793,14 +809,26 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
               </Field>
             ))}
         {["reset", "provision"].includes(action) && (
-          <Field label="New temporary password (auto-generated if blank)">
-            <PasswordInput
-              minLength="8"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
+          <>
+            {action === "reset" && u && u.role !== "student" && (
+              <Field label="Login ID / Username">
+                <input
+                  type="text"
+                  value={newLoginId}
+                  onChange={(e) => setNewLoginId(e.target.value)}
+                  placeholder={u.loginId || "Enter new login ID"}
+                />
+              </Field>
+            )}
+            <Field label="New temporary password (auto-generated if blank)">
+              <PasswordInput
+                minLength="6"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+          </>
         )}
         {action === "account" && (
           <>

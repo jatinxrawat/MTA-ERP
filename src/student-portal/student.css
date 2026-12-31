@@ -254,10 +254,120 @@
   font-size: 19px;
 }
 
+.student-top-grid {
+  align-items: stretch;
+}
+.student-right-stack {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+.student-attendance-donut-card.is-compact {
+  padding: 12px 14px;
+  gap: 14px;
+}
+.student-donut-wrap.is-compact {
+  width: 72px;
+  height: 72px;
+}
+.student-donut-wrap.is-compact .student-donut-center strong {
+  font-size: 15px;
+}
+.student-metrics-stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
 .student-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 12px;
+}
+.student-stats-grid.student-stats-2x2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 480px) {
+  .student-stats-grid.student-stats-2x2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.student-attendance-donut-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  box-shadow: var(--shadow);
+  transition: border-color 0.14s ease;
+}
+.student-attendance-donut-card:hover {
+  border-color: var(--student-primary, var(--accent));
+}
+.student-donut-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+.student-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  pointer-events: none;
+}
+.student-donut-center strong {
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.student-donut-center span {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.student-donut-legend {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.student-donut-title {
+  font-size: 13.5px;
+  font-weight: 650;
+  margin-bottom: 2px;
+}
+.student-donut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.student-donut-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+}
+.student-donut-row i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.student-donut-row b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 .student-stat-card {
   background: var(--card);
