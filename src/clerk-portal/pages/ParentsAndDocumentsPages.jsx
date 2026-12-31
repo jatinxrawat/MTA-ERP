@@ -15,7 +15,7 @@ import {
   saveStudentDocument,
   verifyStudentDocument,
 } from "../../shared/services/clerkOperationsService.js";
-import { uploadFile } from "../../shared/services/fileService.js";
+import { downloadStoredFile, uploadFile } from "../../shared/services/fileService.js";
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
@@ -345,7 +345,6 @@ export function DocumentsPage({ workspace }) {
           </div>
           {docs.map((d) => {
             const stu = db.students.find((s) => s.id === d.studentId);
-            const href = d.fileUrl || d.url || "";
             return (
               <div
                 key={d.id}
@@ -374,16 +373,14 @@ export function DocumentsPage({ workspace }) {
                 </div>
                 <div className="actions">
                   <StatusBadge status={d.status} />
-                  {href && (
-                    <a
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn"
-                      download={d.fileName || undefined}
-                    >
-                      <Download size={14} /> View
-                    </a>
+                  {(d.fileUrl || d.url || d.storageKey) && (
+                    <Button icon={Download} onClick={async () => {
+                      try {
+                        await downloadStoredFile({ ...d, url: d.fileUrl || d.url, name: d.fileName });
+                      } catch (error) {
+                        notify(error.message || "Document download failed.", true);
+                      }
+                    }}>Download</Button>
                   )}
                   {!isPreview && d.status !== "Verified" && (
                     <Button

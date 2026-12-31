@@ -28,6 +28,7 @@ import {
 import { classLabel } from "../catalog.js";
 import { authService } from "../../shared/services/authService.js";
 import { recordExport } from "../../shared/services/adminService.js";
+import { recordIdCardGeneration } from "../../shared/services/clerkOperationsService.js";
 import { audit, transaction } from "../../shared/database/database.js";
 import { requireAdmin, sessionFor } from "../../shared/services/authService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
@@ -135,7 +136,6 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
   const { notify } = useToast();
   const navigate = useNavigate();
 
-  const schoolName = db.settings?.schoolName || "Mother Teresa Academy";
   const clsText = classLabel(db, student.classId);
 
   const guardians = useMemo(
@@ -192,17 +192,27 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
   );
 
   async function downloadIdCard() {
-    await recordExport("students", 1, "ID card");
-    await generateOfficialSingleIdCardPdf({
-      db,
-      student,
-      classLabelText: clsText.replace(/^class\s+/i, ""),
-    });
-    notify("ID Card PDF downloaded");
+    try {
+      await generateOfficialSingleIdCardPdf({
+        db,
+        student,
+        classLabelText: clsText.replace(/^class\s+/i, ""),
+      });
+      if (sessionFor(db)?.role === "clerk") {
+        recordIdCardGeneration({ kind: "Student", classId: student.classId, count: 1 }).catch(() => {});
+      } else {
+        recordExport("students", 1, "ID card").catch(() => {});
+      }
+      notify("ID Card PDF downloaded");
+    } catch (error) {
+      notify(error?.message || "Could not download ID card.", true);
+    }
   }
 
   async function downloadCharacterCertificate() {
-    await recordExport("students", 1, "Character Certificate");
+    if (sessionFor(db)?.role === "admin") {
+      await recordExport("students", 1, "Character Certificate");
+    }
     await generateOfficialCharacterCertificatePdf({
       student,
     });
@@ -219,7 +229,9 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
   }
 
   async function downloadTransferCertificate() {
-    await recordExport("students", 1, "Transfer Certificate");
+    if (sessionFor(db)?.role === "admin") {
+      await recordExport("students", 1, "Transfer Certificate");
+    }
     await generateOfficialTransferCertificatePdf({
       db,
       student,

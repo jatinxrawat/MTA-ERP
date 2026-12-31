@@ -53,7 +53,7 @@ import {
 } from "../../shared/services/clerkAdmissionsService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
 import { saveStudentDocument, verifyStudentDocument } from "../../shared/services/clerkOperationsService.js";
-import { uploadFile } from "../../shared/services/fileService.js";
+import { downloadStoredFile, uploadFile } from "../../shared/services/fileService.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
@@ -1046,7 +1046,6 @@ export function StudentProfilePage({ workspace }) {
         >
           <div className="padded" style={{ display: "grid", gap: 10 }}>
             {documents.map((d) => {
-              const href = d.fileUrl || d.url || "";
               return (
                 <div
                   key={d.id}
@@ -1072,16 +1071,14 @@ export function StudentProfilePage({ workspace }) {
                   </div>
                   <div className="actions">
                     <StatusBadge status={d.status} />
-                    {href && (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn"
-                        download={d.fileName || undefined}
-                      >
-                        <Download size={14} /> View
-                      </a>
+                    {(d.fileUrl || d.url || d.storageKey) && (
+                      <Button icon={Download} onClick={async () => {
+                        try {
+                          await downloadStoredFile({ ...d, url: d.fileUrl || d.url, name: d.fileName });
+                        } catch (error) {
+                          notify(error.message || "Document download failed.", true);
+                        }
+                      }}>Download</Button>
                     )}
                     {!isPreview && d.status !== "Verified" && (
                       <Button

@@ -75,14 +75,25 @@ export async function downloadStoredFile(fileMeta) {
   }
   const url = await resolveFilePreviewUrl(fileMeta);
   if (url && typeof document !== "undefined") {
+    if (url.startsWith("blob:") || url.startsWith("data:")) {
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileMeta.name || "download";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    const response = await fetch(url);
+    if (!response.ok) throw Error("The document could not be retrieved.");
+    const objectUrl = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
-    link.href = url;
+    link.href = objectUrl;
     link.download = fileMeta.name || "download";
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
     document.body.appendChild(link);
     link.click();
     link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
     return;
   }
   throw Error(
