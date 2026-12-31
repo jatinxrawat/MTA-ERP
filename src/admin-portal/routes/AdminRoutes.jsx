@@ -57,6 +57,7 @@ import { PortalAccess, Settings } from "../pages/Settings.jsx";
 import AdminExaminations from "../pages/examinations/AdminExaminations.jsx";
 import ExamWizard from "../pages/examinations/ExamWizard.jsx";
 import AdminExamDetails from "../pages/examinations/AdminExamDetails.jsx";
+import AdmissionEnquiries from "../pages/AdmissionEnquiries.jsx";
 import "../admin.css";
 
 function AdminNav({ compact, setCompact, onGo, logout, page, session }) {
@@ -420,6 +421,8 @@ function AdminWorkspace() {
                 element={<AdminExamDetails db={db} sessionId={sessionId} />}
               />
             </Routes>
+          ) : page === "admission-enquiries" ? (
+            <AdmissionEnquiries db={db} />
           ) : page === "lesson-plans" ? (
             <LessonPlanner db={db} roleLabel="Super Admin" />
           ) : page === "student-fees" ? (

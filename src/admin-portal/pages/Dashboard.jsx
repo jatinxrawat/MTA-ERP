@@ -325,6 +325,13 @@ export default function Dashboard({ db, sessionId }) {
       {},
     ),
   );
+  const openEnquiries = (db.admissionEnquiries || [])
+    .filter((e) => ["New", "Contacted", "Follow-up"].includes(e.status))
+    .sort((a, b) =>
+      String(b.createdAt || b.enquiryDate || "").localeCompare(
+        String(a.createdAt || a.enquiryDate || ""),
+      ),
+    );
   return (
     <>
       <section className="admin-hero">
@@ -405,6 +412,40 @@ export default function Dashboard({ db, sessionId }) {
           )}
         </Panel>
       </div>
+      <Panel
+        title={`Admission enquiries${openEnquiries.length ? ` (${openEnquiries.length} open)` : ""}`}
+        action={
+          <Link className="text-btn" to="/admin/admission-enquiries">
+            View all enquiries
+          </Link>
+        }
+      >
+        {openEnquiries.length ? (
+          openEnquiries.slice(0, 4).map((enq) => (
+            <Link
+              className="admin-line"
+              to="/admin/admission-enquiries"
+              key={enq.id}
+            >
+              <div>
+                <b>{enq.applicantName || enq.guardianName}</b>
+                <small>
+                  {enq.targetClassLabel || classLabel(db, enq.targetClassId)} ·{" "}
+                  {enq.guardianPhone || "No phone"} · {enq.source || "Walk-in"}
+                </small>
+              </div>
+              <StatusBadge tone={enq.status === "New" ? "amber" : "blue"}>
+                {enq.status}
+              </StatusBadge>
+            </Link>
+          ))
+        ) : (
+          <EmptyState
+            title="No open admission enquiries"
+            detail="New website and walk-in enquiries will appear here automatically."
+          />
+        )}
+      </Panel>
       <div className="dashboard-split">
         <Panel
           title="Academic calendar"

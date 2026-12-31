@@ -159,57 +159,96 @@ export default function AdmissionsPage({ workspace }) {
       )}
 
       {tab === "Enquiries" && (
-        <Panel title="Admission Enquiries">
+        <Panel title={`Admission Enquiries (${(db.admissionEnquiries || []).length})`}>
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {(db.admissionEnquiries || []).map((enq) => (
-              <div
-                key={enq.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 10,
-                  padding: 14,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <strong>
-                    {enq.applicantName} ({enq.enquiryNo})
-                  </strong>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    Guardian: {enq.guardianName} ({enq.guardianPhone || "—"}) ·{" "}
-                    {classLabel(db, enq.targetClassId)} · Source: {enq.source}
+            {[...(db.admissionEnquiries || [])]
+              .sort((a, b) =>
+                String(b.createdAt || b.enquiryDate || "").localeCompare(
+                  String(a.createdAt || a.enquiryDate || ""),
+                ),
+              )
+              .map((enq) => {
+                const gradeLabel =
+                  enq.targetClassLabel || classLabel(db, enq.targetClassId);
+                const fromWebsite = String(enq.source || "")
+                  .toLowerCase()
+                  .includes("website");
+                return (
+                  <div
+                    key={enq.id}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: 10,
+                      padding: 14,
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <strong>
+                          {enq.applicantName} ({enq.enquiryNo})
+                        </strong>
+                        {fromWebsite && (
+                          <StatusBadge tone="blue">Website</StatusBadge>
+                        )}
+                      </div>
+                      <div className="muted" style={{ fontSize: 13 }}>
+                        Guardian: {enq.guardianName} ({enq.guardianPhone || "—"}) ·{" "}
+                        {gradeLabel} · Source: {enq.source}
+                        {enq.enquiryDate ? ` · ${displayDate(enq.enquiryDate)}` : ""}
+                      </div>
+                      {enq.guardianEmail && (
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          Email: {enq.guardianEmail}
+                        </div>
+                      )}
+                      {enq.notes && <small className="muted">{enq.notes}</small>}
+                    </div>
+                    <div className="actions">
+                      <StatusBadge status={enq.status} />
+                      {!isPreview && enq.status !== "Converted" && (
+                        <Button
+                          onClick={() => {
+                            setAppForm({
+                              applicantName: enq.applicantName,
+                              guardianName: enq.guardianName,
+                              phone: enq.guardianPhone,
+                              email: enq.guardianEmail || "",
+                              dob: "",
+                              gender: "Female",
+                              targetClassId:
+                                enq.targetClassId || db.classes?.[0]?.id || "",
+                              previousSchool: "",
+                              submitForReview: true,
+                              remarks: [
+                                `From ${enq.enquiryNo}`,
+                                enq.targetClassLabel
+                                  ? `Requested: ${enq.targetClassLabel}`
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · "),
+                            });
+                            setAppModal(true);
+                          }}
+                        >
+                          Create Application
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  {enq.notes && <small className="muted">{enq.notes}</small>}
-                </div>
-                <div className="actions">
-                  <StatusBadge status={enq.status} />
-                  {!isPreview && enq.status !== "Converted" && (
-                    <Button
-                      onClick={() => {
-                        setAppForm({
-                          applicantName: enq.applicantName,
-                          guardianName: enq.guardianName,
-                          phone: enq.guardianPhone,
-                          dob: "",
-                          gender: "Female",
-                          targetClassId: enq.targetClassId,
-                          previousSchool: "",
-                          submitForReview: true,
-                          remarks: `From ${enq.enquiryNo}`,
-                        });
-                        setAppModal(true);
-                      }}
-                    >
-                      Create Application
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
+                );
+              })}
+            {!(db.admissionEnquiries || []).length && (
+              <p className="muted">
+                No admission enquiries yet. Website enquiries from
+                motherteresaacademybaraut.in will appear here automatically.
+              </p>
+            )}
           </div>
         </Panel>
       )}

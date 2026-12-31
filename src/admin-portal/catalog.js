@@ -33,6 +33,7 @@ import {
   UserRound,
   ClipboardCheck,
   IndianRupee,
+  Inbox,
 } from "lucide-react";
 
 export const groups = [
@@ -42,6 +43,7 @@ export const groups = [
       ["dashboard", "Dashboard", LayoutDashboard],
       ["notices", "Notices", Megaphone],
       ["approvals", "Approval centre", ListChecks],
+      ["admission-enquiries", "Admission enquiries", Inbox],
     ],
   ],
   [
@@ -142,6 +144,7 @@ export const collections = {
   "leave-types": "leaveTypes",
   "leave-balances": "leaveBalances",
   "grading-schemes": "gradingSchemes",
+  "admission-enquiries": "admissionEnquiries",
 };
 export const labels = Object.fromEntries(navigation.map(([p, n]) => [p, n]));
 Object.assign(labels, {
