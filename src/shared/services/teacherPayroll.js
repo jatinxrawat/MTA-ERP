@@ -295,10 +295,16 @@ export function manualDeduction(row) {
 
 export function payrollInputs(db, teacherId, monthKey, row = {}) {
   const settings = db.teacherSalarySettings?.find(
-    (s) => s.teacherId === teacherId,
+    (s) => s.teacherId === teacherId || s.id === teacherId,
   );
-  const policy = (key) =>
-    row[key] === "" || row[key] == null ? (settings?.[key] ?? 0) : row[key];
+  const policy = (key) => {
+    const raw = row?.[key];
+    const base = Number(settings?.[key] ?? 0);
+    if (raw === "" || raw == null) return Number.isFinite(base) ? base : 0;
+    const val = Number(raw);
+    if (val === 0 && base > 0) return base;
+    return Number.isFinite(val) ? val : 0;
+  };
   const exception = db.teacherLeaveExceptions?.find(
     (e) => e.teacherId === teacherId && e.monthKey === monthKey,
   );
