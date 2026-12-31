@@ -26,7 +26,8 @@ import {
   SelectInput,
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
-import { displayDate } from "../../shared/utils/dates.js";
+import { displayDate, today } from "../../shared/utils/dates.js";
+import { monthlyPaidLeave } from "../../shared/services/teacherPayroll.js";
 import { uploadImage } from "../../shared/services/fileService.js";
 import { ImageCropModal } from "../../shared/components/ImageCropModal.jsx";
 import { isCloudinaryConfigured } from "../../config/cloudinary/index.js";
@@ -40,6 +41,10 @@ export default function Profile() {
   const { db, photo, setPhoto, run, notify } = useTeacherPortal(),
     { session } = useAuth(),
     t = db.teachers[0] || { email: "", phone: "", photo: "/crest.svg", name: "Teacher" },
+    salarySetting = (db.teacherSalarySettings || []).find(
+      (s) => s.teacherId === (db.teacherId || t.id) || s.id === (db.teacherId || t.id),
+    ),
+    paidLeave = monthlyPaidLeave(db, today()),
     displayEmail = t.email || session?.googleEmail || "",
     displayPhone = t.phone || session?.mobile || session?.phone || "",
     [edit, setEdit] = useState(false),
@@ -196,6 +201,40 @@ export default function Profile() {
             </dl>
           </Panel>
         </div>
+        <Panel title="Leave & salary policy" icon={ShieldCheck}>
+          <dl className="details padded">
+            <div>
+              <dt>Monthly salary</dt>
+              <dd>
+                {salarySetting?.monthlySalary
+                  ? `₹${Number(salarySetting.monthlySalary).toLocaleString("en-IN")}`
+                  : "Not configured"}
+              </dd>
+            </div>
+            <div>
+              <dt>Paid leave allowance (per month)</dt>
+              <dd>
+                {paidLeave
+                  ? `${paidLeave.allowance} days`
+                  : `${Number(salarySetting?.paidLeaveAllowance ?? 0)} days`}
+              </dd>
+            </div>
+            <div>
+              <dt>Paid leave remaining this month</dt>
+              <dd>
+                {paidLeave
+                  ? `${paidLeave.remaining} days (${paidLeave.used} used)`
+                  : `${Number(salarySetting?.paidLeaveAllowance ?? 0)} days`}
+              </dd>
+            </div>
+            <div>
+              <dt>Unpaid leave deduction (per day)</dt>
+              <dd>
+                ₹{Number(salarySetting?.unpaidLeaveRate ?? 0).toLocaleString("en-IN")}
+              </dd>
+            </div>
+          </dl>
+        </Panel>
         <Panel title="Teaching assignments" icon={BookOpen}>
           {db.classes.map((x) => {
             const c = classInfo(db, x.id);

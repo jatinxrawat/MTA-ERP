@@ -364,7 +364,26 @@ export function monthlyPaidLeave(db, asOf = today()) {
   const summary = published
     ? published.leaveSummary
     : currentEstimate(db, asOf)?.summary;
-  if (!summary) return null;
+  if (!summary) {
+    const setting = (db.teacherSalarySettings || []).find(
+      (s) => s.teacherId === db.teacherId || s.id === db.teacherId,
+    );
+    const exception = (db.teacherLeaveExceptions || []).find(
+      (x) => x.teacherId === db.teacherId && x.monthKey === monthKey,
+    );
+    const baseAllowance = Number(setting?.paidLeaveAllowance ?? 0);
+    const extra = Number(exception?.extraPaidLeave ?? 0);
+    if (!setting && !extra) return null;
+    const allowance = baseAllowance + extra;
+    return {
+      monthKey,
+      published: false,
+      remaining: allowance,
+      used: 0,
+      allowance,
+      unpaid: 0,
+    };
+  }
   const used = summary.leaveDays - summary.unpaidLeaveDays;
   return {
     monthKey,
