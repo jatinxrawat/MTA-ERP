@@ -22,6 +22,7 @@ import ClerkDashboard from "../pages/Dashboard.jsx";
 import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
   StudentDirectoryPage,
+  StudentProfilePage,
 } from "../pages/StudentsPages.jsx";
 import AdmissionsPage from "../pages/AdmissionsPages.jsx";
 import {
@@ -143,6 +144,7 @@ function ClerkWorkspaceRoutes() {
         <Route path="students/archived" element={guard("students.view", <ArchivedStudentsPanel db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="students/register" element={guard("students.create", <ClerkRegisterStudentRoute workspace={workspace} />)} />
         <Route path="students/:studentId" element={guard("students.view", <ClerkStudentOverviewRoute workspace={workspace} />)} />
+        <Route path="students/:studentId/manage" element={guard("students.view", <StudentProfilePage workspace={workspace} />)} />
         <Route path="admissions" element={guard("students.create", <AdmissionsPage workspace={workspace} />)} />
         <Route path="parents" element={guard("guardians.view", <ParentDirectoryPage workspace={workspace} />)} />
         <Route path="documents" element={guard("documents.manage", <DocumentsPage workspace={workspace} />)} />

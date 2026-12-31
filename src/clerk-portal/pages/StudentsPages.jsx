@@ -266,6 +266,8 @@ export function StudentDirectoryPage({ workspace }) {
                       <div className="actions">
                         <Button aria-label={`Profile ${student.name}`}
                           onClick={() => navigate(`/clerk/students/${student.id}`)}>Profile</Button>
+                        <Button aria-label={`Manage ${student.name}`}
+                          onClick={() => navigate(`/clerk/students/${student.id}/manage`)}>Manage</Button>
                       </div>
                     </td>
                   </tr>
