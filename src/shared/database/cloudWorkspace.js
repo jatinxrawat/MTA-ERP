@@ -56,6 +56,8 @@ const academic = [
   "sections",
   "subjects",
   "gradingSchemes",
+  "notices",
+  "academicEvents",
 ];
 const studentOwned = [
   "studentEnrollments",
@@ -355,6 +357,26 @@ async function open(uid, version) {
         },
         () => { data.timetables = []; },
       );
+      for (const key of [
+        "syllabi",
+        "syllabusChapters",
+        "syllabusTopics",
+        "approvalRequests",
+        "leaveApplications",
+        "leaveTypes",
+        "attendance",
+        "teachers",
+      ]) {
+        watch(
+          collection(db, key),
+          (snap) => {
+            data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          },
+          () => {
+            data[key] = [];
+          },
+        );
+      }
       for (const key of new Set([
         ...academic,
         ...(account.permissions || []).flatMap((p) => clerkModules[p] || []),
@@ -379,7 +401,6 @@ async function open(uid, version) {
         () => { data.leaveTypes = []; },
       );
       rows("payrollRecords", where("teacherId","==",id), where("status","==","Published"));
-      rows("academicEvents",where("category","==","Holidays"));
       for (const key of academic) rows(key);
       for (const key of teacherOwned) rows(key, where("teacherId", "==", id));
       rows(

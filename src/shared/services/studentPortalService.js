@@ -259,7 +259,12 @@ function buildStudentNotifications(db, ctx) {
     }
   }
 
-  for (const n of notices.slice(0, 3)) {
+  const sortedNotices = [...notices].sort((a, b) =>
+    String(b.createdAt || b.publishedDate || b.date || "").localeCompare(
+      String(a.createdAt || a.publishedDate || a.date || ""),
+    ),
+  );
+  for (const n of sortedNotices.slice(0, 5)) {
     const id = `sn-ntc-${n.id}-${studentId}`;
     if (!items.has(id)) {
       items.set(id, {
