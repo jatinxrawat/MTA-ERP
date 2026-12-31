@@ -2,6 +2,7 @@ import { audit, readDatabase, transaction, uid } from "../database/database.js";
 import { requireClerk } from "./authService.js";
 import { getEffectiveClerkPermissions } from "../utils/clerkPermissions.js";
 import { today } from "../utils/dates.js";
+import { transferClassTeacherData } from "./classHandover.js";
 
 const stamp = () => new Date().toISOString();
 
@@ -70,20 +71,46 @@ export async function assignTeacherViaClerk(input) {
         "Choose a subject.",
       );
     }
-    const existingDup = db.teacherAssignments.some(
-      (a) =>
-        a.status !== "Archived" &&
-        a.classId === cls.id &&
-        (input.classTeacher
-          ? a.classTeacher
-          : a.teacherId === teacher.id && a.subjectId === input.subjectId),
-    );
-    check(
-      !existingDup,
-      input.classTeacher
-        ? "This class already has an active Class Teacher."
-        : "This teacher is already allocated to this class and subject.",
-    );
+    let handover = null;
+    if (input.classTeacher) {
+      const prevAssignments = db.teacherAssignments.filter(
+        (a) =>
+          a.status !== "Archived" &&
+          a.classId === cls.id &&
+          a.classTeacher &&
+          a.teacherId !== teacher.id,
+      );
+      for (const prev of prevAssignments) {
+        prev.status = "Archived";
+        prev.endDate = input.startDate || today();
+        handover = transferClassTeacherData(db, cls.id, prev.teacherId, teacher.id, {
+          handoverDate: input.startDate || today(),
+        });
+      }
+      if (!prevAssignments.length && cls.classTeacherId && cls.classTeacherId !== teacher.id) {
+        handover = transferClassTeacherData(
+          db,
+          cls.id,
+          cls.classTeacherId,
+          teacher.id,
+          { handoverDate: input.startDate || today() },
+        );
+      } else {
+        cls.classTeacherId = teacher.id;
+      }
+    } else {
+      const existingDup = db.teacherAssignments.some(
+        (a) =>
+          a.status !== "Archived" &&
+          a.classId === cls.id &&
+          a.teacherId === teacher.id &&
+          a.subjectId === input.subjectId,
+      );
+      check(
+        !existingDup,
+        "This teacher is already allocated to this class and subject.",
+      );
+    }
 
     const record = {
       id: `ta-${uid().slice(0, 8)}`,
@@ -98,7 +125,17 @@ export async function assignTeacherViaClerk(input) {
       endDate: input.endDate || "",
     };
     db.teacherAssignments.push(record);
-    audit(db, actor, "Assigned teacher allocation", "teacherAssignments", record.id, null, record);
+    audit(
+      db,
+      actor,
+      handover
+        ? "Reassigned class teacher and transferred class data"
+        : "Assigned teacher allocation",
+      "teacherAssignments",
+      record.id,
+      null,
+      handover ? { ...record, handover } : record,
+    );
     return record;
   });
 }

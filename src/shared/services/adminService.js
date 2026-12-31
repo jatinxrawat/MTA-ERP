@@ -47,6 +47,7 @@ import {
   generateTeacherTemporaryPassword,
   generateTemporaryPassword,
 } from "../utils/passwordPolicy.js";
+import { transferClassTeacherData } from "./classHandover.js";
 
 export function readAdminWorkspace() {
   const db = readDatabase();
@@ -957,10 +958,29 @@ function saveAcademic(db, type, input, existing) {
       ),
       "This allocation already exists.",
     );
-    check(
-      !r.classTeacher || !overlap.some((a) => a.classTeacher),
-      "This section already has a class teacher.",
-    );
+    if (r.classTeacher) {
+      const previousClassTeachers = overlap.filter(
+        (a) => a.classTeacher && a.teacherId !== r.teacherId,
+      );
+      for (const prev of previousClassTeachers) {
+        prev.status = "Archived";
+        prev.endDate = r.startDate || today();
+        transferClassTeacherData(db, r.classId, prev.teacherId, r.teacherId, {
+          handoverDate: r.startDate || today(),
+        });
+      }
+      if (!previousClassTeachers.length && cls.classTeacherId && cls.classTeacherId !== r.teacherId) {
+        transferClassTeacherData(
+          db,
+          r.classId,
+          cls.classTeacherId,
+          r.teacherId,
+          { handoverDate: r.startDate || today() },
+        );
+      } else {
+        cls.classTeacherId = r.teacherId;
+      }
+    }
   }
   if (
     ["timetables", "examinations", "syllabi", "homework"].includes(type) &&
