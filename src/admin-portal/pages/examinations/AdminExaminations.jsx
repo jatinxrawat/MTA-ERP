@@ -40,7 +40,12 @@ const SECTIONS = [
   ["settings", "Examination Settings"],
 ];
 
-export default function AdminExaminations({ db, sessionId, section = "examinations" }) {
+export default function AdminExaminations({
+  db,
+  sessionId,
+  section = "examinations",
+  basePath = "/admin/examinations",
+}) {
   const navigate = useNavigate();
   const { notify } = useToast();
   const activeSection = SECTIONS.some(([k]) => k === section)
@@ -101,7 +106,7 @@ export default function AdminExaminations({ db, sessionId, section = "examinatio
         title="Examination management"
         subtitle="Create multi-class examinations, monitor teacher marks submissions, verify scores, and publish official PDF results."
       >
-        <Link className="btn primary" to="/admin/examinations/create">
+        <Link className="btn primary" to={`${basePath}/create`}>
           <Plus size={16} />
           Create examination
         </Link>
@@ -123,11 +128,7 @@ export default function AdminExaminations({ db, sessionId, section = "examinatio
         items={SECTIONS}
         value={activeSection}
         onChange={(next) =>
-          navigate(
-            next === "examinations"
-              ? "/admin/examinations"
-              : `/admin/examinations/${next}`,
-          )
+          navigate(next === "examinations" ? basePath : `${basePath}/${next}`)
         }
       />
 
@@ -229,7 +230,7 @@ export default function AdminExaminations({ db, sessionId, section = "examinatio
                         <td data-label="Examination">
                           <Link
                             className="text-btn"
-                            to={`/admin/examinations/${exam.id}`}
+                            to={`${basePath}/${exam.id}`}
                           >
                             <strong>{exam.name}</strong>
                           </Link>
@@ -275,7 +276,7 @@ export default function AdminExaminations({ db, sessionId, section = "examinatio
                           <div className="actions">
                             <Link
                               className="btn"
-                              to={`/admin/examinations/${exam.id}`}
+                              to={`${basePath}/${exam.id}`}
                             >
                               Manage
                             </Link>
@@ -311,7 +312,7 @@ export default function AdminExaminations({ db, sessionId, section = "examinatio
           sessionId={effectiveSessionId}
           onOpenMarksEditor={(item) =>
             navigate(
-              `/admin/examinations/${item.exam.id}/marks/${item.responsibility.id}`,
+              `${basePath}/${item.exam.id}/marks/${item.responsibility.id}`,
             )
           }
         />

@@ -21,6 +21,7 @@ import {
   IdCard,
   IndianRupee,
   LayoutDashboard,
+  LibraryBig,
   ListChecks,
   Megaphone,
   NotebookPen,
@@ -72,6 +73,7 @@ export const CLERK_NAV_GROUPS = [
       { path: "teachers", label: "Teacher Allocations", icon: GraduationCap, perm: ["teachers.view","teachers.create","teachers.assign","payroll.manage"] },
       { path: "teachers/register", label: "Register Teacher", icon: UserPlus, perm: "teachers.create" },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
+      { path: "syllabus", label: "Syllabus", icon: LibraryBig, perm: null },
       { path: "lesson-plans", label: "Lesson Plans", icon: NotebookPen, perm: null },
       { path: "labs", label: "Teacher Lab Logs", icon: FlaskConical, perm: null },
       {

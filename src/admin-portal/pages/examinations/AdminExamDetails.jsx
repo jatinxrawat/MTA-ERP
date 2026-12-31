@@ -44,7 +44,11 @@ const DETAIL_TABS = [
   ["settings", "Settings"],
 ];
 
-export default function AdminExamDetails({ db, sessionId }) {
+export default function AdminExamDetails({
+  db,
+  sessionId,
+  basePath = "/admin/examinations",
+}) {
   const { examId, responsibilityId: routeRespId } = useParams();
   const navigate = useNavigate();
   const { notify } = useToast();
@@ -66,7 +70,7 @@ export default function AdminExamDetails({ db, sessionId }) {
   if (!detail) {
     return (
       <>
-        <Link className="text-btn" to="/admin/examinations">
+        <Link className="text-btn" to={basePath}>
           Back to examinations
         </Link>
         <EmptyState
@@ -178,7 +182,7 @@ export default function AdminExamDetails({ db, sessionId }) {
 
   return (
     <div className="admin-exam-details">
-      <Link className="text-btn" to="/admin/examinations">
+      <Link className="text-btn" to={basePath}>
         Back to examinations
       </Link>
 
@@ -188,7 +192,7 @@ export default function AdminExamDetails({ db, sessionId }) {
       >
         <StatusBadge>{exam.status}</StatusBadge>
         <StatusBadge>{exam.resultStatus || "Not Generated"}</StatusBadge>
-        <Link className="btn" to={`/admin/examinations/${exam.id}/edit`}>
+        <Link className="btn" to={`${basePath}/${exam.id}/edit`}>
           <Edit size={16} />
           Edit configuration
         </Link>
@@ -457,7 +461,7 @@ export default function AdminExamDetails({ db, sessionId }) {
             setSelectedRespId(item.responsibility.id);
             setTab("marks");
             navigate(
-              `/admin/examinations/${exam.id}/marks/${item.responsibility.id}`,
+              `${basePath}/${exam.id}/marks/${item.responsibility.id}`,
               { replace: true },
             );
           }}
@@ -687,7 +691,7 @@ export default function AdminExamDetails({ db, sessionId }) {
               <div style={{ marginTop: 14 }}>
                 <Link
                   className="btn"
-                  to={`/admin/examinations/${exam.id}/edit`}
+                  to={`${basePath}/${exam.id}/edit`}
                 >
                   Modify rules in Wizard
                 </Link>

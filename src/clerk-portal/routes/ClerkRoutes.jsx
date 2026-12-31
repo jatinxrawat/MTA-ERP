@@ -2,6 +2,10 @@ import { useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
 import { StudentOverviewModal } from "../../admin-portal/components/StudentOverviewModal.jsx";
+import Records from "../../admin-portal/pages/Records.jsx";
+import AdminExaminations from "../../admin-portal/pages/examinations/AdminExaminations.jsx";
+import ExamWizard from "../../admin-portal/pages/examinations/ExamWizard.jsx";
+import AdminExamDetails from "../../admin-portal/pages/examinations/AdminExamDetails.jsx";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
@@ -163,14 +167,18 @@ function ClerkWorkspaceRoutes() {
         <Route path="teachers/register" element={guard("teachers.create", <RegisterTeacherPage workspace={workspace} />)} />
         <Route path="lesson-plans" element={<LessonPlanner db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="timetable" element={<ClassTimetableBuilder db={workspace.db} roleLabel="Office Clerk" />} />
+        <Route path="syllabus" element={<Records page="syllabus" db={workspace.db} sessionId={workspace.sessionId} />} />
         <Route path="labs" element={<TeacherLabLogsPanel db={workspace.db} mode="clerk" sessionId={workspace.sessionId} />} />
-        <Route path="examinations" element={guard(["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"], <ClerkExaminationsPage workspace={workspace} />)} />
-        <Route path="examinations/create" element={guard("examinations.create", <ClerkExamWizardWrapper workspace={workspace} />)} />
-        <Route path="examinations/:examId/edit" element={guard("examinations.edit", <ClerkExamWizardWrapper workspace={workspace} />)} />
+        <Route path="examinations" element={guard(["examinations.create", "examinations.edit", "examinations.schedule", "examinations.monitor", "marks.view", "results.view"], <AdminExaminations db={workspace.db} sessionId={workspace.sessionId} section="examinations" basePath="/clerk/examinations" />)} />
+        <Route path="examinations/monitoring" element={guard(["examinations.monitor", "marks.view"], <AdminExaminations db={workspace.db} sessionId={workspace.sessionId} section="monitoring" basePath="/clerk/examinations" />)} />
+        <Route path="examinations/results" element={guard(["results.view", "results.export"], <AdminExaminations db={workspace.db} sessionId={workspace.sessionId} section="results" basePath="/clerk/examinations" />)} />
+        <Route path="examinations/settings" element={guard(["examinations.create", "examinations.edit", "examinations.monitor", "results.view"], <AdminExaminations db={workspace.db} sessionId={workspace.sessionId} section="settings" basePath="/clerk/examinations" />)} />
+        <Route path="examinations/create" element={guard("examinations.create", <ExamWizard db={workspace.db} sessionId={workspace.sessionId} basePath="/clerk/examinations" />)} />
+        <Route path="examinations/:examId/edit" element={guard("examinations.edit", <ExamWizard db={workspace.db} sessionId={workspace.sessionId} basePath="/clerk/examinations" />)} />
         <Route path="examinations/schedules" element={guard(["examinations.schedule", "examinations.monitor"], <ClerkExamSchedulePage workspace={workspace} />)} />
-        <Route path="examinations/marks" element={guard(["examinations.monitor", "marks.view"], <ClerkMarksMonitoringPage workspace={workspace} />)} />
-        <Route path="examinations/results" element={guard(["results.view", "results.export"], <ClerkExamResultsPage workspace={workspace} />)} />
-        <Route path="examinations/:examId" element={guard(["examinations.create", "examinations.edit", "examinations.monitor", "results.view"], <ClerkExamDetailRedirectPage workspace={workspace} />)} />
+        <Route path="examinations/marks" element={guard(["examinations.monitor", "marks.view"], <AdminExaminations db={workspace.db} sessionId={workspace.sessionId} section="monitoring" basePath="/clerk/examinations" />)} />
+        <Route path="examinations/:examId/marks/:responsibilityId" element={guard(["examinations.monitor", "marks.view"], <AdminExamDetails db={workspace.db} sessionId={workspace.sessionId} basePath="/clerk/examinations" />)} />
+        <Route path="examinations/:examId" element={guard(["examinations.create", "examinations.edit", "examinations.monitor", "results.view"], <AdminExamDetails db={workspace.db} sessionId={workspace.sessionId} basePath="/clerk/examinations" />)} />
 
         {/* Attendance */}
         <Route path="attendance/students" element={guard("attendance.view", <StudentAttendanceViewPage workspace={workspace} />)} />
@@ -183,7 +191,7 @@ function ClerkWorkspaceRoutes() {
 
         {/* Communication & Reports */}
         <Route path="notices" element={<NoticesPage workspace={workspace} />} />
-        <Route path="calendar" element={<CalendarPage workspace={workspace} />} />
+        <Route path="calendar" element={<Records page="calendar" db={workspace.db} sessionId={workspace.sessionId} />} />
         <Route path="reports" element={guard("reports.export", <ReportsPage workspace={workspace} />)} />
         <Route path="activity" element={<MyActivityPage workspace={workspace} />} />
         <Route path="profile" element={<ClerkProfilePage workspace={workspace} />} />

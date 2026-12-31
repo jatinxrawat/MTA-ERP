@@ -662,11 +662,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                             aria-label={
                               (page === "students" ? "Manage " : "View ") + label
                             }
-                            style={
-                              page === "students" || page === "teachers"
-                                ? { padding: "5px 10px", fontSize: 12.5, minHeight: 32 }
-                                : undefined
-                            }
+                            style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
                             onClick={() => setPicked(r)}
                           >
                             {page === "students" ? "Manage" : "View"}
