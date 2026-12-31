@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
@@ -142,6 +143,14 @@ function ClerkWorkspaceRoutes() {
 export default function ClerkRoutes() {
   const { session } = useAuth();
   const loc = useLocation();
+  const skipKey = `mta_skip_email_verify_${session?.userId || "clk"}`;
+  const [skippedEmail, setSkippedEmail] = useState(() => {
+    try {
+      return sessionStorage.getItem(skipKey) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   if (!session) {
     return loc.pathname === "/clerk/login" ? (
@@ -163,8 +172,27 @@ export default function ClerkRoutes() {
     return <Navigate to="/clerk/dashboard" replace />;
   }
 
-  if (isClerk && !isAdminActingAsClerk && session.mustChangePassword) {
-    return <StaffFirstLoginPage role="clerk" />;
+  if (
+    isClerk &&
+    !isAdminActingAsClerk &&
+    !session.googleLinked &&
+    !session.recoveryEmailVerified &&
+    !skippedEmail
+  ) {
+    return (
+      <StaffFirstLoginPage
+        role="clerk"
+        emailOnly
+        onSkip={() => {
+          try {
+            sessionStorage.setItem(skipKey, "1");
+          } catch {
+            // ignore
+          }
+          setSkippedEmail(true);
+        }}
+      />
+    );
   }
 
   return <ClerkWorkspaceRoutes />;

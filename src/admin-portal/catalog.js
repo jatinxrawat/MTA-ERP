@@ -398,7 +398,7 @@ const basicIdentity = [
   f("dob", "Date of birth", "date"),
 ];
 const basicContact = [
-  f("email", "Email", "email", true),
+  f("email", "Email (optional)", "email", false),
   f("phone", "Contact number", "tel", true),
   f("address", "Address", "textarea"),
   f("emergencyContact", "Emergency contact"),

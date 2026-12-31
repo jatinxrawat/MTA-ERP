@@ -996,7 +996,9 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             label={
               action === "review"
                 ? "Review remarks"
-                : action === "delete" || action === "deleteStudent"
+                : action === "delete" ||
+                    action === "deleteClerk" ||
+                    action === "deleteStudent"
                   ? "Reason for deletion"
                   : "Reason for change"
             }

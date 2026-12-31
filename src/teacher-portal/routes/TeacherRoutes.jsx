@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Routes, Route, Navigate, Link } from "react-router-dom";
 import { Skeleton, PageHeader } from "../../shared/components/ui/index.jsx";
 import { ProtectedRoute } from "../layouts/TeacherLayout.jsx";
@@ -92,12 +92,35 @@ function TeacherLabLogsRoute() {
 
 export default function TeacherRoutes() {
   const { session } = useAuth();
+  const skipKey = `mta_skip_email_verify_${session?.userId || "tch"}`;
+  const [skippedEmail, setSkippedEmail] = useState(() => {
+    try {
+      return sessionStorage.getItem(skipKey) === "1";
+    } catch {
+      return false;
+    }
+  });
   if (
     session?.role === "teacher" &&
     !session.actingTeacherId &&
-    session.mustChangePassword
+    !session.googleLinked &&
+    !session.recoveryEmailVerified &&
+    !skippedEmail
   ) {
-    return <StaffFirstLoginPage role="teacher" />;
+    return (
+      <StaffFirstLoginPage
+        role="teacher"
+        emailOnly
+        onSkip={() => {
+          try {
+            sessionStorage.setItem(skipKey, "1");
+          } catch {
+            // ignore
+          }
+          setSkippedEmail(true);
+        }}
+      />
+    );
   }
   return (
     <Suspense fallback={<Skeleton />}>

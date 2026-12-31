@@ -819,6 +819,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         "account",
         "archive",
         "delete",
+        "deleteClerk",
         "deleteStudent",
         "review",
         "provision",
