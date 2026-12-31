@@ -16,6 +16,7 @@ import {
   deleteStudent,
   deleteClerk,
   deleteTeacher,
+  deleteClass,
   manageAccount,
   review,
   correctAttendance,
@@ -459,6 +460,18 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Delete student
           </Button>
         )}
+        {page === "classes" && (
+          <Button
+            onClick={() => onAction("deleteClass")}
+            style={{
+              borderColor: "#dc2626",
+              color: "#dc2626",
+              background: "transparent",
+            }}
+          >
+            Delete class
+          </Button>
+        )}
         {page === "students" && (
           <Button
             onClick={async () => {
@@ -632,6 +645,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     delete: "Delete teacher",
     deleteClerk: "Delete clerk",
     deleteStudent: "Delete student",
+    deleteClass: "Delete class",
     correct: "Correct attendance",
     account: "Manage account",
     reset: "Reset account credentials",
@@ -668,6 +682,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       if (action === "delete") await deleteTeacher(row.id, reason);
       if (action === "deleteClerk") await deleteClerk(row.id, reason);
       if (action === "deleteStudent") await deleteStudent(row.id, reason);
+      if (action === "deleteClass") await deleteClass(row.id, reason);
       if (action === "review")
         await review(type, row.id, decision, reason, { status, ...times });
       if (action === "correct")
@@ -710,8 +725,9 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       if (
         (action === "delete" ||
           action === "deleteClerk" ||
-          action === "deleteStudent") &&
-        /Select an existing (teachers|clerks|students) record/i.test(
+          action === "deleteStudent" ||
+          action === "deleteClass") &&
+        /Select an existing (teachers|clerks|students|classes) record/i.test(
           e?.message || "",
         )
       ) {
@@ -720,7 +736,9 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             ? "Teacher already removed."
             : action === "deleteClerk"
               ? "Clerk already removed."
-              : "Student already removed.",
+              : action === "deleteClass"
+                ? "Class already removed."
+                : "Student already removed.",
         );
         onSaved();
         return;
@@ -991,6 +1009,29 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             from the ERP. They will immediately lose portal access.
           </p>
         )}
+        {action === "deleteClass" && (
+          <p className="error" style={{ margin: 0 }}>
+            This permanently deletes <strong>{recordLabel(db, "classes", row)}</strong> from
+            the ERP. This action cannot be undone.
+            {(db.studentEnrollments || []).filter(
+              (e) => e.classId === row.id && e.status === "Active",
+            ).length > 0 && (
+              <>
+                {" "}
+                Note:{" "}
+                <strong>
+                  {
+                    (db.studentEnrollments || []).filter(
+                      (e) => e.classId === row.id && e.status === "Active",
+                    ).length
+                  }{" "}
+                  active student(s)
+                </strong>{" "}
+                are currently enrolled in this class.
+              </>
+            )}
+          </p>
+        )}
         {!(action === "delete" && deleteStep === 2) && (
           <Field
             label={
@@ -998,7 +1039,8 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
                 ? "Review remarks"
                 : action === "delete" ||
                     action === "deleteClerk" ||
-                    action === "deleteStudent"
+                    action === "deleteStudent" ||
+                    action === "deleteClass"
                   ? "Reason for deletion"
                   : "Reason for change"
             }

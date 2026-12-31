@@ -155,7 +155,7 @@ service cloud.firestore {
       allow create, update: if admin() || (teacher() && request.resource.data.teacherId == profile());
       allow delete: if admin() || (teacher() && resource.data.teacherId == profile());
     }
-    match /classes/{id} { allow create: if clerk('classes.create'); }
+    match /classes/{id} { allow create, delete: if clerk('classes.create'); }
     match /sections/{id} { allow create: if clerk('sections.create'); }
     match /{category}/{record}/pdfParts/{part} {
       function publishedForClass() {

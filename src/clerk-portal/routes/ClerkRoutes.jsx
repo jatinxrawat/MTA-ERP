@@ -163,8 +163,12 @@ function ClerkWorkspaceRoutes() {
 
         {/* Academics */}
         <Route path="classes" element={guard(["classes.create", "sections.create"], <Records page="classes" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="classes/create" element={guard("classes.create", <Records page="classes" db={workspace.db} sessionId={workspace.sessionId} subpath="create" />)} />
         <Route path="sections" element={guard(["classes.create", "sections.create"], <Records page="sections" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="sections/create" element={guard("sections.create", <Records page="sections" db={workspace.db} sessionId={workspace.sessionId} subpath="create" />)} />
         <Route path="teachers" element={guard(["teachers.view", "teachers.create", "teachers.assign", "payroll.manage"], <Records page="teacher-allocation" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="teacher-allocation" element={guard(["teachers.view", "teachers.create", "teachers.assign", "payroll.manage"], <Records page="teacher-allocation" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="teacher-allocation/create" element={guard("teachers.assign", <Records page="teacher-allocation" db={workspace.db} sessionId={workspace.sessionId} subpath="create" />)} />
         <Route path="teachers/directory" element={guard(["teachers.view", "teachers.create"], <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers/create" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} subpath="create" />)} />
         <Route path="teachers/register" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} subpath="register" />)} />

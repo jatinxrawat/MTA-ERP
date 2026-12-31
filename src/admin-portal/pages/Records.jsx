@@ -766,6 +766,25 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                             {isRoles && <Eye size={15} aria-hidden="true" />}
                             {page === "students" ? "Manage" : "View"}
                           </Button>
+                          {page === "classes" && (
+                            <Button
+                              aria-label={"Delete " + label}
+                              icon={Trash2}
+                              style={{
+                                padding: "5px 10px",
+                                fontSize: 12.5,
+                                minHeight: 32,
+                                borderColor: "#dc2626",
+                                color: "#dc2626",
+                              }}
+                              onClick={() => {
+                                setPicked(r);
+                                setDialog("deleteClass");
+                              }}
+                            >
+                              Delete
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -979,6 +998,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         "delete",
         "deleteClerk",
         "deleteStudent",
+        "deleteClass",
         "review",
         "provision",
         "publish",

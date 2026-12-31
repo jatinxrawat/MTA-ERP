@@ -1374,9 +1374,34 @@ export function createClassOrSectionViaClerk(type, input) {
   });
 }
 
+export async function deleteClass(id, reason) {
+  return transaction((db) => {
+    const actor = payrollActor(db, "classes.create");
+    check(reason?.trim(), "Enter a reason to delete this class.");
+    const cls = ref(db, "classes", id);
+    const before = structuredClone(cls);
+    db.classes = (db.classes || []).filter((c) => c.id !== id);
+    audit(
+      db,
+      actor,
+      "Deleted class",
+      "classes",
+      id,
+      before,
+      null,
+      reason.trim(),
+    );
+    return id;
+  });
+}
 export function saveRecord(type, input, id = null, reason = "") {
   return transaction((db) => {
-    const actor = requireAdmin(db);
+    const actor =
+      !id && type === "classes"
+        ? payrollActor(db, "classes.create")
+        : !id && type === "sections"
+          ? payrollActor(db, "sections.create")
+          : requireAdmin(db);
     check(managedTypes.includes(type), "Unsupported record.");
     const old = id ? ref(db, type, id) : null,
       before = old ? structuredClone(old) : null;
