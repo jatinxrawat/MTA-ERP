@@ -294,10 +294,11 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           "notices",
           "gradingSchemes",
         ].includes(type) ||
+        (basePrefix === "/clerk/" && type === "students") ||
         !(r.sessionId || r.academicSessionId) ||
         (r.sessionId || r.academicSessionId) === sessionId,
     ).filter((r) => !(page === "notices" && clearedNoticeIds.has(r.id)));
-  }, [db, type, isQueue, page, sessionId, clearedNoticeIds]);
+  }, [db, type, isQueue, page, sessionId, clearedNoticeIds, basePrefix]);
   const statuses = [
       ...new Set(
         records
@@ -434,7 +435,11 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
   const creating = ["create", "register"].includes(subpath),
     routeId = subpath.split("/")[0],
     detail =
-      picked || (!creating && routeId && records.find((x) => x.id === routeId)),
+      picked ||
+      (!creating &&
+        routeId &&
+        (records.find((x) => x.id === routeId) ||
+          (db[type] || []).find((x) => x.id === routeId))),
     editing = subpath.endsWith("/edit");
   const close = () => {
     setDialog("");
