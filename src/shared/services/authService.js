@@ -286,13 +286,16 @@ export function sessionFor(db) {
     ...context,
   };
 }
+// Temporarily disabled during testing. Flip to true to re-enable mandatory Google verification on login.
+export const REQUIRE_GOOGLE_VERIFICATION = false;
+
 export const homeFor = (session) =>
   session
     ? session.role === "admin" && session.actingRole
       ? session.actingRole === "clerk"
         ? "/clerk/dashboard"
         : "/" + session.actingRole
-      : session.googleLinked === false
+      : REQUIRE_GOOGLE_VERIFICATION && session.googleLinked === false
         ? "/google-setup"
         : ["admin", "teacher", "clerk"].includes(session.role)
           ? "/" + session.role + "/dashboard"
