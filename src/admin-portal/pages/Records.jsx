@@ -15,6 +15,8 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import {
   Plus,
   SlidersHorizontal,
+  ShieldCheck,
+  Eye,
   LayoutGrid,
   List,
   Download,
@@ -34,8 +36,6 @@ import {
   Field,
   StatusBadge,
 } from "../../shared/components/ui/index.jsx";
-import { audit, transaction } from "../../shared/database/database.js";
-import { sessionFor } from "../../shared/services/authService.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import {
   downloadPdfDocument,
@@ -215,11 +215,14 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     [state, setState] = useState(""),
     [teacher, setTeacher] = useState(""),
     [cls, setCls] = useState(""),
+    [classNameFilter, setClassNameFilter] = useState(""),
+    [sectionFilter, setSectionFilter] = useState(""),
+    [classTeacherFilter, setClassTeacherFilter] = useState(""),
     [subject, setSubject] = useState(""),
     [role, setRole] = useState(""),
     [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
-    [sort, setSort] = useState("Recent"),
+    [sort, setSort] = useState(() => (page === "classes" ? "A–Z" : "Recent")),
     [filters, setFilters] = useState(false),
     [grid, setGrid] = useState(false),
     [index, setIndex] = useState(0),
@@ -296,9 +299,41 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     ).filter((r) => !(page === "notices" && clearedNoticeIds.has(r.id)));
   }, [db, type, isQueue, page, sessionId, clearedNoticeIds]);
   const statuses = [
-      ...new Set(records.map((r) => r.status || r.state).filter(Boolean)),
+      ...new Set(
+        records
+          .map(
+            (r) =>
+              r.status || r.state || (type === "classes" ? "Active" : ""),
+          )
+          .filter(Boolean),
+      ),
     ],
     category = params.get("category") || "";
+  const classNames = useMemo(
+    () =>
+      page === "classes"
+        ? [...new Set(records.map((r) => r.name).filter(Boolean))].sort(
+            (a, b) =>
+              String(a).localeCompare(String(b), undefined, {
+                numeric: true,
+                sensitivity: "base",
+              }),
+          )
+        : [],
+    [page, records],
+  );
+  const classSections = useMemo(() => {
+    if (page !== "classes") return [];
+    const usedIds = new Set(records.map((r) => r.sectionId).filter(Boolean));
+    return (db.sections || [])
+      .filter((s) => usedIds.has(s.id) || s.status !== "Archived")
+      .sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+          numeric: true,
+          sensitivity: "base",
+        }),
+      );
+  }, [page, records, db.sections]);
   const filtered = useMemo(() => {
     const rows = records.filter((r) => {
       const day = (
@@ -311,13 +346,35 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         r.createdAt ||
         ""
       ).slice(0, 10);
+      const rowStatus =
+        r.status || r.state || (type === "classes" ? "Active" : "");
+      const classTeacherMatch =
+        !classTeacherFilter ||
+        page !== "classes" ||
+        (classTeacherFilter === "__unassigned__"
+          ? !(db.teacherAssignments || []).some(
+              (a) =>
+                a.classId === r.id &&
+                a.classTeacher &&
+                a.status !== "Archived",
+            )
+          : (db.teacherAssignments || []).some(
+              (a) =>
+                a.classId === r.id &&
+                a.classTeacher &&
+                a.status !== "Archived" &&
+                a.teacherId === classTeacherFilter,
+            ));
       return (
         (!category || r.category === category) &&
         (!teacher || r.teacherId === teacher || r.id === teacher) &&
         (!cls || r.classId === cls || r.id === cls) &&
+        (!classNameFilter || page !== "classes" || r.name === classNameFilter) &&
+        (!sectionFilter || page !== "classes" || r.sectionId === sectionFilter) &&
+        classTeacherMatch &&
         (!subject || r.subjectId === subject) &&
         (!role || r.role === role) &&
-        (!state || (r.status || r.state) === state) &&
+        (!state || rowStatus === state) &&
         (!from || day >= from) &&
         (!to || (day && day <= to)) &&
         (!q ||
@@ -344,6 +401,8 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         (a, b) =>
           recordLabel(db, a.source || type, a).localeCompare(
             recordLabel(db, b.source || type, b),
+            undefined,
+            { numeric: true, sensitivity: "base" },
           ) * (sort === "A–Z" ? 1 : -1),
       );
     return rows;
@@ -353,6 +412,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     category,
     teacher,
     cls,
+    classNameFilter,
+    sectionFilter,
+    classTeacherFilter,
     subject,
     role,
     state,
@@ -361,6 +423,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     q,
     sort,
     type,
+    page,
     cols,
   ]);
   const current = Math.min(
@@ -376,7 +439,14 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
   const close = () => {
     setDialog("");
     setPicked(null);
-    if (subpath) go(path, { replace: true });
+    if (subpath) {
+      go(
+        basePrefix === "/clerk/" && page === "teachers"
+          ? "/clerk/teachers/directory"
+          : path,
+        { replace: true },
+      );
+    }
   };
   const saved = (data) => {
     close();
@@ -454,6 +524,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       </select>
     </Field>
   );
+  const isRoles = page === "roles";
   const person = roleFor[page],
     canAdd = createLabels[page],
     related = {
@@ -552,7 +623,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         </>
       )}
       {page !== "payroll" && page !== "attendance/staff" && (
-        <Panel>
+        <Panel className={isRoles ? "roles-directory" : ""}>
           <div className="record-toolbar">
           <SearchBar
             placeholder={"Search " + labels[page].toLowerCase()}
@@ -619,7 +690,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             <table>
               <thead>
                 <tr>
-                  <th>Record</th>
+                  <th>{isRoles ? "Account" : "Record"}</th>
                   {cols.map((k) => (
                     <th key={k}>{title(k)}</th>
                   ))}
@@ -638,6 +709,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                           className="record-name"
                           onClick={() => setPicked(r)}
                         >
+                          {isRoles && <ShieldCheck size={19} aria-hidden="true" />}
                           {person && (
                             <i>
                               {r.name
@@ -691,6 +763,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                             style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
                             onClick={() => setPicked(r)}
                           >
+                            {isRoles && <Eye size={15} aria-hidden="true" />}
                             {page === "students" ? "Manage" : "View"}
                           </Button>
                         </div>
@@ -711,86 +784,128 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             }
           />
         )}
-        <div className="pagination">
-          <span>
-            Page {current + 1} of {Math.max(1, Math.ceil(filtered.length / 12))}
-          </span>
-          <Button
-            icon={ChevronLeft}
-            aria-label="Previous page"
-            disabled={!current}
-            onClick={() => setIndex(current - 1)}
-          />
-          <Button
-            icon={ChevronRight}
-            aria-label="Next page"
-            disabled={(current + 1) * 12 >= filtered.length}
-            onClick={() => setIndex(current + 1)}
-          />
-        </div>
+        {(!isRoles || filtered.length > 12) && (
+          <div className="pagination">
+            <span>
+              Page {current + 1} of {Math.max(1, Math.ceil(filtered.length / 12))}
+            </span>
+            <Button
+              icon={ChevronLeft}
+              aria-label="Previous page"
+              disabled={!current}
+              onClick={() => setIndex(current - 1)}
+            />
+            <Button
+              icon={ChevronRight}
+              aria-label="Next page"
+              disabled={(current + 1) * 12 >= filtered.length}
+              onClick={() => setIndex(current + 1)}
+            />
+          </div>
+        )}
         </Panel>
       )}
       {filters && (
-        <Modal title="Filter records" onClose={() => setFilters(false)}>
+        <Modal
+          title={page === "classes" ? "Filter classes" : "Filter records"}
+          onClose={() => setFilters(false)}
+        >
           <div className="form-grid">
-            {filterSelect(
-              "Status",
-              state,
-              setState,
-              statuses.map((s) => [s, s]),
+            {page === "classes" ? (
+              <>
+                {filterSelect(
+                  "Class",
+                  classNameFilter,
+                  setClassNameFilter,
+                  classNames.map((n) => [n, n]),
+                )}
+                {filterSelect(
+                  "Section",
+                  sectionFilter,
+                  setSectionFilter,
+                  classSections.map((s) => [s.id, s.name]),
+                )}
+                {filterSelect("Class teacher", classTeacherFilter, setClassTeacherFilter, [
+                  ["__unassigned__", "Unassigned"],
+                  ...[...(db.teachers || [])]
+                    .filter((t) => t.status !== "Archived")
+                    .sort((a, b) =>
+                      String(a.name || "").localeCompare(String(b.name || "")),
+                    )
+                    .map((t) => [t.id, t.name]),
+                ])}
+                {filterSelect(
+                  "Status",
+                  state,
+                  setState,
+                  statuses.map((s) => [s, s]),
+                )}
+              </>
+            ) : (
+              <>
+                {filterSelect(
+                  "Status",
+                  state,
+                  setState,
+                  statuses.map((s) => [s, s]),
+                )}
+                {filterSelect(
+                  "Teacher",
+                  teacher,
+                  setTeacher,
+                  db.teachers.map((t) => [t.id, t.name]),
+                )}
+                {filterSelect(
+                  "Class and section",
+                  cls,
+                  setCls,
+                  db.classes.map((c) => [c.id, classLabel(db, c.id)]),
+                )}
+                {filterSelect(
+                  "Subject",
+                  subject,
+                  setSubject,
+                  db.subjects.map((s) => [s.id, s.name]),
+                )}
+                {type === "users" &&
+                  filterSelect(
+                    "Role",
+                    role,
+                    setRole,
+                    ["admin", "teacher", "clerk", "student"].map((s) => [s, s]),
+                  )}
+                {isQueue &&
+                  filterSelect(
+                    "Category",
+                    category,
+                    (v) => setParams(v ? { category: v } : {}),
+                    [...new Set(records.map((r) => r.category))].map((c) => [c, c]),
+                  )}
+                <Field label="From date">
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                  />
+                </Field>
+                <Field label="To date">
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(e) => setTo(e.target.value)}
+                  />
+                </Field>
+              </>
             )}
-            {filterSelect(
-              "Teacher",
-              teacher,
-              setTeacher,
-              db.teachers.map((t) => [t.id, t.name]),
-            )}
-            {filterSelect(
-              "Class and section",
-              cls,
-              setCls,
-              db.classes.map((c) => [c.id, classLabel(db, c.id)]),
-            )}
-            {filterSelect(
-              "Subject",
-              subject,
-              setSubject,
-              db.subjects.map((s) => [s.id, s.name]),
-            )}
-            {type === "users" &&
-              filterSelect(
-                "Role",
-                role,
-                setRole,
-                ["admin", "teacher", "clerk", "student"].map((s) => [s, s]),
-              )}
-            {isQueue &&
-              filterSelect(
-                "Category",
-                category,
-                (v) => setParams(v ? { category: v } : {}),
-                [...new Set(records.map((r) => r.category))].map((c) => [c, c]),
-              )}
-            <Field label="From date">
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-            </Field>
-            <Field label="To date">
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
-            </Field>
           </div>
           <footer className="form-actions">
             <Button
               onClick={() => {
                 setTeacher("");
                 setCls("");
+                setClassNameFilter("");
+                setSectionFilter("");
+                setClassTeacherFilter("");
                 setSubject("");
                 setState("");
                 setRole("");

@@ -72,34 +72,35 @@ function RequirePermission({ workspace, perm, children }) {
 
 function ClerkRegisterStudentRoute({ workspace }) {
   const { db, sessionId } = workspace;
+  const navigate = useNavigate();
   const [credentials, setCredentials] = useState(null);
-  if (credentials) {
-    return (
-      <Credentials
-        data={credentials}
-        onClose={() => setCredentials(null)}
-        onViewProfile={() => {
-          const id = credentials.profileId;
-          setCredentials(null);
-          if (id) window.location.hash = "";
-          window.history.pushState({}, "", id ? `/clerk/students/${id}` : "/clerk/students");
-          window.dispatchEvent(new PopStateEvent("popstate"));
-        }}
-        onRegisterAnother={() => setCredentials(null)}
-      />
-    );
-  }
   return (
-    <RecordForm
-      page="students"
-      db={db}
-      sessionId={sessionId}
-      onClose={() => {
-        window.history.pushState({}, "", "/clerk/students");
-        window.dispatchEvent(new PopStateEvent("popstate"));
-      }}
-      onSaved={(result) => setCredentials(result)}
-    />
+    <>
+      <StudentDirectoryPage workspace={workspace} />
+      {credentials ? (
+        <Credentials
+          data={credentials}
+          onClose={() => {
+            setCredentials(null);
+            navigate("/clerk/students");
+          }}
+          onViewProfile={() => {
+            const id = credentials.profileId;
+            setCredentials(null);
+            navigate(id ? `/clerk/students/${id}` : "/clerk/students");
+          }}
+          onRegisterAnother={() => setCredentials(null)}
+        />
+      ) : (
+        <RecordForm
+          page="students"
+          db={db}
+          sessionId={sessionId}
+          onClose={() => navigate("/clerk/students")}
+          onSaved={(result) => setCredentials(result)}
+        />
+      )}
+    </>
   );
 }
 
@@ -165,7 +166,8 @@ function ClerkWorkspaceRoutes() {
         <Route path="sections" element={guard(["classes.create", "sections.create"], <Records page="sections" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers" element={guard(["teachers.view", "teachers.create", "teachers.assign", "payroll.manage"], <Records page="teacher-allocation" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers/directory" element={guard(["teachers.view", "teachers.create"], <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} />)} />
-        <Route path="teachers/register" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="teachers/create" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} subpath="create" />)} />
+        <Route path="teachers/register" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} subpath="register" />)} />
         <Route path="lesson-plans" element={<LessonPlanner db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="timetable" element={<ClassTimetableBuilder db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="syllabus" element={<Records page="syllabus" db={workspace.db} sessionId={workspace.sessionId} />} />

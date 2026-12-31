@@ -9,6 +9,7 @@ import {
   FileUp,
   GraduationCap,
   IndianRupee,
+  SlidersHorizontal,
   MessageSquare,
   Phone,
   Plus,
@@ -45,7 +46,6 @@ import {
   archiveOrWithdrawStudentViaClerk,
   createStudentViaClerk,
   importStudentsCsvViaClerk,
-  promoteStudentsViaClerk,
   transferStudentViaClerk,
   updateGuardianViaClerk,
   updateStudentViaClerk,
@@ -66,6 +66,7 @@ export function StudentDirectoryPage({ workspace }) {
   const { notify } = useToast();
 
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [classFilter, setClassFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("Active");
   const [accountStatusFilter, setAccountStatusFilter] = useState("");
@@ -74,8 +75,6 @@ export function StudentDirectoryPage({ workspace }) {
   const [selectedIds, setSelectedIds] = useState([]);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [promoteTargetClass, setPromoteTargetClass] = useState("");
-  const [promoteReason, setPromoteReason] = useState("Annual session promotion");
   const [csvText, setCsvText] = useState(
     "name,classId,guardianName,phone,gender\n",
   );
@@ -141,27 +140,6 @@ export function StudentDirectoryPage({ workspace }) {
     );
   };
 
-  async function handlePromote(e) {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const targetCls = db.classes.find((c) => c.id === promoteTargetClass);
-      const count = await promoteStudentsViaClerk(selectedIds, {
-        targetClassId: promoteTargetClass,
-        targetSessionId: targetCls?.sessionId || sessionId,
-        reason: promoteReason,
-      });
-      notify(`Promoted ${count.length} student(s)`);
-      setSelectedIds([]);
-      setPromoteOpen(false);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function handleCsvImport(e) {
     e.preventDefault();
     setBusy(true);
@@ -212,279 +190,155 @@ export function StudentDirectoryPage({ workspace }) {
 
   return (
     <>
-      <PageHeader
-        title="Student Directory"
-        subtitle={`${rows.length} student record(s) matched`}
-        action={
-          <div className="actions">
-            {can("reports.export") && (
-              <Button icon={Download} onClick={exportDirectory}>
-                Export CSV
+      <PageHeader title="Students">
+        {can("students.create") && !isPreview && (
+          <Link className="btn primary" to="/clerk/students/register">
+            <UserPlus size={16} /> Register student
+          </Link>
+        )}
+      </PageHeader>
+      <Panel className="clerk-student-directory">
+        <div className="record-toolbar">
+          <SearchBar
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(0);
+            }}
+            placeholder="Search students"
+          />
+          <Button icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)}>Filters</Button>
+          {can("reports.export") && (
+            <Button icon={Download} onClick={exportDirectory}>Export</Button>
+          )}
+          {can("students.create") && !isPreview && (
+            <>
+              <Button icon={GraduationCap} onClick={() => setPromoteOpen(true)}>
+                Promote / Move Class
               </Button>
-            )}
-            {can("students.create") && !isPreview && (
-              <>
-                <Button icon={GraduationCap} onClick={() => setPromoteOpen(true)}>
-                  Promote / Move Class
-                </Button>
-                <Button icon={FileUp} onClick={() => setImportOpen(true)}>
-                  Import CSV
-                </Button>
-                <Link to="/clerk/students/register">
-                  <Button kind="primary" icon={UserPlus}>
-                    Register Student
-                  </Button>
-                </Link>
-              </>
-            )}
-          </div>
-        }
-      />
-
-      <Panel title="Search & Filter Students">
-        <div className="padded" style={{ display: "grid", gap: 12 }}>
-          <div className="clerk-form-grid">
-            <SearchBar
-              value={search}
-              onChange={(v) => {
-                setSearch(v);
-                setPage(0);
-              }}
-              placeholder="Name, Student ID, admission no, guardian or phone"
-            />
-            <select
-              aria-label="Filter by class"
-              value={classFilter}
-              onChange={(e) => {
-                setClassFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All classes & sections</option>
-              {(db.classes || [])
-                .filter((c) => c.status !== "Archived")
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {classLabel(db, c.id)}
-                  </option>
-                ))}
-            </select>
-            <select
-              aria-label="Filter by account status"
-              value={accountStatusFilter}
-              onChange={(e) => {
-                setAccountStatusFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All account statuses</option>
-              <option value="Active">Active</option>
-              <option value="Password Setup Pending">Password Setup Pending</option>
-              <option value="Account Not Created">Account Not Created</option>
-              <option value="Provisioning Failed">Provisioning Failed</option>
-              <option value="Disabled">Disabled</option>
-            </select>
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">All statuses</option>
-              <option value="Active">Active</option>
-              <option value="Withdrawn">Withdrawn</option>
-              <option value="Archived">Archived</option>
-            </select>
-            {canSeeFees && (
-              <select
-                aria-label="Filter by fee status"
-                value={feeFilter}
-                onChange={(e) => {
-                  setFeeFilter(e.target.value);
-                  setPage(0);
-                }}
-              >
-                <option value="">All fee statuses</option>
-                <option value="Paid">Paid</option>
-                <option value="Partial">Partial</option>
-                <option value="Due">Due</option>
-                <option value="Overdue">Overdue</option>
-              </select>
-            )}
-          </div>
-
-          {selectedIds.length > 0 && can("students.promote") && !isPreview && (
-            <div className="actions between" style={{ background: "var(--page)", padding: 10, borderRadius: 8 }}>
-              <strong>{selectedIds.length} student(s) selected</strong>
-              <div className="actions">
-                <Button icon={GraduationCap} kind="primary" onClick={() => setPromoteOpen(true)}>
-                  Promote Selected
-                </Button>
-                <Button onClick={() => setSelectedIds([])}>Clear</Button>
-              </div>
-            </div>
-          )}
-
-          {visible.length === 0 ? (
-            <EmptyState
-              title="No matching students"
-              body="Adjust class, status, or search filters."
-            />
-          ) : (
-            <div className="clerk-responsive-table">
-              <div className="clerk-table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      {can("students.promote") && <th className="nowrap"></th>}
-                      <th>Student</th>
-                      <th className="nowrap">Student ID</th>
-                      <th className="nowrap">Adm No.</th>
-                      <th className="nowrap">Class</th>
-                      <th>Guardian & Phone</th>
-                      {canSeeFees && <th className="nowrap">Fee Balance</th>}
-                      <th className="nowrap">Portal Account</th>
-                      <th className="nowrap">Status</th>
-                      <th className="nowrap"></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map(({ student, className, feeAccount, accountState }) => (
-                      <tr key={student.id}>
-                        {can("students.promote") && (
-                          <td className="nowrap">
-                            <input
-                              type="checkbox"
-                              aria-label={`Select ${student.name}`}
-                              checked={selectedIds.includes(student.id)}
-                              onChange={() => toggleSelect(student.id)}
-                            />
-                          </td>
-                        )}
-                        <td className="student-cell">
-                          <Link
-                            to={`/clerk/students/${student.id}`}
-                            style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 600 }}
-                          >
-                            <StudentAvatar
-                              name={student.name}
-                              index={student.roll || 0}
-                              photo={student.photo}
-                              photoId={student.photoId}
-                            />
-                            <span>{student.name}</span>
-                          </Link>
-                        </td>
-                        <td className="nowrap" style={{ fontFamily: "monospace", fontWeight: 600 }}>
-                          {student.studentId || "—"}
-                        </td>
-                        <td className="nowrap">{student.admission || "—"}</td>
-                        <td className="class-cell">
-                          {className} (Roll {student.roll || "—"})
-                        </td>
-                        <td>
-                          <div>{student.guardianName || student.fatherName || "—"}</div>
-                          <small className="muted">{student.phone || "No phone"}</small>
-                        </td>
-                        {canSeeFees && (
-                          <td className="nowrap">
-                            <strong>
-                              {formatINR(feeAccount?.balancePaise || 0)}
-                            </strong>{" "}
-                            <StatusBadge status={feeAccount?.accountStatus || "Paid"} />
-                          </td>
-                        )}
-                        <td className="nowrap">
-                          <StatusBadge tone={accountState.tone}>
-                            {accountState.status}
-                          </StatusBadge>
-                        </td>
-                        <td className="nowrap">
-                          <StatusBadge status={student.status} />
-                        </td>
-                        <td className="nowrap">
-                          <div className="actions">
-                            <Button onClick={() => navigate(`/clerk/students/${student.id}`)}>
-                              Profile
-                            </Button>
-                            {can("fees.collect") && !isPreview && (
-                              <Link to={`/clerk/fees/collect?student=${student.id}`}>
-                                <Button icon={IndianRupee}>Pay</Button>
-                              </Link>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="clerk-mobile-list">
-                {visible.map(({ student, className, feeAccount, accountState }) => (
-                  <div key={student.id} className="clerk-mobile-card">
-                    <div className="clerk-mobile-card-head">
-                      <div>
-                        <strong>{student.name}</strong>
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          {student.studentId || "No ID"} · {student.admission} · {className}
-                        </div>
-                      </div>
-                      <StatusBadge tone={accountState.tone}>{accountState.status}</StatusBadge>
-                    </div>
-                    <div style={{ fontSize: 13 }}>
-                      Guardian: {student.guardianName || student.fatherName || "—"} ·{" "}
-                      {student.phone || "No phone"}
-                    </div>
-                    {canSeeFees && (
-                      <div style={{ fontSize: 13 }}>
-                        Fee Balance:{" "}
-                        <strong>{formatINR(feeAccount?.balancePaise || 0)}</strong> (
-                        {feeAccount?.accountStatus})
-                      </div>
-                    )}
-                    <div className="actions">
-                      <Button onClick={() => navigate(`/clerk/students/${student.id}`)}>
-                        Open Profile
-                      </Button>
-                      {can("fees.collect") && !isPreview && (
-                        <Link to={`/clerk/fees/collect?student=${student.id}`}>
-                          <Button kind="primary">Collect Fee</Button>
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {pageCount > 1 && (
-            <div className="actions between">
-              <small className="muted">
-                Page {safePage + 1} of {pageCount}
-              </small>
-              <div className="actions">
-                <Button
-                  icon={ChevronLeft}
-                  disabled={safePage === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  disabled={safePage + 1 >= pageCount}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next <ChevronRight size={15} />
-                </Button>
-              </div>
-            </div>
+              <Button icon={FileUp} onClick={() => setImportOpen(true)}>Import CSV</Button>
+            </>
           )}
         </div>
+        <div className="table-caption">
+          <span>{rows.length} {rows.length === 1 ? "record" : "records"}</span>
+          <span>Recent</span>
+        </div>
+        {selectedIds.length > 0 && can("students.promote") && !isPreview && (
+          <div className="actions between padded">
+            <strong>{selectedIds.length} students selected</strong>
+            <div className="actions">
+              <Button onClick={() => setPromoteOpen(true)}>Promote selected</Button>
+              <Button onClick={() => setSelectedIds([])}>Clear</Button>
+            </div>
+          </div>
+        )}
+        {visible.length === 0 ? (
+          <EmptyState title="No matching students" body="Adjust the search or filters." />
+        ) : (
+          <div className="admin-records">
+            <table>
+              <thead>
+                <tr>
+                  {can("students.promote") && <th><span className="sr-only">Select</span></th>}
+                  <th>Record</th>
+                  <th>Student ID</th>
+                  <th>Admission</th>
+                  <th>Class</th>
+                  <th>Portal account</th>
+                  <th>Status</th>
+                  <th><span className="sr-only">Details</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map(({ student, className, accountState }) => (
+                  <tr key={student.id}>
+                    {can("students.promote") && (
+                      <td>
+                        <input type="checkbox" aria-label={`Select ${student.name}`}
+                          checked={selectedIds.includes(student.id)}
+                          onChange={() => toggleSelect(student.id)} />
+                      </td>
+                    )}
+                    <td>
+                      <button className="record-name" onClick={() => navigate(`/clerk/students/${student.id}`)}>
+                        <StudentAvatar name={student.name} index={student.roll || 0}
+                          photo={student.photo} photoId={student.photoId} />
+                        <b>{student.name}</b>
+                      </button>
+                    </td>
+                    <td data-label="Student ID">{student.studentId || "—"}</td>
+                    <td data-label="Admission">{student.admission || "—"}</td>
+                    <td data-label="Class">{className}</td>
+                    <td data-label="Portal account">
+                      <StatusBadge tone={accountState.tone}>{accountState.status}</StatusBadge>
+                    </td>
+                    <td data-label="Status"><StatusBadge status={student.status} /></td>
+                    <td>
+                      <div className="actions">
+                        <Button onClick={() => navigate(`/clerk/students/${student.id}`)}>Profile</Button>
+                        {can("fees.collect") && !isPreview && (
+                          <Link className="btn" to={`/clerk/fees/collect?student=${student.id}`}>Pay</Link>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {pageCount > 1 && (
+          <div className="pagination">
+            <span>Page {safePage + 1} of {pageCount}</span>
+            <Button icon={ChevronLeft} aria-label="Previous page" disabled={safePage === 0}
+              onClick={() => setPage((current) => Math.max(0, current - 1))} />
+            <Button icon={ChevronRight} aria-label="Next page" disabled={safePage + 1 >= pageCount}
+              onClick={() => setPage((current) => current + 1)} />
+          </div>
+        )}
       </Panel>
+      {filtersOpen && (
+        <Modal title="Filter students" onClose={() => setFiltersOpen(false)}>
+          <div className="form-grid">
+            <Field label="Class">
+              <select value={classFilter} onChange={(event) => { setClassFilter(event.target.value); setPage(0); }}>
+                <option value="">All classes & sections</option>
+                {(db.classes || []).filter((c) => c.status !== "Archived").map((c) => (
+                  <option key={c.id} value={c.id}>{classLabel(db, c.id)}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Portal account">
+              <select value={accountStatusFilter} onChange={(event) => { setAccountStatusFilter(event.target.value); setPage(0); }}>
+                <option value="">All account statuses</option>
+                {["Active", "Password Setup Pending", "Account Not Created", "Provisioning Failed", "Disabled"].map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Status">
+              <select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setPage(0); }}>
+                <option value="">All statuses</option>
+                {["Active", "Withdrawn", "Archived"].map((status) => (
+                  <option key={status}>{status}</option>
+                ))}
+              </select>
+            </Field>
+            {canSeeFees && (
+              <Field label="Fee status">
+                <select value={feeFilter} onChange={(event) => { setFeeFilter(event.target.value); setPage(0); }}>
+                  <option value="">All fee statuses</option>
+                  {["Paid", "Partial", "Due", "Overdue"].map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
+          </div>
+          <div className="actions end"><Button kind="primary" onClick={() => setFiltersOpen(false)}>Show students</Button></div>
+        </Modal>
+      )}
 
       {promoteOpen && (
         <BulkClassPromoteModal

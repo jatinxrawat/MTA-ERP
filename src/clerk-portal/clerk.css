@@ -712,3 +712,29 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Match the Admin student directory while preserving Clerk actions. */
+.clerk-student-directory .record-toolbar {
+  gap: 10px;
+}
+.clerk-student-directory .admin-records td:last-child .actions {
+  flex-wrap: nowrap;
+}
+.clerk-student-directory .record-name {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+}
+.clerk-student-directory .record-name:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.clerk-student-directory .record-name .avatar {
+  flex: none;
+}
+@media (max-width: 650px) {
+  .clerk-student-directory .admin-records td:last-child .actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}

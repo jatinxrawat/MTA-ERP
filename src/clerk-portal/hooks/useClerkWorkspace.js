@@ -41,8 +41,8 @@ export function useClerkWorkspace() {
   const db = readClerkWorkspace();
   const sessionId =
     selectedSessionId ||
-    db.academicSessions?.find((s) => s.status === "Active")?.id ||
     db.sessionId ||
+    db.academicSessions?.find((s) => s.status === "Active")?.id ||
     db.academicSessions?.[0]?.id ||
     "";
 

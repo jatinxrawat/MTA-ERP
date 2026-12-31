@@ -62,19 +62,33 @@ export function FieldEditor({ spec, form, set, db, role }) {
             String(a.name || "").localeCompare(String(b.name || "")),
           )
         : db[table];
-    const rows = sourceRows
-      .filter((r) => r.status !== "Archived" || r.id === val)
-      .filter(
-        (r) =>
-          table !== "classes" ||
-          !form.sessionId ||
-          r.sessionId === form.sessionId,
-      );
+    const nonArchived = sourceRows.filter(
+      (r) => r.status !== "Archived" || r.id === val,
+    );
+    const sessionMatched =
+      table === "classes" && form.sessionId
+        ? nonArchived.filter(
+            (r) => !r.sessionId || r.sessionId === form.sessionId,
+          )
+        : nonArchived;
+    const rows =
+      table === "classes" && sessionMatched.length === 0
+        ? nonArchived
+        : sessionMatched;
     const options = rows.filter(
       (r) =>
         r.id === val ||
         recordLabel(db, table, r).toLowerCase().includes(query.toLowerCase()),
     );
+    if (table === "classes") {
+      options.sort((a, b) =>
+        recordLabel(db, table, a).localeCompare(
+          recordLabel(db, table, b),
+          undefined,
+          { numeric: true, sensitivity: "base" },
+        ),
+      );
+    }
     return (
       <div className="field">
         {rows.length > 12 && (

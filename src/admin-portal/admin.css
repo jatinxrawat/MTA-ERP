@@ -2738,3 +2738,86 @@
     padding: 14px 16px calc(28px + env(safe-area-inset-bottom, 0px)) !important;
   }
 }
+
+/* Roles and permissions */
+.roles-directory .record-toolbar {
+  padding: 18px;
+  gap: 10px;
+}
+.roles-directory .table-caption {
+  padding: 0 18px 12px;
+  border: 0;
+}
+.roles-directory .table-caption select {
+  appearance: auto;
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.roles-directory .admin-records table {
+  font-size: 13px;
+}
+.roles-directory .admin-records td:nth-child(2) {
+  text-transform: capitalize;
+}
+.admin-shell .roles-directory button.record-name {
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.roles-directory .record-name svg {
+  flex: none;
+  box-sizing: content-box;
+  padding: 9px;
+  border-radius: 11px;
+  color: #b4e6da;
+  background: var(--admin-navy);
+}
+.roles-directory .record-name:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.roles-directory td:last-child .actions {
+  justify-content: flex-end;
+}
+@media (min-width: 651px) {
+  .roles-directory .admin-records :is(th, td) {
+    padding: 15px 18px;
+  }
+  .roles-directory .admin-records th {
+    font-size: 12px;
+    background: var(--hover);
+  }
+}
+@media (max-width: 650px) {
+  .roles-directory .record-toolbar {
+    padding: 12px;
+  }
+  .roles-directory .record-toolbar .btn {
+    flex: 1;
+  }
+  .roles-directory .table-caption {
+    padding: 0 12px;
+  }
+  .roles-directory td:last-child .actions,
+  .roles-directory td:last-child .btn {
+    width: 100%;
+  }
+  .roles-directory .admin-records td:first-child {
+    padding-block: 10px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+  }
+}
+.admin-shell .roles-directory .btn {
+  background: var(--admin-navy);
+  border-color: #476277;
+  color: #ebf2fc;
+}
+.admin-shell .roles-directory .btn:enabled:hover {
+  background: #29485e;
+}
