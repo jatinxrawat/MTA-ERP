@@ -2804,41 +2804,49 @@ select {
 @media (max-width: 767px) {
   .login-mobile-logo {
     display: block !important;
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
     object-fit: contain;
     flex-shrink: 0;
+    margin: 0 auto;
   }
   .login-brand-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 6px;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
   }
   .login-brand-row .login-icon {
-    margin-bottom: 0;
+    display: none !important;
   }
   .login {
+    position: fixed !important;
+    inset: 0 !important;
     display: flex !important;
     flex-direction: column;
+    width: 100vw;
     height: 100dvh;
     max-height: 100dvh;
-    min-height: 100dvh;
+    min-height: 0;
     overflow: hidden !important;
+    overscroll-behavior: none;
   }
   .login-art {
     display: none !important;
   }
   .login-form-side {
-    padding: calc(10px + env(safe-area-inset-top, 0px)) 18px
-      calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 20px
+      calc(12px + env(safe-area-inset-bottom, 0px)) !important;
     flex: 1;
+    width: 100%;
     min-height: 0;
     display: flex !important;
     flex-direction: column;
     justify-content: space-between;
-    gap: 8px;
+    align-items: center;
+    gap: 6px;
     overflow: hidden !important;
   }
   .login-top {
@@ -2846,34 +2854,45 @@ select {
     position: relative;
     z-index: 10;
     width: 100%;
-    min-height: 42px;
+    min-height: 40px;
     display: flex !important;
     align-items: center;
     justify-content: space-between;
   }
   .login-form {
-    margin-block: auto;
-    padding: 4px 0 !important;
+    width: 100%;
+    max-width: 380px;
+    margin: auto !important;
+    padding: 0 !important;
     flex-shrink: 1;
     min-height: 0;
-  }
-  .login-form h2 {
-    margin: 6px 0 4px !important;
-    font-size: 1.5rem !important;
-  }
-  .login-form > p {
-    margin-bottom: 10px !important;
-    font-size: 0.85rem !important;
-    line-height: 1.35;
+    text-align: center;
   }
   .login-form form {
     gap: 10px !important;
+    text-align: left;
+  }
+  .login-form h2 {
+    margin: 4px 0 4px !important;
+    font-size: 1.55rem !important;
+    text-align: center;
+  }
+  .login-form > p {
+    margin-bottom: 14px !important;
+    font-size: 0.85rem !important;
+    line-height: 1.35;
+    text-align: center;
   }
   .login-footer,
   .login-foot {
     flex-shrink: 0 !important;
+    width: 100%;
     padding-top: 8px !important;
     font-size: 0.72rem !important;
+    text-align: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
   }
   .portal-placeholder-bar {
     flex-wrap: wrap;
