@@ -449,8 +449,6 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       topics: ["syllabus", "chapters"],
       leave: ["leave-types", "leave-balances"],
       examinations: ["grading-schemes"],
-      classes: ["sections"],
-      sections: ["classes"],
     };
   return (
     <>
@@ -509,11 +507,13 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       )}
       {related[page] && (
         <div className="actions related-links">
-          {related[page].map((k) => (
-            <Link className="btn" key={k} to={basePrefix + k}>
-              {labels[k]}
-            </Link>
-          ))}
+          {related[page]
+            .filter((k) => labels[k])
+            .map((k) => (
+              <Link className="btn" key={k} to={basePrefix + k}>
+                {labels[k]}
+              </Link>
+            ))}
         </div>
       )}
       {page === "reports" && (
