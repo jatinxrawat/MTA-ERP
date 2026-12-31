@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { MessageSquareText, ChevronRight, Send } from "lucide-react";
+import { Link } from "react-router-dom";
+import { MessageSquareText, ChevronRight, Send, ArrowUpRight } from "lucide-react";
 import { computeOutstandingSummary } from "../services/clerkFeeService.js";
 import { insights } from "../services/staffInsights.js";
 import { schoolQuery, schoolAnswer } from "../services/schoolQuestions.js";
@@ -10,7 +11,7 @@ import SchoolAnswer from "./SchoolAnswer.jsx";
 import { today, displayDate } from "../utils/dates.js";
 import "./staffInsights.css";
 
-function Report({ group }) {
+function Report({ group, admin }) {
   const [filter, setFilter] = useState("");
   if (!group)
     return (
@@ -23,11 +24,47 @@ function Report({ group }) {
   const rows = group.rows.filter((row) =>
     row.join(" ").toLowerCase().includes(filter.trim().toLowerCase()),
   );
+  const viewHref =
+    group.id === "admissions"
+      ? admin
+        ? "/admin/admission-enquiries"
+        : "/clerk/admissions"
+      : "";
   return (
     <div>
-      <strong>
-        {group.label} · {group.rows.length} {group.total}
-      </strong>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 8,
+          flexWrap: "wrap",
+          marginBottom: 6,
+        }}
+      >
+        <strong>
+          {group.label} · {group.rows.length} {group.total}
+        </strong>
+        {viewHref && (
+          <Link
+            to={viewHref}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: 12,
+              fontWeight: 600,
+              padding: "4px 10px",
+              borderRadius: 6,
+              border: "1px solid var(--border)",
+              background: "var(--card)",
+              textDecoration: "none",
+            }}
+          >
+            View enquiries <ArrowUpRight size={13} aria-hidden="true" />
+          </Link>
+        )}
+      </div>
       {group.rows.length > 0 && (
         <input
           type="search"
@@ -41,8 +78,31 @@ function Report({ group }) {
         <ul>
           {rows.map(([name, value], i) => (
             <li key={i}>
-              <span>{name}</span>
-              <b>{value}</b>
+              {viewHref ? (
+                <Link
+                  to={viewHref}
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 8,
+                    width: "100%",
+                    color: "inherit",
+                    textDecoration: "none",
+                  }}
+                >
+                  <span>{name}</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <b>{value}</b>
+                    <ArrowUpRight size={12} aria-hidden="true" />
+                  </span>
+                </Link>
+              ) : (
+                <>
+                  <span>{name}</span>
+                  <b>{value}</b>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -191,7 +251,7 @@ export default function StaffInsights({
               ) : plan ? (
                 <div>{answers[i]}</div>
               ) : (
-                <Report key={id} group={groups.find((g) => g.id === id)} />
+                <Report key={id} group={groups.find((g) => g.id === id)} admin={admin} />
               )}
             </article>
           ))}

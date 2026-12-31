@@ -17,6 +17,8 @@ import {
   Tabs,
 } from "../../shared/components/ui/index.jsx";
 import { convertApplicationToStudent } from "../../shared/services/clerkAdmissionsService.js";
+import { audit, transaction } from "../../shared/database/database.js";
+import { requireClerk } from "../../shared/services/authService.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
@@ -50,6 +52,7 @@ export default function AdmissionsPage({ workspace }) {
   const [statusFilter, setStatusFilter] = useState("All");
   const [sourceFilter, setSourceFilter] = useState("All");
   const [convertedCredentials, setConvertedCredentials] = useState(null);
+  const [busyId, setBusyId] = useState("");
 
   const allEnquiries = useMemo(
     () =>
@@ -93,6 +96,36 @@ export default function AdmissionsPage({ workspace }) {
         .includes(q);
     });
   }, [allEnquiries, db, query, statusFilter, sourceFilter]);
+
+  async function updateStatus(enqId, nextStatus) {
+    setBusyId(enqId);
+    try {
+      await transaction((draft) => {
+        const actor = requireClerk(draft, "students.create");
+        const item = (draft.admissionEnquiries || []).find(
+          (e) => e.id === enqId,
+        );
+        if (!item) throw Error("Enquiry not found.");
+        const before = structuredClone(item);
+        item.status = nextStatus;
+        item.updatedAt = new Date().toISOString();
+        audit(
+          draft,
+          actor,
+          `Updated enquiry status to ${nextStatus}`,
+          "admissionEnquiries",
+          item.id,
+          before,
+          item,
+        );
+      });
+      notify(`Marked enquiry as ${nextStatus}`);
+    } catch (err) {
+      notify(err.message || "Could not update enquiry status.", true);
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function convert(app) {
     try {
@@ -282,9 +315,25 @@ export default function AdmissionsPage({ workspace }) {
                       </div>
                     </div>
 
-                    <StatusBadge tone={toneForStatus(enq.status)}>
-                      {enq.status || "New"}
-                    </StatusBadge>
+                    <div className="actions" style={{ alignItems: "center" }}>
+                      <StatusBadge tone={toneForStatus(enq.status)}>
+                        {enq.status || "New"}
+                      </StatusBadge>
+                      {!isPreview && (
+                        <select
+                          aria-label={`Update status for ${enq.enquiryNo}`}
+                          disabled={busyId === enq.id}
+                          value={enq.status || "New"}
+                          onChange={(e) => updateStatus(enq.id, e.target.value)}
+                        >
+                          {STATUS_OPTIONS.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   </div>
 
                   {(phoneHref || whatsappHref || enq.guardianEmail) && (

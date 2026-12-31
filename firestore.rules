@@ -220,6 +220,7 @@ service cloud.firestore {
       allow read, create : if key in ['feePayments', 'feeReceipts', 'paymentAllocations'] && (clerk('fees.collect'));
       allow read : if key in ['studentEnrollments'] && (clerk('students.view'));
       allow read : if key in ['studentEnrollments', 'admissionApplications', 'admissionEnquiries'] && (clerk('students.create'));
+      allow update : if key in ['admissionEnquiries'] && (clerk('students.create'));
       allow read : if key in ['guardianRelationships'] && (clerk('guardians.view'));
       allow read : if key in ['teacherAssignments'] && (clerk('teachers.view'));
       allow read : if key in ['studentFeeAssessments', 'feeInstalments', 'feePayments', 'feeReceipts', 'paymentAllocations', 'feeStructures', 'feeCategories'] && (clerk('fees.view'));
