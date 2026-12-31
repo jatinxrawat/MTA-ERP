@@ -693,6 +693,46 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
           Step {step + 1} of {steps.length + 1}
         </small>
         <h3>{confirm ? "Review and confirm" : steps[step][0]}</h3>
+        {type === "notices" && !confirm && (
+          <div
+            style={{
+              display: "grid",
+              gap: 8,
+              padding: 12,
+              borderRadius: 10,
+              border: "1px solid var(--border)",
+              background: "var(--page)",
+              marginBottom: 14,
+            }}
+          >
+            <small style={{ fontWeight: 600, color: "var(--muted)" }}>
+              Send notice to (quick select)
+            </small>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {[
+                "All",
+                "Teacher",
+                "Clerk",
+                "Student",
+                "Teachers & Clerks",
+                "Students & Teachers",
+              ].map((aud) => {
+                const active = (form.targetRole || "All") === aud;
+                return (
+                  <button
+                    key={aud}
+                    type="button"
+                    className={"btn" + (active ? " primary" : "")}
+                    style={{ padding: "6px 12px", fontSize: 13, minHeight: 34 }}
+                    onClick={() => set("targetRole", aud)}
+                  >
+                    {aud}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {type === "payrollRecords" && (
           <p className="muted">
             Blank leave and rate fields use the teacher defaults. Approval or
@@ -738,6 +778,7 @@ function GenericRecordForm({ page, db, sessionId, row, onClose, onSaved }) {
             {steps[step][1]
               .filter(
                 (spec) =>
+                  !(type === "notices" && spec.key === "targetRole") &&
                   !(
                     type === "payrollRecords" &&
                     spec.key === "teacherIds" &&

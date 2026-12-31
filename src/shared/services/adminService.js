@@ -862,12 +862,28 @@ function saveAcademic(db, type, input, existing) {
   if (r.teacherId) ref(db, "teachers", r.teacherId);
   const cls = r.classId ? ref(db, "classes", r.classId) : null;
   if (cls) {
-    r.sessionId = cls.sessionId;
-    r.sectionId = cls.sectionId;
+    if (
+      cls.sessionId &&
+      db.academicSessions.some((s) => s.id === cls.sessionId)
+    ) {
+      r.sessionId = cls.sessionId;
+    }
+    if (cls.sectionId) r.sectionId = cls.sectionId;
     check(cls.status !== "Archived", "Class is archived.");
   }
   if (r.subjectId) ref(db, "subjects", r.subjectId);
-  if (type !== "academicSessions") ref(db, "academicSessions", r.sessionId);
+  if (type !== "academicSessions") {
+    const validSession = db.academicSessions.some((s) => s.id === r.sessionId);
+    if (!validSession) {
+      const fallbackSession =
+        db.academicSessions.find((s) => s.status === "Active") ||
+        db.academicSessions[0];
+      if (fallbackSession) {
+        r.sessionId = fallbackSession.id;
+      }
+    }
+    ref(db, "academicSessions", r.sessionId);
+  }
   if (
     [
       "academicSessions",
