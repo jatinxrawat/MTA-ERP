@@ -879,7 +879,6 @@ export const authService = {
           googleEmail: linkedEmail,
           googleProviderUid: linkedUid,
           recoveryEmail: linkedEmail,
-          recoveryEmailVerified: true,
           googleLinkedAt: nowIso,
           updatedAt: serverTimestamp(),
         },

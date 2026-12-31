@@ -26,7 +26,7 @@ service cloud.firestore {
       let changed = request.resource.data.diff(resource.data).affectedKeys();
       return request.auth != null
         && request.auth.uid == id
-        && changed.hasOnly(['loginId','googleLinked','googleEmail','googleProviderUid','recoveryEmail','googleLinkedAt','passwordChangedAt','mustChangePassword','passwordChangeRequired','accountStatus','updatedAt'])
+        && changed.hasOnly(['loginId','googleLinked','googleEmail','googleProviderUid','recoveryEmail','recoveryEmailVerified','googleLinkedAt','passwordChangedAt','mustChangePassword','passwordChangeRequired','accountStatus','updatedAt'])
         && (!changed.hasAny(['mustChangePassword']) || request.resource.data.mustChangePassword == false)
         && (!changed.hasAny(['passwordChangeRequired']) || request.resource.data.passwordChangeRequired == false)
         && (!changed.hasAny(['accountStatus']) || request.resource.data.accountStatus == 'Active');
