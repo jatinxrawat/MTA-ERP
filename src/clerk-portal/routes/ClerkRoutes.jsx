@@ -162,6 +162,7 @@ function ClerkWorkspaceRoutes() {
 
         {/* Academics */}
         <Route path="classes" element={guard(["classes.create", "sections.create"], <Records page="classes" db={workspace.db} sessionId={workspace.sessionId} />)} />
+        <Route path="sections" element={guard(["classes.create", "sections.create"], <Records page="sections" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers" element={guard(["teachers.view", "teachers.create", "teachers.assign", "payroll.manage"], <Records page="teacher-allocation" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers/directory" element={guard(["teachers.view", "teachers.create"], <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} />)} />
         <Route path="teachers/register" element={guard("teachers.create", <Records page="teachers" db={workspace.db} sessionId={workspace.sessionId} />)} />
@@ -190,7 +191,7 @@ function ClerkWorkspaceRoutes() {
         <Route path="id-cards" element={guard(["students.view", "certificates.generate"], <IdCardsPage workspace={workspace} />)} />
 
         {/* Communication & Reports */}
-        <Route path="notices" element={<NoticesPage workspace={workspace} />} />
+        <Route path="notices" element={<Records page="notices" db={workspace.db} sessionId={workspace.sessionId} />} />
         <Route path="calendar" element={<Records page="calendar" db={workspace.db} sessionId={workspace.sessionId} />} />
         <Route path="reports" element={guard("reports.export", <ReportsPage workspace={workspace} />)} />
         <Route path="activity" element={<MyActivityPage workspace={workspace} />} />

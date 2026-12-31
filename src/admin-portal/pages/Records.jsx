@@ -11,7 +11,7 @@ import {
   AttendanceSummary,
 } from "../components/AcademicViews.jsx";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Plus,
   SlidersHorizontal,
@@ -204,6 +204,7 @@ function cell(db, type, r, k) {
 }
 export default function Records({ db, page, sessionId, subpath = "" }) {
   const [params, setParams] = useSearchParams(),
+    loc = useLocation(),
     go = useNavigate(),
     { notify } = useToast(),
     [q, setQ] = useState(""),
@@ -222,7 +223,8 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     [picked, setPicked] = useState(null),
     [credentials, setCredentials] = useState(null),
     [report, setReport] = useState("students");
-  const path = "/admin/" + page,
+  const basePrefix = loc.pathname.startsWith("/clerk") ? "/clerk/" : "/admin/",
+    path = basePrefix + page,
     type = page === "reports" ? report : collections[page] || "approvals",
     cols = columns[type] || defaultCols,
     isQueue =
@@ -263,14 +265,17 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         );
     return rows.filter(
       (r) =>
+        isQueue ||
         [
           "academicSessions",
           "users",
           "teachers",
           "clerks",
           "auditLogs",
+          "classes",
           "sections",
           "subjects",
+          "notices",
           "gradingSchemes",
         ].includes(type) ||
         !(r.sessionId || r.academicSessionId) ||
@@ -505,7 +510,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       {related[page] && (
         <div className="actions related-links">
           {related[page].map((k) => (
-            <Link className="btn" key={k} to={"/admin/" + k}>
+            <Link className="btn" key={k} to={basePrefix + k}>
               {labels[k]}
             </Link>
           ))}
