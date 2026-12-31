@@ -130,10 +130,20 @@ export function SearchBar({
   );
 }
 
-export function Field({ label, children, wide = false }) {
+export function Field({ label, children, wide = false, required = false }) {
   return (
     <label className={"field " + (wide ? "span2" : "")}>
-      <span>{label}</span>
+      <span>
+        {label}
+        {required && (
+          <span
+            style={{ color: "#dc2626", marginLeft: 3, fontWeight: 700 }}
+            aria-hidden="true"
+          >
+            *
+          </span>
+        )}
+      </span>
       {children}
     </label>
   );

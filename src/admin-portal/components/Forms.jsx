@@ -85,7 +85,7 @@ export function FieldEditor({ spec, form, set, db, role }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         )}
-        <Field label={label}>
+        <Field label={label} required={Boolean(required)}>
           <select
             {...props}
             required={
@@ -340,7 +340,7 @@ export function FieldEditor({ spec, form, set, db, role }) {
   if (type === "photo" || type === "files")
     return (
       <>
-        <Field label={label}>
+        <Field label={label} required={Boolean(required)}>
           <input
             type="file"
             disabled={uploading}
@@ -409,13 +409,9 @@ export function FieldEditor({ spec, form, set, db, role }) {
     );
   return (
     <Field
-      label={
-        <>
-          {label}
-          {required && <span style={{ color: "#dc2626", fontWeight: 700 }}> *</span>}
-        </>
-      }
+      label={label}
       wide={type === "textarea"}
+      required={Boolean(props.required)}
     >
       {Array.isArray(type) ? (
         <select {...props}>
@@ -455,7 +451,7 @@ export function FieldEditor({ spec, form, set, db, role }) {
           {...props}
           min={["monthlySalary", "basic"].includes(key) ? 0.01 : type === "number" ? 0 : undefined}
           step={leaveDays ? 0.5 : currency ? 0.01 : undefined}
-          minLength={type === "password" ? 8 : undefined}
+          minLength={type === "password" ? 6 : undefined}
           autoComplete={type === "password" ? "new-password" : "off"}
         />
       )}

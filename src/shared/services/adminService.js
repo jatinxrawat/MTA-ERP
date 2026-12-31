@@ -468,6 +468,25 @@ export async function registerPerson(role, input) {
       profile.joined = input.joined || today();
       profile.photo = input.photo || "/crest.svg";
     }
+    if (role === "teacher") {
+      check(String(input.gender || "").trim(), "Select gender.");
+      check(String(input.dob || "").trim(), "Enter date of birth.");
+      check(String(input.email || "").trim(), "Enter email address.");
+      check(String(input.phone || "").trim(), "Enter contact number.");
+      check(String(input.address || "").trim(), "Enter address.");
+      check(
+        String(input.emergencyContact || "").trim(),
+        "Enter emergency contact.",
+      );
+      check(String(input.designation || "").trim(), "Enter designation.");
+      check(String(input.department || "").trim(), "Enter department.");
+      check(String(input.qualifications || "").trim(), "Enter qualifications.");
+      check(String(input.joined || "").trim(), "Enter joining date.");
+      check(
+        String(input.employmentType || "").trim(),
+        "Select employment type.",
+      );
+    }
     if (role === "teacher" && nextInput.authUid)
       profile.authUid = nextInput.authUid;
     list.unshift(profile);
