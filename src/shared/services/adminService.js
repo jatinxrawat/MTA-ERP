@@ -158,7 +158,7 @@ async function account(db, role, profile, input) {
   const defaultLoginId =
     role === "student"
       ? profile.studentId
-      : role === "teacher"
+      : ["teacher", "clerk"].includes(role)
         ? generateTeacherLoginId(profile.name)
         : null;
   const loginId = String(
@@ -170,10 +170,10 @@ async function account(db, role, profile, input) {
     input.temporaryPassword ||
     (role === "student"
       ? generateStudentTemporaryPassword(profile.name)
-      : role === "teacher"
+      : ["teacher", "clerk"].includes(role)
         ? generateTeacherTemporaryPassword(profile.name)
         : "Mta-" + uid().slice(0, 12));
-  const minPwLen = ["student", "teacher"].includes(role) ? 6 : 8;
+  const minPwLen = ["student", "teacher", "clerk"].includes(role) ? 6 : 8;
   check(
     password.length >= minPwLen,
     minPwLen === 6
@@ -332,7 +332,7 @@ export async function registerPerson(role, input) {
       nextInput.temporaryPassword ||
       (role === "student"
         ? generateStudentTemporaryPassword(nextInput.name)
-        : role === "teacher"
+        : ["teacher", "clerk"].includes(role)
           ? generateTeacherTemporaryPassword(nextInput.name)
           : "Mta-" + uid().slice(0, 12));
     const normalizedMobile = normalizeStudentMobile(
@@ -754,10 +754,10 @@ export function manageAccount(id, action, value, reason, options = {}) {
         value ||
         (u.role === "student"
           ? generateTemporaryPassword(14)
-          : u.role === "teacher"
+          : ["teacher", "clerk"].includes(u.role)
             ? generateTeacherTemporaryPassword(u.name)
             : "Mta-" + uid().slice(0, 12));
-      const minPwLen = ["student", "teacher"].includes(u.role) ? 6 : 8;
+      const minPwLen = ["student", "teacher", "clerk"].includes(u.role) ? 6 : 8;
       check(
         password.length >= minPwLen,
         minPwLen === 6
