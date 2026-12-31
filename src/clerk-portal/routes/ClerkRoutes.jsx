@@ -148,8 +148,8 @@ function ClerkWorkspaceRoutes() {
         <Route path="fees/tracker" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/collect" element={guard("fees.collect", <CollectFeesPage workspace={workspace} />)} />
         <Route path="fees/accounts" element={guard("fees.view", <FeeAccountsPage workspace={workspace} />)} />
-        <Route path="fees/structures" element={guard(["fees.configure", "fees.view"], <FeeStructuresPage workspace={workspace} />)} />
-        <Route path="fees/instalments" element={guard("fees.view", <FeeInstalmentsPage workspace={workspace} />)} />
+        <Route path="fees/structures" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
+        <Route path="fees/instalments" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/outstanding" element={guard("fees.view", <OutstandingFeesPage workspace={workspace} />)} />
         <Route path="fees/payments" element={guard("fees.view", <PaymentsAndReceiptsPage workspace={workspace} mode="payments" />)} />
         <Route path="fees/receipts" element={guard(["fees.receipt.generate", "fees.view"], <PaymentsAndReceiptsPage workspace={workspace} mode="receipts" />)} />

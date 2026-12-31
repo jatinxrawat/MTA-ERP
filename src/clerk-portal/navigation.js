@@ -60,10 +60,6 @@ export const CLERK_NAV_GROUPS = [
     items: [
       { path: "fees/dashboard", label: "Fee Dashboard", icon: Wallet, perm: "fees.view" },
       { path: "fees/tracker", label: "Student Fee Tracker", icon: IndianRupee, perm: null },
-      { path: "fees/collect", label: "Collect Fees", icon: IndianRupee, perm: "fees.collect" },
-      { path: "fees/accounts", label: "Student Fee Accounts", icon: CreditCard, perm: "fees.view" },
-      { path: "fees/structures", label: "Fee Structures", icon: FileSpreadsheet, perm: ["fees.configure", "fees.view"] },
-      { path: "fees/instalments", label: "Fee Instalments", icon: CalendarClock, perm: "fees.view" },
       { path: "fees/outstanding", label: "Outstanding Fees", icon: Bell, perm: "fees.view" },
       { path: "fees/payments", label: "Payment History", icon: CheckCircle2, perm: "fees.view" },
       { path: "fees/receipts", label: "Fee Receipts", icon: ReceiptText, perm: ["fees.receipt.generate", "fees.view"] },

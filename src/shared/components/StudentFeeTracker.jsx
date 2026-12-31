@@ -109,14 +109,17 @@ export function StudentFeeTracker({
   const [monthsFilter, setMonthsFilter] = useState("ALL");
   const [selectedRow, setSelectedRow] = useState(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const [bulkClassId, setBulkClassId] = useState("ALL");
+  const [bulkClassIds, setBulkClassIds] = useState([]);
   const [bulkFee, setBulkFee] = useState("");
+  const [bulkExamFee, setBulkExamFee] = useState("");
+  const [bulkLibraryFee, setBulkLibraryFee] = useState("");
   const [busy, setBusy] = useState(false);
 
   // Manage modal local state
   const [draftMonthlyFee, setDraftMonthlyFee] = useState("");
   const [draftMonths, setDraftMonths] = useState([]);
-  const [draftMode, setDraftMode] = useState("Cash");
+  const [draftMode, setDraftMode] = useState("Offline (Cash)");
+  const [draftRefNumber, setDraftRefNumber] = useState("");
   const [draftDate, setDraftDate] = useState(today());
   const [draftNote, setDraftNote] = useState("");
 
@@ -235,6 +238,13 @@ export function StudentFeeTracker({
       notify("Enter a valid monthly fee amount", true);
       return;
     }
+    const prevSet = new Set(selectedRow.paidMonths || []);
+    const hasNewMonths = draftMonths.some((m) => !prevSet.has(m));
+    const isOnlineMode = /online|upi|bank/i.test(draftMode);
+    if (hasNewMonths && isOnlineMode && !draftRefNumber.trim()) {
+      notify("Enter IRN / UTR / Transaction number for online payment.", true);
+      return;
+    }
     setBusy(true);
     try {
       await transaction((draftDb) => {
@@ -263,6 +273,7 @@ export function StudentFeeTracker({
             amount: newlyPaid.length * feeVal,
             date: draftDate || today(),
             mode: draftMode,
+            referenceNumber: isOnlineMode ? draftRefNumber.trim() : "",
             note: draftNote.trim(),
             recordedBy: roleLabel,
             createdAt: now,
@@ -313,6 +324,7 @@ export function StudentFeeTracker({
         }
       });
       notify(`Saved fee status for ${selectedRow.studentName}`);
+      setDraftRefNumber("");
       setSelectedRow(null);
     } catch (err) {
       notify(err.message || "Could not save fee status", true);
@@ -328,6 +340,16 @@ export function StudentFeeTracker({
       notify("Enter a positive monthly fee amount", true);
       return;
     }
+    const examVal = Math.max(0, Number(bulkExamFee || 0));
+    const libVal = Math.max(0, Number(bulkLibraryFee || 0));
+    const selectedSet = new Set(bulkClassIds);
+    const applyAll = selectedSet.size === 0;
+    const feeBreakdown = {
+      monthlyTuition: feeVal,
+      examFee: examVal,
+      libraryFee: libVal,
+    };
+    const annualTotal = feeVal * 12 + examVal + libVal;
     setBusy(true);
     try {
       await transaction((draftDb) => {
@@ -336,7 +358,7 @@ export function StudentFeeTracker({
         const targets = (draftDb.students || []).filter(
           (s) =>
             s.status !== "Archived" &&
-            (bulkClassId === "ALL" || s.classId === bulkClassId),
+            (applyAll || selectedSet.has(s.classId)),
         );
         for (const stu of targets) {
           const docId = `${stu.id}_${yearKey}`;
@@ -348,9 +370,12 @@ export function StudentFeeTracker({
               ? existing.paidMonths
               : [];
             existing.monthlyFee = feeVal;
-            existing.annualTotal = feeVal * 12;
+            existing.examFee = examVal;
+            existing.libraryFee = libVal;
+            existing.feeBreakdown = feeBreakdown;
+            existing.annualTotal = annualTotal;
             existing.paidAmount = paidMonths.length * feeVal;
-            existing.pendingAmount = Math.max(0, (12 - paidMonths.length) * feeVal);
+            existing.pendingAmount = Math.max(0, annualTotal - existing.paidAmount);
             existing.updatedAt = now;
             existing.updatedBy = roleLabel;
           } else {
@@ -361,11 +386,14 @@ export function StudentFeeTracker({
               sessionId: draftDb.sessionId || "",
               yearKey,
               monthlyFee: feeVal,
+              examFee: examVal,
+              libraryFee: libVal,
+              feeBreakdown,
               paidMonths: [],
               paidCount: 0,
-              annualTotal: feeVal * 12,
+              annualTotal,
               paidAmount: 0,
-              pendingAmount: feeVal * 12,
+              pendingAmount: annualTotal,
               payments: [],
               createdAt: now,
               updatedAt: now,
@@ -374,9 +402,16 @@ export function StudentFeeTracker({
           }
         }
       });
-      notify("Monthly fee applied successfully");
+      notify(
+        applyAll
+          ? "Class fee structure applied to all classes"
+          : `Class fee structure applied to ${selectedSet.size} class(es)`,
+      );
       setBulkOpen(false);
       setBulkFee("");
+      setBulkExamFee("");
+      setBulkLibraryFee("");
+      setBulkClassIds([]);
     } catch (err) {
       notify(err.message || "Could not apply bulk fee", true);
     } finally {
@@ -811,13 +846,29 @@ export function StudentFeeTracker({
                 }}
               >
                 <Field label="Payment Mode">
-                  <select value={draftMode} onChange={(e) => setDraftMode(e.target.value)}>
-                    <option>Cash</option>
-                    <option>UPI</option>
-                    <option>Bank Transfer</option>
-                    <option>Cheque</option>
+                  <select
+                    value={draftMode}
+                    onChange={(e) => {
+                      setDraftMode(e.target.value);
+                      if (!/online|upi|bank/i.test(e.target.value)) {
+                        setDraftRefNumber("");
+                      }
+                    }}
+                  >
+                    <option value="Offline (Cash)">Offline (Cash)</option>
+                    <option value="Online (UPI / Bank)">Online (UPI / Bank)</option>
                   </select>
                 </Field>
+                {/online|upi|bank/i.test(draftMode) && (
+                  <Field label="IRN / UTR / Transaction No." required>
+                    <input
+                      required
+                      value={draftRefNumber}
+                      onChange={(e) => setDraftRefNumber(e.target.value)}
+                      placeholder="Enter online transaction / IRN number"
+                    />
+                  </Field>
+                )}
                 <Field label="Payment Date">
                   <input
                     type="date"
@@ -853,7 +904,8 @@ export function StudentFeeTracker({
                       }}
                     >
                       <div>
-                        <strong>{inr(p.amount)}</strong> · {p.mode || "Cash"}
+                        <strong>{inr(p.amount)}</strong> · {p.mode || "Offline (Cash)"}
+                        {p.referenceNumber ? ` · Ref: ${p.referenceNumber}` : ""}
                         <div className="muted" style={{ fontSize: 11.5 }}>
                           {displayDate(p.date)} · {(p.months || []).map((m) => ACADEMIC_MONTHS[m]?.short).filter(Boolean).join(", ")}
                           {p.note ? ` · ${p.note}` : ""}
@@ -895,36 +947,146 @@ export function StudentFeeTracker({
         </Modal>
       )}
 
-      {/* Bulk Set Monthly Fee Modal */}
+      {/* Bulk Set Class Fee Structure Modal */}
       {bulkOpen && canEdit && (
-        <Modal title="Set Default Monthly Fee" onClose={() => setBulkOpen(false)}>
+        <Modal title="Set Class Fee Structure" onClose={() => setBulkOpen(false)}>
           <div style={{ display: "grid", gap: 12 }}>
-            <Field label="Apply To Class">
-              <select value={bulkClassId} onChange={(e) => setBulkClassId(e.target.value)}>
-                <option value="ALL">All Students (All Classes)</option>
-                {classes.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {[c.name, c.section].filter(Boolean).join(" - ")}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Monthly Fee Amount (₹)">
-              <input
-                type="number"
-                min="0"
-                value={bulkFee}
-                onChange={(e) => setBulkFee(e.target.value)}
-                placeholder="e.g. 2500"
-              />
-            </Field>
+            <div style={{ display: "grid", gap: 6 }}>
+              <div className="actions between">
+                <small style={{ fontWeight: 700 }}>
+                  Select Class(es){" "}
+                  <span className="muted" style={{ fontWeight: 400 }}>
+                    ({bulkClassIds.length ? `${bulkClassIds.length} selected` : "All classes if none checked"})
+                  </span>
+                </small>
+                <div className="actions" style={{ gap: 6 }}>
+                  <Button
+                    type="button"
+                    onClick={() => setBulkClassIds(classes.map((c) => c.id))}
+                  >
+                    Select all
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={!bulkClassIds.length}
+                    onClick={() => setBulkClassIds([])}
+                  >
+                    Clear
+                  </Button>
+                </div>
+              </div>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))",
+                  gap: 6,
+                  maxHeight: 160,
+                  overflowY: "auto",
+                  padding: 8,
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                }}
+              >
+                {classes.map((c) => {
+                  const checked = bulkClassIds.includes(c.id);
+                  const lbl = [c.name, c.section].filter(Boolean).join(" · ");
+                  return (
+                    <label
+                      key={c.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        padding: "5px 8px",
+                        borderRadius: 8,
+                        fontSize: 12.5,
+                        cursor: "pointer",
+                        background: checked ? "rgba(29, 78, 216, 0.08)" : "transparent",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setBulkClassIds((prev) =>
+                            e.target.checked
+                              ? [...prev, c.id]
+                              : prev.filter((id) => id !== c.id),
+                          )
+                        }
+                      />
+                      <span>{lbl}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="clerk-form-grid">
+              <Field label="Monthly Tuition Fee (₹)">
+                <input
+                  type="number"
+                  min="0"
+                  value={bulkFee}
+                  onChange={(e) => setBulkFee(e.target.value)}
+                  placeholder="e.g. 2500"
+                />
+              </Field>
+              <Field label="Exam Fee / Year (₹, optional)">
+                <input
+                  type="number"
+                  min="0"
+                  value={bulkExamFee}
+                  onChange={(e) => setBulkExamFee(e.target.value)}
+                  placeholder="e.g. 1200"
+                />
+              </Field>
+              <Field label="Library / Lab Fee / Year (₹, optional)">
+                <input
+                  type="number"
+                  min="0"
+                  value={bulkLibraryFee}
+                  onChange={(e) => setBulkLibraryFee(e.target.value)}
+                  placeholder="e.g. 800"
+                />
+              </Field>
+            </div>
+
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: 10,
+                background: "var(--soft)",
+                border: "1px solid var(--border)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                fontSize: 13,
+              }}
+            >
+              <span>Annual Total (12 months + extras)</span>
+              <strong>
+                {inr(
+                  Math.max(0, Number(bulkFee || 0)) * 12 +
+                    Math.max(0, Number(bulkExamFee || 0)) +
+                    Math.max(0, Number(bulkLibraryFee || 0)),
+                )}
+              </strong>
+            </div>
+
             <small className="muted">
-              Updates the monthly fee rate while keeping every student's already-paid months intact.
+              Same fee structure applies to all selected classes while keeping
+              every student&apos;s already-paid months intact. Synced to Admin,
+              Clerk, and Student portals.
             </small>
             <div className="actions between">
               <Button onClick={() => setBulkOpen(false)}>Cancel</Button>
               <Button kind="primary" disabled={busy} onClick={applyBulkFee}>
-                {busy ? "Applying..." : "Apply Monthly Fee"}
+                {busy
+                  ? "Applying..."
+                  : bulkClassIds.length
+                    ? `Apply to ${bulkClassIds.length} Class(es)`
+                    : "Apply to All Classes"}
               </Button>
             </div>
           </div>

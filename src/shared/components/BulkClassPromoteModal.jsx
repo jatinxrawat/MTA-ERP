@@ -31,6 +31,12 @@ export default function BulkClassPromoteModal({
     () => (db?.classes || []).filter((c) => c.status !== "Archived"),
     [db?.classes],
   );
+  const sessions = useMemo(
+    () => (db?.academicSessions || []).filter((s) => s.status !== "Archived"),
+    [db?.academicSessions],
+  );
+  const sessionNameFor = (sid) =>
+    sessions.find((s) => s.id === sid)?.name || "";
 
   const [mode, setMode] = useState("manual"); // "manual" | "auto"
   const [sourceClassId, setSourceClassId] = useState(
@@ -40,6 +46,9 @@ export default function BulkClassPromoteModal({
         : activeClasses[0]?.id) || "",
   );
   const [targetClassId, setTargetClassId] = useState("");
+  const [targetSessionId, setTargetSessionId] = useState(
+    () => db?.sessionId || sessions[0]?.id || "",
+  );
   const [search, setSearch] = useState("");
   const [reason, setReason] = useState("Class promotion / reassignment");
   const [busy, setBusy] = useState(false);
@@ -101,6 +110,7 @@ export default function BulkClassPromoteModal({
     try {
       const moved = await promoteOrMoveStudents(selectedIds, {
         targetClassId,
+        targetSessionId: targetSessionId || undefined,
         reason,
       });
       notify(
@@ -125,6 +135,7 @@ export default function BulkClassPromoteModal({
     try {
       const res = await autoPromoteSessionStudents({
         sourceSessionId: db.sessionId || "",
+        targetSessionId: targetSessionId || db.sessionId || "",
         reason: "Automatic end-of-session promotion",
       });
       notify(
@@ -165,6 +176,20 @@ export default function BulkClassPromoteModal({
               Nursery → LKG → UKG → 1 → 2 → … → 12). Review the mapping below
               before running.
             </p>
+            {sessions.length > 0 && (
+              <Field label="Target Academic Session">
+                <select
+                  value={targetSessionId}
+                  onChange={(e) => setTargetSessionId(e.target.value)}
+                >
+                  {sessions.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <div
               style={{
                 maxHeight: 260,
@@ -254,14 +279,32 @@ export default function BulkClassPromoteModal({
               <option value="">Select target class</option>
               {activeClasses
                 .filter((c) => c.id !== sourceClassId)
-                .map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {classText(db, c.id)}
-                  </option>
-                ))}
+                .map((c) => {
+                  const sName = sessionNameFor(c.sessionId);
+                  return (
+                    <option key={c.id} value={c.id}>
+                      {classText(db, c.id)}{sName ? ` (${sName})` : ""}
+                    </option>
+                  );
+                })}
             </select>
           </Field>
         </div>
+
+        {sessions.length > 0 && (
+          <Field label="Target Academic Session">
+            <select
+              value={targetSessionId}
+              onChange={(e) => setTargetSessionId(e.target.value)}
+            >
+              {sessions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         <div className="actions between" style={{ flexWrap: "wrap", gap: 8 }}>
           <div style={{ flex: 1, minWidth: 200 }}>
