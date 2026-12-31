@@ -341,7 +341,11 @@ export function ClerkLayout({ workspace, children }) {
                 <NavLink
                   key={item.path}
                   to={`/clerk/${item.path}`}
-                  end={item.path === "students" || item.path === "examinations"}
+                  end={
+                    item.path === "students" ||
+                    item.path === "teachers" ||
+                    item.path === "examinations"
+                  }
                   className={({ isActive }) => (isActive ? "current" : "")}
                   onClick={onNavigate}
                   title={item.label}
