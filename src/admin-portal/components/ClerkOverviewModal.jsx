@@ -1,15 +1,14 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
-  Briefcase,
-  IndianRupee,
+  ExternalLink,
   Mail,
   MessageCircle,
   Pencil,
   Phone,
   Save,
   ShieldCheck,
-  UserRound,
   X,
 } from "lucide-react";
 import {
@@ -17,6 +16,7 @@ import {
   Modal,
   Panel,
   StatusBadge,
+  StudentAvatar,
 } from "../../shared/components/ui/index.jsx";
 import { audit, transaction } from "../../shared/database/database.js";
 import { sessionFor } from "../../shared/services/authService.js";
@@ -58,8 +58,7 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
   );
 
   const permissions = useMemo(() => {
-    const raw =
-      clerk?.permissions || user?.permissions || [];
+    const raw = clerk?.permissions || user?.permissions || [];
     if (Array.isArray(raw)) return raw;
     if (typeof raw === "object" && raw !== null) {
       return Object.entries(raw)
@@ -68,6 +67,17 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
     }
     return [];
   }, [clerk?.permissions, user?.permissions]);
+
+  const groupedPermissions = useMemo(() => {
+    const map = new Map();
+    for (const perm of permissions) {
+      const [group = "General"] = String(perm).split(".");
+      const key = group.charAt(0).toUpperCase() + group.slice(1);
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(perm);
+    }
+    return [...map.entries()];
+  }, [permissions]);
 
   const salaryRows = useMemo(() => {
     const all = [
@@ -110,17 +120,10 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
 
   if (!clerk) return null;
 
-  const initials = String(clerk.name || "Clerk")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
-
   const waPhone = normalizeWaPhone(clerk.phone || clerk.contact);
   const telPhone = String(clerk.phone || clerk.contact || "").trim();
+  const monthlySalary = moneyFromRecord(clerk.salary ?? clerk.monthlySalary);
+  const isVerified = Boolean(user?.googleLinked || user?.recoveryEmailVerified);
 
   function startEdit() {
     setForm({
@@ -181,91 +184,126 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
   }
 
   return (
-    <Modal title="Clerk Profile" variant="wide" allowFullScreen onClose={onClose}>
-      <div style={{ display: "grid", gap: 16 }}>
-        {/* Hero */}
-        <div
-          className="student-360-hero"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 14,
-            padding: 16,
-            borderRadius: 12,
-            border: "1px solid var(--border)",
-            background: "var(--page)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div
-              aria-hidden="true"
-              style={{
-                width: 58,
-                height: 58,
-                borderRadius: "50%",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontWeight: 700,
-                fontSize: 20,
-                background: "color-mix(in srgb, var(--accent) 16%, transparent)",
-                color: "var(--accent)",
-                flexShrink: 0,
-              }}
-            >
-              {initials || "CL"}
+    <Modal
+      title={`Clerk Profile · ${clerk.name || "Office Clerk"}`}
+      variant="wide"
+      allowFullScreen
+      onClose={onClose}
+    >
+      <div className="student-360" style={{ display: "grid", gap: 16 }}>
+        {/* Hero Header — matches Teacher & Student Profile */}
+        <div className="student-360-hero">
+          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+            <div className="student-360-avatar">
+              <StudentAvatar
+                name={clerk.name || "Clerk"}
+                index={2}
+                photo={clerk.photo}
+              />
             </div>
             <div style={{ display: "grid", gap: 4 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <strong style={{ fontSize: 18 }}>{clerk.name || "Office Clerk"}</strong>
+              <strong style={{ fontSize: 22 }}>
+                {clerk.name || "Office Clerk"}
+              </strong>
+              <small className="muted" style={{ fontSize: 13.5 }}>
+                {clerk.designation || "Office Clerk"} · ID:{" "}
+                <strong>{clerk.employeeId || "—"}</strong> ·{" "}
+                {clerk.department || "Administration"}
+              </small>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 6,
+                  marginTop: 4,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                }}
+              >
                 <StatusBadge status={clerk.status || "Active"} />
                 <StatusBadge status={user?.status || "No account"} />
-              </div>
-              <div className="muted" style={{ fontSize: 13 }}>
-                {clerk.designation || "Office Clerk"}
-                {clerk.department ? ` · ${clerk.department}` : ""}
-                {clerk.employeeId ? ` · ID: ${clerk.employeeId}` : ""}
+                {isVerified && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      padding: "2px 8px",
+                      borderRadius: 99,
+                      background: "#dcfce7",
+                      color: "#166534",
+                      border: "1px solid #86efac",
+                    }}
+                  >
+                    <ShieldCheck size={12} /> Email Verified
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="actions" style={{ flexWrap: "wrap", gap: 8 }}>
+          <div className="actions" style={{ gap: 8, flexWrap: "wrap" }}>
             {telPhone && (
-              <a
-                href={`tel:${telPhone}`}
-                className="btn"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
+              <a className="btn" href={`tel:${telPhone}`}>
                 <Phone size={15} /> Call
               </a>
             )}
             {waPhone && (
               <a
+                className="btn"
                 href={`https://wa.me/${waPhone}`}
                 target="_blank"
                 rel="noreferrer"
-                className="btn"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
               >
                 <MessageCircle size={15} /> WhatsApp
               </a>
             )}
             {clerk.email && (
-              <a
-                href={`mailto:${clerk.email}`}
-                className="btn"
-                style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
-              >
+              <a className="btn" href={`mailto:${clerk.email}`}>
                 <Mail size={15} /> Email
               </a>
             )}
+            <Link
+              className="btn primary"
+              to="/admin/portal-access"
+              onClick={onClose}
+            >
+              <ExternalLink size={15} /> Portal Access
+            </Link>
+          </div>
+        </div>
+
+        {/* KPI Cards */}
+        <div className="student-360-stats">
+          <div className="student-360-stat">
+            <small>Employee ID</small>
+            <strong style={{ color: "#2563eb" }}>
+              {clerk.employeeId || "—"}
+            </strong>
+            <small>{clerk.department || "Office Administration"}</small>
+          </div>
+          <div className="student-360-stat">
+            <small>Monthly Salary</small>
+            <strong style={{ color: "#2563eb" }}>{monthlySalary}</strong>
+            <small>{salaryRows.length} payslip(s)</small>
+          </div>
+          <div className="student-360-stat">
+            <small>Portal Login ID</small>
+            <strong style={{ color: "#15803d", fontSize: 18 }}>
+              {user?.username || "Not created"}
+            </strong>
+            <small>{isVerified ? "Google verified" : "Pending verification"}</small>
+          </div>
+          <div className="student-360-stat">
+            <small>Permissions</small>
+            <strong style={{ color: "#2563eb" }}>{permissions.length}</strong>
+            <small>{activityRows.length} recent action(s)</small>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
+        <div className="student-360-tabs" role="tablist">
           {TABS.map((t) => (
             <Button
               key={t}
@@ -279,11 +317,11 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
 
         {tab === "Overview" && (
           <Panel
-            title="Personal & Employment Information"
+            title="Personal & Employment Details"
             action={
               !editing ? (
                 <Button icon={Pencil} onClick={startEdit}>
-                  Edit Profile
+                  Edit Details
                 </Button>
               ) : (
                 <Button icon={X} onClick={() => setEditing(false)}>
@@ -292,182 +330,205 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
               )
             }
           >
-            <div className="padded">
-              {editing ? (
-                <form onSubmit={saveEdit} style={{ display: "grid", gap: 14 }}>
-                  <div className="clerk-form-grid">
-                    <label>
-                      <span>Full Name</span>
-                      <input
-                        required
-                        value={form.name}
-                        onChange={(e) => setForm({ ...form, name: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Employee ID</span>
-                      <input
-                        value={form.employeeId}
-                        onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Designation</span>
-                      <input
-                        value={form.designation}
-                        onChange={(e) => setForm({ ...form, designation: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Department</span>
-                      <input
-                        value={form.department}
-                        onChange={(e) => setForm({ ...form, department: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Contact Number</span>
-                      <input
-                        value={form.phone}
-                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Email</span>
-                      <input
-                        type="email"
-                        value={form.email}
-                        onChange={(e) => setForm({ ...form, email: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Monthly Salary (₹)</span>
-                      <input
-                        type="number"
-                        min="0"
-                        value={form.salary}
-                        onChange={(e) => setForm({ ...form, salary: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Joining Date</span>
-                      <input
-                        type="date"
-                        value={form.joiningDate}
-                        onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      <span>Qualification</span>
-                      <input
-                        value={form.qualification}
-                        onChange={(e) => setForm({ ...form, qualification: e.target.value })}
-                      />
-                    </label>
-                    <label className="span2">
-                      <span>Address</span>
-                      <input
-                        value={form.address}
-                        onChange={(e) => setForm({ ...form, address: e.target.value })}
-                      />
-                    </label>
-                  </div>
-                  <div className="actions">
-                    <Button type="submit" kind="primary" icon={Save} disabled={busy}>
-                      {busy ? "Saving..." : "Save Changes"}
-                    </Button>
-                  </div>
-                </form>
-              ) : (
-                <div style={{ display: "grid", gap: 16 }}>
-                  <div className="clerk-stats-grid">
-                    <div className="clerk-stat-card">
-                      <small style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        <Briefcase size={13} /> Employee ID
-                      </small>
-                      <strong style={{ fontSize: 18 }}>{clerk.employeeId || "—"}</strong>
-                      <small>{clerk.department || "Office Administration"}</small>
-                    </div>
-                    <div className="clerk-stat-card">
-                      <small style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        <IndianRupee size={13} /> Monthly Salary
-                      </small>
-                      <strong style={{ fontSize: 18 }}>
-                        {moneyFromRecord(clerk.salary ?? clerk.monthlySalary)}
-                      </strong>
-                      <small>Joined: {clerk.joiningDate ? displayDate(clerk.joiningDate) : "—"}</small>
-                    </div>
-                    <div className="clerk-stat-card">
-                      <small style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        <ShieldCheck size={13} /> Portal Account
-                      </small>
-                      <strong style={{ fontSize: 18 }}>
-                        {user?.username || "Not provisioned"}
-                      </strong>
-                      <small>
-                        {user?.googleLinked || user?.recoveryEmailVerified
-                          ? "Email Verified"
-                          : "Email Not Verified"}
-                      </small>
-                    </div>
-                    <div className="clerk-stat-card">
-                      <small style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        <UserRound size={13} /> Permissions
-                      </small>
-                      <strong style={{ fontSize: 18 }}>{permissions.length}</strong>
-                      <small>Active module access grants</small>
-                    </div>
-                  </div>
-
-                  <div className="clerk-two-col">
-                    {[
-                      ["Full Name", clerk.name || "—"],
-                      ["Designation", clerk.designation || "Office Clerk"],
-                      ["Department", clerk.department || "—"],
-                      ["Contact Number", telPhone || "—"],
-                      ["Email", clerk.email || "—"],
-                      ["Recovery Email", user?.recoveryEmail || clerk.recoveryEmail || "—"],
-                      ["Qualification", clerk.qualification || "—"],
-                      ["Gender", clerk.gender || "—"],
-                      ["Date of Birth", clerk.dob ? displayDate(clerk.dob) : "—"],
-                      ["Address", clerk.address || "—"],
-                    ].map(([label, val]) => (
-                      <div
-                        key={label}
-                        style={{
-                          borderBottom: "1px solid var(--border)",
-                          paddingBottom: 8,
-                          display: "flex",
-                          justifyContent: "space-between",
-                          gap: 10,
-                          fontSize: 13.5,
-                        }}
-                      >
-                        <span className="muted">{label}</span>
-                        <strong style={{ textAlign: "right" }}>{val}</strong>
-                      </div>
-                    ))}
-                  </div>
+            {editing ? (
+              <form
+                onSubmit={saveEdit}
+                className="padded"
+                style={{ display: "grid", gap: 14 }}
+              >
+                <div className="clerk-form-grid">
+                  <label>
+                    <span>Full Name</span>
+                    <input
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Employee ID</span>
+                    <input
+                      value={form.employeeId}
+                      onChange={(e) =>
+                        setForm({ ...form, employeeId: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Designation</span>
+                    <input
+                      value={form.designation}
+                      onChange={(e) =>
+                        setForm({ ...form, designation: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Department</span>
+                    <input
+                      value={form.department}
+                      onChange={(e) =>
+                        setForm({ ...form, department: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Contact Number</span>
+                    <input
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Email</span>
+                    <input
+                      type="email"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Monthly Salary (₹)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      value={form.salary}
+                      onChange={(e) => setForm({ ...form, salary: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Joining Date</span>
+                    <input
+                      type="date"
+                      value={form.joiningDate}
+                      onChange={(e) =>
+                        setForm({ ...form, joiningDate: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Qualification</span>
+                    <input
+                      value={form.qualification}
+                      onChange={(e) =>
+                        setForm({ ...form, qualification: e.target.value })
+                      }
+                    />
+                  </label>
+                  <label className="span2">
+                    <span>Address</span>
+                    <input
+                      value={form.address}
+                      onChange={(e) =>
+                        setForm({ ...form, address: e.target.value })
+                      }
+                    />
+                  </label>
                 </div>
-              )}
-            </div>
+                <div className="actions">
+                  <Button
+                    type="submit"
+                    kind="primary"
+                    icon={Save}
+                    disabled={busy}
+                  >
+                    {busy ? "Saving..." : "Save Changes"}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <dl className="admin-details padded">
+                <div>
+                  <dt>Full Name</dt>
+                  <dd>{clerk.name || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Designation</dt>
+                  <dd>{clerk.designation || "Office Clerk"}</dd>
+                </div>
+                <div>
+                  <dt>Department</dt>
+                  <dd>{clerk.department || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Employee ID</dt>
+                  <dd>{clerk.employeeId || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Contact Number</dt>
+                  <dd>{telPhone || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{clerk.email || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Recovery Email</dt>
+                  <dd>{user?.recoveryEmail || clerk.recoveryEmail || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Joining Date</dt>
+                  <dd>
+                    {clerk.joiningDate ? displayDate(clerk.joiningDate) : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Qualification</dt>
+                  <dd>{clerk.qualification || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Gender</dt>
+                  <dd>{clerk.gender || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Date of Birth</dt>
+                  <dd>{clerk.dob ? displayDate(clerk.dob) : "—"}</dd>
+                </div>
+                <div>
+                  <dt>Address</dt>
+                  <dd>{clerk.address || "—"}</dd>
+                </div>
+              </dl>
+            )}
           </Panel>
         )}
 
         {tab === "Permissions" && (
-          <Panel title="Granted Module Permissions">
-            <div className="padded">
-              {permissions.length ? (
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {permissions.map((perm) => (
-                    <StatusBadge key={perm} tone="blue">
-                      {perm}
-                    </StatusBadge>
-                  ))}
-                </div>
+          <Panel
+            title="Granted Module Permissions"
+            action={
+              <Link className="btn" to="/admin/portal-access" onClick={onClose}>
+                Manage Permissions
+              </Link>
+            }
+          >
+            <div className="padded" style={{ display: "grid", gap: 12 }}>
+              {groupedPermissions.length ? (
+                groupedPermissions.map(([group, perms]) => (
+                  <div
+                    key={group}
+                    style={{
+                      border: "1px solid var(--border)",
+                      borderRadius: 10,
+                      padding: 12,
+                      display: "grid",
+                      gap: 8,
+                    }}
+                  >
+                    <strong style={{ fontSize: 13 }}>{group}</strong>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {perms.map((perm) => (
+                        <StatusBadge key={perm} tone="blue">
+                          {perm}
+                        </StatusBadge>
+                      ))}
+                    </div>
+                  </div>
+                ))
               ) : (
-                <p className="muted" style={{ fontSize: 13 }}>
-                  No custom permissions recorded on this profile. Use Portal Access to manage permissions.
+                <p className="muted" style={{ margin: 0 }}>
+                  No custom permissions assigned yet. Use Portal Access to grant
+                  permissions.
                 </p>
               )}
             </div>
@@ -476,47 +537,62 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
 
         {tab === "Salary & Payroll" && (
           <Panel title="Salary & Payroll History">
-            <div className="padded" style={{ display: "grid", gap: 10 }}>
-              <div className="clerk-stat-card" style={{ maxWidth: 260 }}>
-                <small>Base Monthly Salary</small>
-                <strong>{moneyFromRecord(clerk.salary ?? clerk.monthlySalary)}</strong>
-              </div>
+            <div className="padded" style={{ display: "grid", gap: 14 }}>
+              <dl className="admin-details">
+                <div>
+                  <dt>Base Monthly Salary</dt>
+                  <dd>{monthlySalary}</dd>
+                </div>
+                <div>
+                  <dt>Joining Date</dt>
+                  <dd>
+                    {clerk.joiningDate ? displayDate(clerk.joiningDate) : "—"}
+                  </dd>
+                </div>
+              </dl>
               {salaryRows.length ? (
-                <div style={{ display: "grid", gap: 8 }}>
-                  {salaryRows.map((row, idx) => (
-                    <div
-                      key={row.id || idx}
-                      style={{
-                        border: "1px solid var(--border)",
-                        borderRadius: 10,
-                        padding: 12,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: 8,
-                      }}
-                    >
-                      <div>
-                        <strong>{row.month || displayDate(row.date || row.createdAt)}</strong>
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          {row.notes || row.description || "Salary record"}
-                        </div>
-                      </div>
-                      <div className="actions">
-                        <strong>
-                          {row.netPaise != null
-                            ? formatINR(row.netPaise)
-                            : moneyFromRecord(row.netSalary ?? row.amount ?? row.paidAmount)}
-                        </strong>
-                        <StatusBadge status={row.status || "Paid"} />
-                      </div>
-                    </div>
-                  ))}
+                <div className="table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Month / Date</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {salaryRows.map((row, idx) => (
+                        <tr key={row.id || idx}>
+                          <td>
+                            {row.month ||
+                              displayDate(row.date || row.createdAt)}
+                          </td>
+                          <td>
+                            {row.notes || row.description || "Salary record"}
+                          </td>
+                          <td>
+                            <strong>
+                              {row.netPaise != null
+                                ? formatINR(row.netPaise)
+                                : moneyFromRecord(
+                                    row.netSalary ??
+                                      row.amount ??
+                                      row.paidAmount,
+                                  )}
+                            </strong>
+                          </td>
+                          <td>
+                            <StatusBadge status={row.status || "Paid"} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
-                <p className="muted" style={{ fontSize: 13 }}>
-                  No payroll entries recorded for this clerk yet.
+                <p className="muted" style={{ margin: 0 }}>
+                  No payroll records generated yet.
                 </p>
               )}
             </div>
@@ -527,40 +603,43 @@ export function ClerkOverviewModal({ db, clerk: initialClerk, onClose }) {
           <Panel title="Recent Administrative Activity">
             <div className="padded">
               {activityRows.length ? (
-                <div style={{ display: "grid", gap: 8 }}>
-                  {activityRows.map((log, idx) => (
-                    <div
-                      key={log.id || idx}
-                      style={{
-                        border: "1px solid var(--border)",
-                        borderRadius: 10,
-                        padding: 10,
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: 8,
-                      }}
-                    >
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <Activity size={14} className="muted" />
-                        <div>
-                          <strong style={{ fontSize: 13.5 }}>{log.action || log.title}</strong>
-                          <div className="muted" style={{ fontSize: 12 }}>
-                            {log.detail || log.description || "—"}
-                          </div>
-                        </div>
-                      </div>
-                      <small className="muted">
-                        {log.at || log.timestamp || log.date
-                          ? displayDate(log.at || log.timestamp || log.date)
-                          : "—"}
-                      </small>
-                    </div>
-                  ))}
+                <div className="table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Action</th>
+                        <th>Details</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activityRows.map((log, idx) => (
+                        <tr key={log.id || idx}>
+                          <td>
+                            <span
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 6,
+                              }}
+                            >
+                              <Activity size={14} className="muted" />
+                              <strong>{log.action || log.title}</strong>
+                            </span>
+                          </td>
+                          <td>{log.detail || log.description || "—"}</td>
+                          <td>
+                            {log.at || log.timestamp || log.date
+                              ? displayDate(log.at || log.timestamp || log.date)
+                              : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               ) : (
-                <p className="muted" style={{ fontSize: 13 }}>
+                <p className="muted" style={{ margin: 0 }}>
                   No recent activity recorded for this clerk.
                 </p>
               )}
