@@ -213,26 +213,35 @@ export function MobileNavigation({ onMore }) {
   );
 }
 
+const NOTIFS_CHANGED_EVENT = "mta-teacher-notifs-changed";
+
+function readClearedNotifIds(clearKey) {
+  try {
+    const raw = localStorage.getItem(clearKey);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
+}
+
 export function NotificationPanel({ onClose }) {
   const { db, run } = useTeacherPortal();
   const clearKey = `mta_teacher_cleared_notifs_${db?.teachers?.[0]?.id || "tch"}`;
-  const [clearedIds, setClearedIds] = useState(() => {
-    try {
-      const raw = localStorage.getItem(clearKey);
-      return new Set(raw ? JSON.parse(raw) : []);
-    } catch {
-      return new Set();
-    }
-  });
+  const [clearedIds, setClearedIds] = useState(() => readClearedNotifIds(clearKey));
   const visible = visibleNotifications(db).filter((n) => !clearedIds.has(n.id));
   function clearAll() {
     const next = new Set(clearedIds);
+    const hasUnread = visible.some((n) => !n.read);
     for (const n of visible) next.add(n.id);
     setClearedIds(next);
     try {
       localStorage.setItem(clearKey, JSON.stringify([...next]));
     } catch {
       // ignore storage errors
+    }
+    window.dispatchEvent(new Event(NOTIFS_CHANGED_EVENT));
+    if (hasUnread) {
+      run(notificationService.read(), "All notifications cleared");
     }
   }
   return (
@@ -404,8 +413,22 @@ function Header({ open }) {
   const { db, photo } = useTeacherPortal(),
     loc = useLocation(),
     [menu, setMenu] = useState(false);
+  const clearKey = `mta_teacher_cleared_notifs_${db?.teachers?.[0]?.id || "tch"}`;
+  const [clearedIds, setClearedIds] = useState(() => readClearedNotifIds(clearKey));
+  useEffect(() => {
+    const sync = () => setClearedIds(readClearedNotifIds(clearKey));
+    sync();
+    window.addEventListener(NOTIFS_CHANGED_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(NOTIFS_CHANGED_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [clearKey]);
   const active = findActiveNav(loc.pathname),
-    unread = visibleNotifications(db).filter((n) => !n.read).length;
+    unread = visibleNotifications(db).filter(
+      (n) => !n.read && !clearedIds.has(n.id),
+    ).length;
   useEffect(() => {
     if (!menu) return;
     function dismiss(e) {
