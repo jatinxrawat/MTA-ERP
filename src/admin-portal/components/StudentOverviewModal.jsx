@@ -10,7 +10,9 @@ import {
   FileText,
   IdCard,
   IndianRupee,
+  MessageSquare,
   Pencil,
+  Phone,
   Save,
   UserRound,
   X,
@@ -28,6 +30,7 @@ import { recordExport } from "../../shared/services/adminService.js";
 import { audit, transaction } from "../../shared/database/database.js";
 import { requireAdmin } from "../../shared/services/authService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
+import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import {
   generateOfficialSingleIdCardPdf,
   generateOfficialCharacterCertificatePdf,
@@ -636,7 +639,30 @@ export function StudentOverviewModal({ db, student: initialStudent, readOnly = f
               {!editingInfo ? (
                 <dl className="admin-details padded">
                   <div><dt>Full Name <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.name || "—"}</dd></div>
-                  <div><dt>Father's Mobile Number (Student ID) <span style={{ color: "#dc2626" }}>*</span></dt><dd>{student.studentId || student.phone || "—"}</dd></div>
+                  <div>
+                    <dt>Father's Mobile Number <span style={{ color: "#dc2626" }}>*</span></dt>
+                    <dd style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                      <span>{student.phone || student.studentId || "—"}</span>
+                      {(() => {
+                        const p = normalizeParentPhone(student.phone || "");
+                        if (!p.telUrl && !p.whatsappUrl) return null;
+                        return (
+                          <span style={{ display: "inline-flex", gap: 6 }}>
+                            {p.telUrl && (
+                              <a href={p.telUrl} className="btn" style={{ padding: "2px 8px", minHeight: 26, fontSize: 12 }}>
+                                <Phone size={12} /> Call
+                              </a>
+                            )}
+                            {p.whatsappUrl && (
+                              <a href={p.whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn" style={{ padding: "2px 8px", minHeight: 26, fontSize: 12 }}>
+                                <MessageSquare size={12} /> WhatsApp
+                              </a>
+                            )}
+                          </span>
+                        );
+                      })()}
+                    </dd>
+                  </div>
                   <div><dt>Mother's Mobile Number</dt><dd>{student.motherPhone || "—"}</dd></div>
                   <div><dt>Student Mobile Number</dt><dd>{student.studentPhone || "—"}</dd></div>
                   <div><dt>Emergency / Additional Number</dt><dd>{student.emergencyPhone || "—"}</dd></div>

@@ -9,6 +9,8 @@ import {
   FileUp,
   GraduationCap,
   IndianRupee,
+  MessageSquare,
+  Phone,
   Plus,
   UserPlus,
 } from "lucide-react";
@@ -52,6 +54,7 @@ import { saveStudentDocument, verifyStudentDocument } from "../../shared/service
 import { uploadFile } from "../../shared/services/fileService.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
+import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel, sessionLabel } from "../hooks/useClerkWorkspace.js";
@@ -1119,28 +1122,49 @@ export function StudentProfilePage({ workspace }) {
           }
         >
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {guardians.map((g) => (
-              <div
-                key={g.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 12,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <strong>{g.guardianName}</strong> ({g.relationship})
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    {g.phone || "No phone"} · {g.email || "No email"}
+            {guardians.map((g) => {
+              const phoneInfo = normalizeParentPhone(g.phone || student.phone || "");
+              return (
+                <div
+                  key={g.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    padding: 12,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 10,
+                  }}
+                >
+                  <div>
+                    <strong>{g.guardianName}</strong> ({g.relationship})
+                    <div className="muted" style={{ fontSize: 13 }}>
+                      {g.phone || "No phone"} · {g.email || "No email"}
+                    </div>
+                  </div>
+                  <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
+                    {g.isPrimary && <StatusBadge status="Primary" />}
+                    {!isPreview && phoneInfo.telUrl && (
+                      <a href={phoneInfo.telUrl} className="btn">
+                        <Phone size={14} /> Call
+                      </a>
+                    )}
+                    {!isPreview && phoneInfo.whatsappUrl && (
+                      <a
+                        href={phoneInfo.whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn"
+                      >
+                        <MessageSquare size={14} /> WhatsApp
+                      </a>
+                    )}
                   </div>
                 </div>
-                {g.isPrimary && <StatusBadge status="Active" />}
-              </div>
-            ))}
+              );
+            })}
             {!guardians.length && (
               <p className="muted">No guardian contact record stored yet.</p>
             )}
