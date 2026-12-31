@@ -193,13 +193,21 @@ export function ClerkLayout({ workspace, children }) {
         }
       }
     }
-    for (const n of (db.notices || []).slice(0, 10)) {
+    const recentNotices = [...(db.notices || [])]
+      .filter((n) => n.status !== "Archived")
+      .sort((a, b) =>
+        String(b.createdAt || b.publishedDate || b.date || "").localeCompare(
+          String(a.createdAt || a.publishedDate || a.date || ""),
+        ),
+      );
+    for (const n of recentNotices.slice(0, 15)) {
+      const nDate = n.publishedDate || n.date || "";
       items.push({
         id: `n-${n.id}`,
         category: "Notices",
-        date: n.date || "",
+        date: nDate,
         title: n.title,
-        detail: `${n.date || ""} · ${n.category || "Notice"}`,
+        detail: `${nDate}${nDate ? " · " : ""}${n.category || "Notice"}`,
         to: "/clerk/notices",
       });
     }

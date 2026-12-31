@@ -318,7 +318,15 @@ export default function ClerkDashboard({ workspace }) {
           action={<Link className="text-btn" to="/clerk/notices">View all</Link>}
         >
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {(db.notices || []).slice(0, 4).map((n) => (
+            {[...(db.notices || [])]
+              .filter((n) => n.status !== "Archived")
+              .sort((a, b) =>
+                String(b.createdAt || b.publishedDate || b.date || "").localeCompare(
+                  String(a.createdAt || a.publishedDate || a.date || ""),
+                ),
+              )
+              .slice(0, 5)
+              .map((n) => (
               <div
                 key={n.id}
                 style={{

@@ -1190,11 +1190,14 @@ function saveAcademic(db, type, input, existing) {
   }
   if (type === "notices") {
     r.publishedDate ||= today();
-    r.publishedBy = "Super Admin";
+    r.date ||= r.publishedDate;
+    r.createdAt ||= stamp();
+    r.publishedBy = r.publishedBy || "Super Admin";
     r.shortDescription = r.content?.slice(0, 150);
     r.attachments ||= [];
     r.readBy ||= [];
-    r.audience = r.targetRole || "All";
+    r.targetRole = r.targetRole || "All";
+    r.audience = r.targetRole;
     r.status ||= "Published";
   }
   if (type === "academicEvents") {

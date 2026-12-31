@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { CHANGE_EVENT, STORE_KEY } from "../../shared/database/database.js";
+import {
+  CHANGE_EVENT,
+  STORE_KEY,
+  hydrateDatabaseFromFirestore,
+} from "../../shared/database/database.js";
+import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import { AUTH_EVENT } from "../../shared/services/authService.js";
 import { readClerkWorkspace } from "../../shared/services/clerkOperationsService.js";
 import { hasClerkPermission } from "../../shared/utils/clerkPermissions.js";
@@ -12,6 +17,11 @@ export function useClerkWorkspace() {
 
   useEffect(() => {
     const refresh = () => setTick((n) => n + 1);
+    if (isFirebaseConfigured()) {
+      hydrateDatabaseFromFirestore()
+        .then(refresh)
+        .catch(() => {});
+    }
     const onStorage = (e) => {
       if (!e.key || e.key === STORE_KEY) refresh();
     };
