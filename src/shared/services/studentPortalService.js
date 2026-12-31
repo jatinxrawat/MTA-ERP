@@ -259,26 +259,8 @@ function buildStudentNotifications(db, ctx) {
     }
   }
 
-  const sortedNotices = [...notices].sort((a, b) =>
-    String(b.createdAt || b.publishedDate || b.date || "").localeCompare(
-      String(a.createdAt || a.publishedDate || a.date || ""),
-    ),
-  );
-  for (const n of sortedNotices.slice(0, 5)) {
-    const id = `sn-ntc-${n.id}-${studentId}`;
-    if (!items.has(id)) {
-      items.set(id, {
-        id,
-        studentId,
-        category: "Notices",
-        title: n.title,
-        body: n.body || "",
-        link: `/student/notices`,
-        date: n.date || refDate,
-        read: readSet.has(id),
-      });
-    }
-  }
+  // Notices live exclusively in the Notices section — keep Notifications / Recent Alerts
+  // strictly for automated system alerts (fees, assignments, exams, results, certificates).
 
   return [...items.values()].sort((a, b) =>
     String(b.date || "").localeCompare(String(a.date || "")),

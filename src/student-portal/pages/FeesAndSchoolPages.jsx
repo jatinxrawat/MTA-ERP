@@ -805,41 +805,72 @@ export function StudentDocumentsPage({ workspace }) {
 }
 
 export function NotificationsPage({ workspace }) {
-  const { notifications, isPreview } = workspace;
+  const { notifications, student, isPreview } = workspace;
   const { notify } = useToast();
   const [filter, setFilter] = useState("All");
-  const categories = ["All", "Unread", "Assignments", "Results", "Examinations", "Fees", "Documents", "Notices"];
+  const clearKey = `mta_student_cleared_notifs_${student?.id || "stu"}`;
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(clearKey);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const categories = ["All", "Unread", "Assignments", "Results", "Examinations", "Fees", "Documents"];
+
+  const visibleNotifs = useMemo(
+    () => notifications.filter((n) => !clearedIds.has(n.id)),
+    [notifications, clearedIds],
+  );
 
   const items = useMemo(
     () =>
-      notifications.filter((n) => {
+      visibleNotifs.filter((n) => {
         if (filter === "All") return true;
         if (filter === "Unread") return !n.read;
         return n.category === filter;
       }),
-    [notifications, filter],
+    [visibleNotifs, filter],
   );
+
+  function clearAllNotifications() {
+    const next = new Set(clearedIds);
+    for (const n of visibleNotifs) next.add(n.id);
+    setClearedIds(next);
+    try {
+      localStorage.setItem(clearKey, JSON.stringify([...next]));
+    } catch {
+      // ignore storage errors
+    }
+    notify("Notifications cleared");
+  }
 
   return (
     <>
       <PageHeader
         title="Notifications"
-        subtitle={`${notifications.filter((n) => !n.read).length} unread alert(s)`}
+        subtitle={`${visibleNotifs.filter((n) => !n.read).length} unread alert(s)`}
         action={
           <div className="actions" style={{ flexWrap: "wrap" }}>
             <Link to="/student/notices" className="btn">
               <Bell size={15} /> View Notices
             </Link>
-            {!isPreview && (
-              <Button
-                icon={CheckCheck}
-                onClick={async () => {
-                  await markAllStudentNotificationsRead(notifications.map((n) => n.id));
-                  notify("All notifications marked as read");
-                }}
-              >
-                Mark all read
-              </Button>
+            {!isPreview && visibleNotifs.length > 0 && (
+              <>
+                <Button
+                  icon={CheckCheck}
+                  onClick={async () => {
+                    await markAllStudentNotificationsRead(visibleNotifs.map((n) => n.id));
+                    notify("All notifications marked as read");
+                  }}
+                >
+                  Mark all read
+                </Button>
+                <Button onClick={clearAllNotifications}>
+                  Clear all
+                </Button>
+              </>
             )}
           </div>
         }

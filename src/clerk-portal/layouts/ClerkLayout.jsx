@@ -193,24 +193,8 @@ export function ClerkLayout({ workspace, children }) {
         }
       }
     }
-    const recentNotices = [...(db.notices || [])]
-      .filter((n) => n.status !== "Archived")
-      .sort((a, b) =>
-        String(b.createdAt || b.publishedDate || b.date || "").localeCompare(
-          String(a.createdAt || a.publishedDate || a.date || ""),
-        ),
-      );
-    for (const n of recentNotices.slice(0, 15)) {
-      const nDate = n.publishedDate || n.date || "";
-      items.push({
-        id: `n-${n.id}`,
-        category: "Notices",
-        date: nDate,
-        title: n.title,
-        detail: `${nDate}${nDate ? " · " : ""}${n.category || "Notice"}`,
-        to: "/clerk/notices",
-      });
-    }
+    // Notices stay exclusively inside the Notices page — keep the Notifications drawer
+    // focused on actionable system alerts (enquiries, leave requests, approval updates).
     return items.map((item) => ({ ...item, read: readIds.has(item.id) }));
   }, [db, readIds]);
 
@@ -643,7 +627,7 @@ export function ClerkLayout({ workspace, children }) {
             />
 
             <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
-              {["All", "Unread", "Enquiries", "Leave", "Approvals", "Notices"].map(
+              {["All", "Unread", "Enquiries", "Leave", "Approvals"].map(
                 (cat) => (
                   <Button
                     key={cat}
