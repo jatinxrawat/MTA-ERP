@@ -215,14 +215,33 @@ export function MobileNavigation({ onMore }) {
 
 export function NotificationPanel({ onClose }) {
   const { db, run } = useTeacherPortal();
-  const visible = visibleNotifications(db);
+  const clearKey = `mta_teacher_cleared_notifs_${db?.teachers?.[0]?.id || "tch"}`;
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(clearKey);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const visible = visibleNotifications(db).filter((n) => !clearedIds.has(n.id));
+  function clearAll() {
+    const next = new Set(clearedIds);
+    for (const n of visible) next.add(n.id);
+    setClearedIds(next);
+    try {
+      localStorage.setItem(clearKey, JSON.stringify([...next]));
+    } catch {
+      // ignore storage errors
+    }
+  }
   return (
     <Drawer title="Notifications" onClose={onClose}>
-      <div className="actions between">
+      <div className="actions between" style={{ flexWrap: "wrap", gap: 8 }}>
         <span className="muted">
           {visible.filter((n) => !n.read).length} unread
         </span>
-        <div className="actions">
+        <div className="actions" style={{ flexWrap: "wrap", gap: 6 }}>
           <Link
             className="text-btn"
             to="/teacher/notifications"
@@ -238,6 +257,9 @@ export function NotificationPanel({ onClose }) {
             }
           >
             Mark all read
+          </Button>
+          <Button disabled={!visible.length} onClick={clearAll}>
+            Clear all
           </Button>
         </div>
       </div>

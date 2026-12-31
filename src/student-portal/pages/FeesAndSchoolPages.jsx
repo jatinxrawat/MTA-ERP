@@ -297,16 +297,47 @@ export function StudentFeesPage({ workspace, initialTab = "Overview" }) {
 }
 
 export function StudentNoticesPage({ workspace }) {
-  const { notices = [] } = workspace;
+  const { notices = [], student } = workspace;
+  const { notify } = useToast();
   const [category, setCategory] = useState("");
-  const categories = [...new Set(notices.map((n) => n.category).filter(Boolean))];
-  const filtered = notices.filter((n) => !category || n.category === category);
+  const clearKey = `mta_student_cleared_notices_${student?.id || "stu"}`;
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(clearKey);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const visibleNotices = useMemo(
+    () => notices.filter((n) => !clearedIds.has(n.id)),
+    [notices, clearedIds],
+  );
+  const categories = [...new Set(visibleNotices.map((n) => n.category).filter(Boolean))];
+  const filtered = visibleNotices.filter((n) => !category || n.category === category);
+
+  function clearAllNotices() {
+    const next = new Set(clearedIds);
+    for (const n of visibleNotices) next.add(n.id);
+    setClearedIds(next);
+    try {
+      localStorage.setItem(clearKey, JSON.stringify([...next]));
+    } catch {
+      // ignore storage errors
+    }
+    notify("Notices cleared from your Student Portal");
+  }
 
   return (
     <>
       <PageHeader
         title="Notices"
         subtitle="Official circulars and announcements from Admin, Clerk, and Teachers."
+        action={
+          visibleNotices.length > 0 && (
+            <Button onClick={clearAllNotices}>Clear all</Button>
+          )
+        }
       />
       <Panel title="School Notices & Announcements">
         <div className="padded" style={{ display: "grid", gap: 12 }}>

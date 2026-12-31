@@ -47,6 +47,7 @@ export function ClerkLayout({ workspace, children }) {
   const [notifFilter, setNotifFilter] = useState("All");
   const [notifQuery, setNotifQuery] = useState("");
   const readStorageKey = `mta_clerk_read_notifs_${session?.userId || "clerk"}`;
+  const clearStorageKey = `mta_clerk_cleared_notifs_${session?.userId || "clerk"}`;
   const [readIds, setReadIds] = useState(() => {
     try {
       const raw = localStorage.getItem(readStorageKey);
@@ -55,9 +56,28 @@ export function ClerkLayout({ workspace, children }) {
       return new Set();
     }
   });
+  const [clearedIds, setClearedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem(clearStorageKey);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [profileOpen, setProfileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [query, setQuery] = useState("");
+
+  function clearAllNotifs() {
+    const next = new Set(clearedIds);
+    for (const n of notifications) next.add(n.id);
+    setClearedIds(next);
+    try {
+      localStorage.setItem(clearStorageKey, JSON.stringify([...next]));
+    } catch {
+      // ignore storage errors
+    }
+  }
 
   function markNotifRead(ids) {
     setReadIds((prev) => {
@@ -195,8 +215,10 @@ export function ClerkLayout({ workspace, children }) {
     }
     // Notices stay exclusively inside the Notices page — keep the Notifications drawer
     // focused on actionable system alerts (enquiries, leave requests, approval updates).
-    return items.map((item) => ({ ...item, read: readIds.has(item.id) }));
-  }, [db, readIds]);
+    return items
+      .filter((item) => !clearedIds.has(item.id))
+      .map((item) => ({ ...item, read: readIds.has(item.id) }));
+  }, [db, readIds, clearedIds]);
 
   const unreadNotifCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -616,6 +638,12 @@ export function ClerkLayout({ workspace, children }) {
                   onClick={() => markNotifRead(notifications.map((n) => n.id))}
                 >
                   Mark all read
+                </Button>
+                <Button
+                  disabled={notifications.length === 0}
+                  onClick={clearAllNotifs}
+                >
+                  Clear all
                 </Button>
               </div>
             </div>

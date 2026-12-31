@@ -228,6 +228,15 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     [credentials, setCredentials] = useState(null),
     [report, setReport] = useState("students");
   const basePrefix = loc.pathname.startsWith("/clerk") ? "/clerk/" : "/admin/",
+    clearNoticesKey = `mta_cleared_notices_${basePrefix}`,
+    [clearedNoticeIds, setClearedNoticeIds] = useState(() => {
+      try {
+        const raw = localStorage.getItem(clearNoticesKey);
+        return new Set(raw ? JSON.parse(raw) : []);
+      } catch {
+        return new Set();
+      }
+    }),
     path = basePrefix + page,
     type = page === "reports" ? report : collections[page] || "approvals",
     cols = columns[type] || defaultCols,
@@ -284,8 +293,8 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         ].includes(type) ||
         !(r.sessionId || r.academicSessionId) ||
         (r.sessionId || r.academicSessionId) === sessionId,
-    );
-  }, [db, type, isQueue, page, sessionId]);
+    ).filter((r) => !(page === "notices" && clearedNoticeIds.has(r.id)));
+  }, [db, type, isQueue, page, sessionId, clearedNoticeIds]);
   const statuses = [
       ...new Set(records.map((r) => r.status || r.state).filter(Boolean)),
     ],
@@ -581,9 +590,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           {page === "teacher-allocation" && (
             <Button onClick={() => setDialog("batch")}>Bulk assign</Button>
           )}
-          {page === "notices" &&
-            basePrefix === "/admin/" &&
-            (db.notices || []).length > 0 && (
+          {page === "notices" && records.length > 0 && (
               <Button
                 icon={Trash2}
                 onClick={() => setDialog("clearNotices")}
@@ -931,41 +938,28 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       )}
       {dialog === "clearNotices" && (
         <ConfirmDialog
-          title="Clear all notices"
-          label="Yes, clear all"
+          title="Clear notices"
+          label="Yes, clear"
           onClose={() => setDialog("")}
-          onConfirm={async () => {
+          onConfirm={() => {
+            const next = new Set(clearedNoticeIds);
+            for (const r of records) next.add(r.id);
+            setClearedNoticeIds(next);
             try {
-              const count = await transaction((draft) => {
-                const actor = sessionFor(draft);
-                if (!actor || (actor.actingRole || actor.role) !== "admin") {
-                  throw Error("Only Admin can clear all notices.");
-                }
-                const n = (draft.notices || []).length;
-                draft.notices = [];
-                audit(
-                  draft,
-                  actor,
-                  "Clear all notices",
-                  "notices",
-                  "all",
-                  { count: n },
-                  { count: 0 },
-                  `${n} notice(s) removed`,
-                );
-                return n;
-              });
-              notify(`Cleared ${count} notice(s)`);
-              setDialog("");
-            } catch (err) {
-              notify(err?.message || "Could not clear notices.", true);
+              localStorage.setItem(clearNoticesKey, JSON.stringify([...next]));
+            } catch {
+              // ignore storage errors
             }
+            notify(`Cleared ${records.length} notice(s) from this portal`);
+            setDialog("");
           }}
         >
           <p>
-            Are you sure you want to permanently clear all{" "}
-            <strong>{(db.notices || []).length}</strong> notice(s)? This will
-            remove them across Admin, Clerk, Teacher, and Student portals.
+            Clear all <strong>{records.length}</strong> notice(s) from{" "}
+            <strong>
+              {basePrefix === "/clerk/" ? "Clerk Portal" : "Admin Portal"}
+            </strong>{" "}
+            only? Other portals will not be affected.
           </p>
         </ConfirmDialog>
       )}
