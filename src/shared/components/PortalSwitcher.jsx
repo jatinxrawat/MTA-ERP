@@ -13,8 +13,11 @@ const portalIcons = {
 
 export function PortalSwitcher() {
   const {session}=useAuth();
-  const current = useMatch("/:portal/*").params.portal;
-  const Icon = portalIcons[current];
+  const match = useMatch("/:portal/*");
+  const current = match?.params?.portal && portalIcons[match.params.portal]
+    ? match.params.portal
+    : ROLES.TEACHER;
+  const Icon = portalIcons[current] || GraduationCap;
   const [open, setOpen] = useState(false);
   const wrapper = useRef(null);
   const trigger = useRef(null);

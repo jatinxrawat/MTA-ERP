@@ -9,6 +9,7 @@ import {
   useParams,
 } from "react-router-dom";
 import { useAuth } from "@/shared/context/AuthContext.jsx";
+import ErrorBoundary from "@/shared/components/ErrorBoundary.jsx";
 import {
   Brand,
   Panel,
@@ -16,12 +17,36 @@ import {
   ThemeToggle,
 } from "@/shared/components/ui/index.jsx";
 
-const TeacherPortal = lazy(() => import("@/teacher-portal/TeacherPortal.jsx"));
-const StudentPortal = lazy(() => import("@/student-portal/StudentPortal.jsx"));
-const AdminPortal = lazy(() => import("@/admin-portal/AdminPortal.jsx"));
-const ClerkPortal = lazy(() => import("@/clerk-portal/ClerkPortal.jsx"));
-const GoogleAccountSetupPage = lazy(() => import("@/shared/components/auth/GoogleAccountSetupPage.jsx"));
-const GoogleForgotPasswordPage = lazy(() => import("@/shared/components/auth/GoogleForgotPasswordPage.jsx"));
+function lazyWithRetry(importer) {
+  return lazy(() =>
+    importer().catch((err) => {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          importer().then(resolve).catch((retryErr) => {
+            try {
+              const key = "mta_chunk_reload_once";
+              if (!sessionStorage.getItem(key)) {
+                sessionStorage.setItem(key, "1");
+                window.location.reload();
+                return;
+              }
+            } catch {
+              // ignore storage errors
+            }
+            reject(retryErr || err);
+          });
+        }, 400);
+      });
+    }),
+  );
+}
+
+const TeacherPortal = lazyWithRetry(() => import("@/teacher-portal/TeacherPortal.jsx"));
+const StudentPortal = lazyWithRetry(() => import("@/student-portal/StudentPortal.jsx"));
+const AdminPortal = lazyWithRetry(() => import("@/admin-portal/AdminPortal.jsx"));
+const ClerkPortal = lazyWithRetry(() => import("@/clerk-portal/ClerkPortal.jsx"));
+const GoogleAccountSetupPage = lazyWithRetry(() => import("@/shared/components/auth/GoogleAccountSetupPage.jsx"));
+const GoogleForgotPasswordPage = lazyWithRetry(() => import("@/shared/components/auth/GoogleForgotPasswordPage.jsx"));
 
 function RootRedirect() {
   const { session } = useAuth();
@@ -75,10 +100,12 @@ function ScrollLockReset() {
 }
 
 export default function AppRoutes() {
+  const { pathname } = useLocation();
   return (
-    <Suspense fallback={<Skeleton />}>
-      <ScrollLockReset />
-      <Routes>
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<Skeleton />}>
+        <ScrollLockReset />
+        <Routes>
         <Route path="/" element={<RootRedirect />} />
         <Route path="/google-setup" element={<GoogleAccountSetupPage />} />
         <Route path="/forgot-password" element={<GoogleForgotPasswordPage />} />
@@ -150,6 +177,7 @@ export default function AppRoutes() {
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -40,6 +40,16 @@ export class ErrorBoundary extends Component {
     }
   }
 
+  componentDidUpdate(prevProps) {
+    if (
+      this.state.hasError &&
+      this.props.resetKey !== undefined &&
+      this.props.resetKey !== prevProps.resetKey
+    ) {
+      this.setState({ hasError: false, error: null, isChunkError: false });
+    }
+  }
+
   handleReload = () => {
     try {
       sessionStorage.removeItem("mta_chunk_reload_once");
