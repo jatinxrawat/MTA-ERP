@@ -33,8 +33,8 @@ import {
   generateCertificatePdf,
   generateFeeReceiptPdf,
   generateFeeStatementPdf,
-  generateIdCardsPdf,
 } from "../../shared/utils/clerkPdfExport.js";
+import { generateOfficialSingleIdCardPdf } from "../../shared/utils/academyDocumentsPdf.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useTheme } from "../../shared/context/ThemeContext.jsx";
@@ -463,11 +463,13 @@ export function DigitalIdCardPage({ workspace }) {
               kind="primary"
               icon={Download}
               onClick={async () => {
-                await generateIdCardsPdf({
+                const classLabelText = [studentClass?.name, studentSection?.name]
+                  .filter(Boolean)
+                  .join(" - ");
+                await generateOfficialSingleIdCardPdf({
                   db: { settings, classes, sections },
-                  entities: [student],
-                  kind: "Student",
-                  sessionName: activeSession?.name || "",
+                  student,
+                  classLabelText,
                 });
                 notify("Student ID card PDF downloaded");
               }}
