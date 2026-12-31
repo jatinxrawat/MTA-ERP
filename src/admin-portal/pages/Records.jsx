@@ -62,6 +62,7 @@ import { StudentOverviewModal } from "../components/StudentOverviewModal.jsx";
 import { TeacherOverviewModal } from "../components/TeacherOverviewModal.jsx";
 import { AutoPayrollPanel } from "../components/AutoPayrollPanel.jsx";
 import { BulkStudentProvisioningModal } from "../../shared/components/BulkStudentProvisioningModal.jsx";
+import BulkClassPromoteModal from "../../shared/components/BulkClassPromoteModal.jsx";
 import { deriveStudentAccountState } from "../../shared/services/studentAccountService.js";
 
 const reportTypes = {
@@ -544,6 +545,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           </Button>
           {page === "students" && (
             <>
+              <Button onClick={() => setDialog("bulkPromote")}>
+                Promote / Move Class
+              </Button>
               <Button onClick={() => setDialog("import")}>Import CSV</Button>
               <Button onClick={() => setDialog("bulkProvision")}>
                 Provision Accounts
@@ -857,6 +861,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       {dialog === "import" && <StudentImport db={db} onClose={close} />}
       {dialog === "bulkProvision" && (
         <BulkStudentProvisioningModal db={db} onClose={close} />
+      )}
+      {dialog === "bulkPromote" && (
+        <BulkClassPromoteModal db={db} onClose={close} />
       )}
       {credentials && (
         <Credentials

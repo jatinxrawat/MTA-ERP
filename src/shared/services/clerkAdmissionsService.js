@@ -1,6 +1,6 @@
 import { callBackend, isFirebaseConfigured } from "../../config/firebase/index.js";
 import { audit, readDatabase, transaction, uid } from "../database/database.js";
-import { requireClerk, verifier, provisionFirebaseAuthUser } from "./authService.js";
+import { requireClerk, sessionFor, verifier, provisionFirebaseAuthUser } from "./authService.js";
 import { readEnv } from "../utils/env.js";
 import {
   generateDefaultStudentId,
@@ -539,6 +539,213 @@ export async function transferStudentViaClerk(studentId, { toClassId, roll, reas
 
     audit(db, actor, "Transferred student", "students", stu.id, before, stu, reason.trim());
     return stu;
+  });
+}
+
+const CLASS_LADDER = [
+  "pre-nursery",
+  "nursery",
+  "lkg",
+  "ukg",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+];
+
+function extractClassRank(className = "") {
+  const s = String(className || "").toLowerCase().trim();
+  if (/pre[\s-]*nursery/.test(s)) return 0;
+  if (/nursery/.test(s)) return 1;
+  if (/lkg|lower\s*kg/.test(s)) return 2;
+  if (/ukg|upper\s*kg/.test(s)) return 3;
+  const numMatch = s.match(/\b(1[0-2]|[1-9])(?:st|nd|rd|th)?\b/);
+  if (numMatch) {
+    const idx = CLASS_LADDER.indexOf(numMatch[1]);
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+export function previewSessionAutoPromotion(db, sourceSessionId = "") {
+  const activeClasses = (db?.classes || []).filter((c) => c.status !== "Archived");
+  const getSec = (cls) =>
+    String((db?.sections || []).find((s) => s.id === cls?.sectionId)?.name || "")
+      .trim()
+      .toLowerCase();
+
+  return activeClasses.map((fromCls) => {
+    const rank = extractClassRank(fromCls.name);
+    const nextRank = rank >= 0 ? rank + 1 : -1;
+    const fromSec = getSec(fromCls);
+    const candidates =
+      nextRank >= 0 && nextRank < CLASS_LADDER.length
+        ? activeClasses.filter(
+            (c) => c.id !== fromCls.id && extractClassRank(c.name) === nextRank,
+          )
+        : [];
+    const toCls =
+      candidates.find((c) => getSec(c) === fromSec) || candidates[0] || null;
+    const students = (db?.students || []).filter(
+      (s) =>
+        s.status === "Active" &&
+        s.classId === fromCls.id &&
+        (!sourceSessionId || !s.sessionId || s.sessionId === sourceSessionId),
+    );
+    return {
+      fromClass: fromCls,
+      toClass: toCls,
+      isGraduating: rank === CLASS_LADDER.length - 1,
+      studentCount: students.length,
+      studentIds: students.map((s) => s.id),
+    };
+  });
+}
+
+export async function autoPromoteSessionStudents({
+  sourceSessionId = "",
+  targetSessionId = "",
+  reason = "Automatic end-of-session promotion",
+} = {}) {
+  return transaction((db) => {
+    const actor = sessionFor(db);
+    check(
+      actor && ["admin", "clerk"].includes(actor.role),
+      "Sign in as Admin or Clerk to run session promotion.",
+    );
+    const mappings = previewSessionAutoPromotion(db, sourceSessionId);
+    const nextSession = targetSessionId || db.sessionId;
+    let promotedCount = 0;
+    let graduatedCount = 0;
+
+    for (const row of mappings) {
+      if (!row.studentIds.length) continue;
+      if (row.toClass) {
+        const cls = row.toClass;
+        for (const sid of row.studentIds) {
+          const stu = db.students.find((s) => s.id === sid && s.status === "Active");
+          if (!stu) continue;
+          const before = structuredClone(stu);
+          const oldEnrol = (db.studentEnrollments || []).find(
+            (e) => e.studentId === sid && e.classId === stu.classId && e.status === "Active",
+          );
+          if (oldEnrol) oldEnrol.status = "Promoted";
+          const peers = db.students.filter(
+            (s) => s.id !== stu.id && s.classId === cls.id && s.status !== "Archived",
+          );
+          const nextRoll = peers.reduce((m, s) => Math.max(m, Number(s.roll) || 0), 0) + 1;
+          stu.classId = cls.id;
+          stu.sessionId = nextSession || cls.sessionId || stu.sessionId;
+          stu.roll = nextRoll;
+          db.studentEnrollments ??= [];
+          db.studentEnrollments.unshift({
+            id: `enrol-${stu.id}-${uid().slice(0, 6)}`,
+            studentId: stu.id,
+            classId: cls.id,
+            sessionId: stu.sessionId,
+            roll: nextRoll,
+            status: "Active",
+            recordedAt: today(),
+          });
+          audit(db, actor, "Auto-promoted student (session end)", "students", stu.id, before, stu, reason);
+          promotedCount++;
+        }
+      } else if (row.isGraduating) {
+        for (const sid of row.studentIds) {
+          const stu = db.students.find((s) => s.id === sid && s.status === "Active");
+          if (!stu) continue;
+          const before = structuredClone(stu);
+          stu.status = "Left School";
+          stu.leftDate = today();
+          stu.leftReason = "Graduated (Class 12 session completed)";
+          audit(db, actor, "Graduated Class 12 student", "students", stu.id, before, stu, reason);
+          graduatedCount++;
+        }
+      }
+    }
+
+    if (sourceSessionId) {
+      const srcSession = (db.academicSessions || []).find((s) => s.id === sourceSessionId);
+      if (srcSession) srcSession.autoPromotedAt = new Date().toISOString();
+    }
+
+    check(
+      promotedCount > 0 || graduatedCount > 0,
+      "No active students matched a next class for auto-promotion.",
+    );
+    return { promotedCount, graduatedCount };
+  });
+}
+
+export async function promoteOrMoveStudents(
+  studentIds,
+  { targetClassId, targetSessionId, reason },
+) {
+  return transaction((db) => {
+    const actor = sessionFor(db);
+    check(
+      actor && ["admin", "clerk"].includes(actor.role),
+      "Sign in as Admin or Clerk to promote or move students.",
+    );
+    check(
+      Array.isArray(studentIds) && studentIds.length > 0,
+      "Select at least one student.",
+    );
+    const cls = db.classes.find(
+      (c) => c.id === targetClassId && c.status !== "Archived",
+    );
+    check(cls, "Select a valid target class.");
+    const note = String(reason || "Class promotion / reassignment").trim();
+
+    const moved = [];
+    for (const sid of studentIds) {
+      const stu = db.students.find((s) => s.id === sid && s.status === "Active");
+      if (!stu || stu.classId === cls.id) continue;
+      const before = structuredClone(stu);
+      const oldEnrol = (db.studentEnrollments || []).find(
+        (e) =>
+          e.studentId === sid &&
+          e.classId === stu.classId &&
+          e.status === "Active",
+      );
+      if (oldEnrol) oldEnrol.status = "Promoted";
+
+      const nextSession = targetSessionId || cls.sessionId || db.sessionId;
+      const peers = db.students.filter(
+        (s) =>
+          s.id !== stu.id &&
+          s.classId === cls.id &&
+          s.status !== "Archived",
+      );
+      const nextRoll =
+        peers.reduce((m, s) => Math.max(m, Number(s.roll) || 0), 0) + 1;
+      stu.classId = cls.id;
+      stu.sessionId = nextSession;
+      stu.roll = nextRoll;
+
+      db.studentEnrollments ??= [];
+      db.studentEnrollments.unshift({
+        id: `enrol-${stu.id}-${uid().slice(0, 6)}`,
+        studentId: stu.id,
+        classId: cls.id,
+        sessionId: nextSession,
+        roll: nextRoll,
+        status: "Active",
+        recordedAt: today(),
+      });
+      audit(db, actor, "Promoted / moved student class", "students", stu.id, before, stu, note);
+      moved.push(stu.id);
+    }
+    check(moved.length > 0, "No eligible students were moved.");
+    return moved;
   });
 }
 

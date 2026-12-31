@@ -30,6 +30,7 @@ import {
 } from "../../shared/components/ui/index.jsx";
 import { StudentPhotoManager } from "../../shared/components/StudentPhotoManager.jsx";
 import { StudentCredentialsSuccessModal } from "../../shared/components/StudentCredentialsSuccessModal.jsx";
+import BulkClassPromoteModal from "../../shared/components/BulkClassPromoteModal.jsx";
 import { StudentAccountManagementPanel } from "../../shared/components/StudentAccountManagementPanel.jsx";
 import { deriveStudentAccountState } from "../../shared/services/studentAccountService.js";
 import {
@@ -223,6 +224,9 @@ export function StudentDirectoryPage({ workspace }) {
             )}
             {can("students.create") && !isPreview && (
               <>
+                <Button icon={GraduationCap} onClick={() => setPromoteOpen(true)}>
+                  Promote / Move Class
+                </Button>
                 <Button icon={FileUp} onClick={() => setImportOpen(true)}>
                   Import CSV
                 </Button>
@@ -483,41 +487,14 @@ export function StudentDirectoryPage({ workspace }) {
       </Panel>
 
       {promoteOpen && (
-        <Modal title="Promote Selected Students" onClose={() => setPromoteOpen(false)}>
-          <form onSubmit={handlePromote} style={{ display: "grid", gap: 12 }}>
-            <p className="muted">
-              Promoting {selectedIds.length} active student(s) preserves their historical
-              enrolments, marks, attendance and receipts.
-            </p>
-            <Field label="Target Class & Section">
-              <select
-                required
-                value={promoteTargetClass}
-                onChange={(e) => setPromoteTargetClass(e.target.value)}
-              >
-                <option value="">Choose destination class</option>
-                {(db.classes || [])
-                  .filter((c) => c.status !== "Archived")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {classLabel(db, c.id)} ({sessionLabel(db, c.sessionId)})
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label="Promotion Remarks">
-              <input
-                required
-                value={promoteReason}
-                onChange={(e) => setPromoteReason(e.target.value)}
-              />
-            </Field>
-            {error && <p className="error">{error}</p>}
-            <Button type="submit" kind="primary" disabled={busy}>
-              Confirm Promotion
-            </Button>
-          </form>
-        </Modal>
+        <BulkClassPromoteModal
+          db={db}
+          initialStudentIds={selectedIds}
+          onClose={() => {
+            setPromoteOpen(false);
+            setSelectedIds([]);
+          }}
+        />
       )}
 
       {importOpen && (
