@@ -943,7 +943,16 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                 }
                 const n = (draft.notices || []).length;
                 draft.notices = [];
-                audit(draft, actor, "Cleared all notices", `${n} notice(s) removed`);
+                audit(
+                  draft,
+                  actor,
+                  "Clear all notices",
+                  "notices",
+                  "all",
+                  { count: n },
+                  { count: 0 },
+                  `${n} notice(s) removed`,
+                );
                 return n;
               });
               notify(`Cleared ${count} notice(s)`);
