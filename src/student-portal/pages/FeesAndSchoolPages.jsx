@@ -33,8 +33,9 @@ import {
   generateCertificatePdf,
   generateFeeReceiptPdf,
   generateFeeStatementPdf,
+  generateIdCardsPdf,
 } from "../../shared/utils/clerkPdfExport.js";
-import { generateOfficialSingleIdCardPdf } from "../../shared/utils/academyDocumentsPdf.js";
+import { ASSETS } from "../../assets/index.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useTheme } from "../../shared/context/ThemeContext.jsx";
@@ -463,13 +464,11 @@ export function DigitalIdCardPage({ workspace }) {
               kind="primary"
               icon={Download}
               onClick={async () => {
-                const classLabelText = [studentClass?.name, studentSection?.name]
-                  .filter(Boolean)
-                  .join(" - ");
-                await generateOfficialSingleIdCardPdf({
+                await generateIdCardsPdf({
                   db: { settings, classes, sections },
-                  student,
-                  classLabelText,
+                  entities: [student],
+                  kind: "Student",
+                  sessionName: activeSession?.name || "",
                 });
                 notify("Student ID card PDF downloaded");
               }}
@@ -481,55 +480,111 @@ export function DigitalIdCardPage({ workspace }) {
       />
 
       <div style={{ display: "grid", placeItems: "center", padding: "12px 0" }}>
-        <article className="student-id-card">
-          <div className="student-id-card-head">
-            <div>
-              <strong>{settings?.schoolName || "Mother Teresa Academy"}</strong>
-              <div style={{ fontSize: 11, opacity: 0.85 }}>
-                STUDENT IDENTITY CARD · {activeSession?.name || ""}
+        {!backView ? (
+          <article className="mta-id-card" aria-label="Student Identity Card">
+            <div className="mta-id-header">
+              <img
+                src={ASSETS.crest}
+                alt="Mother Teresa Academy logo"
+                className="mta-id-logo"
+              />
+              <div className="mta-id-school">
+                <div className="mta-id-school-top">MOTHER</div>
+                <div className="mta-id-school-sub">TERESA ACADEMY</div>
+                <p>Chhaprauli Road, Near Tarar Bhatta, Baraut (Baghpat)</p>
+                <p>Mob.: 9557667999, 7017551638</p>
+                <p>Affiliated to C.B.S.E. (10+2) Level, New Delhi</p>
               </div>
             </div>
-            <StatusBadge status={student.status} />
-          </div>
-
-          {!backView ? (
-            <div className="student-id-card-body">
-              <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+            <div className="mta-id-wave" aria-hidden="true" />
+            <div className="mta-id-body">
+              <div className="mta-id-photo-frame">
                 <StudentAvatar
                   name={student.name}
                   index={student.roll || 0}
                   photo={student.photo}
                   photoId={student.photoId}
                 />
-                <div>
-                  <strong style={{ fontSize: 18 }}>{student.name}</strong>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    Admission No: <strong>{student.admission}</strong>
-                  </div>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    {studentClass?.name || "Class"}
-                    {studentSection?.name ? ` · ${studentSection.name}` : ""} ·
-                    Roll {student.roll || "—"}
-                  </div>
-                </div>
               </div>
-              <div style={{ fontSize: 12, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-                <div>Guardian: {student.guardianName || student.fatherName || "—"}</div>
-                <div>School Office Verification ID: MTA-STU-{student.admission}</div>
+              <div className="mta-id-name">
+                {String(student.name || "STUDENT").toUpperCase()}
+              </div>
+              <dl className="mta-id-details">
+                <div>
+                  <dt>F. Name</dt>
+                  <dd>: {student.fatherName || student.guardianName || "—"}</dd>
+                </div>
+                <div>
+                  <dt>M. Name</dt>
+                  <dd>: {student.motherName || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Class</dt>
+                  <dd>
+                    : {studentClass?.name || "—"}
+                    {studentSection?.name ? ` (${studentSection.name})` : ""}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Roll / Adm</dt>
+                  <dd>
+                    : {student.roll || "—"} / {student.admission || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Add.</dt>
+                  <dd>: {student.address || "BARAUT (BAGHPAT)"}</dd>
+                </div>
+              </dl>
+              <div className="mta-id-footer">
+                <span>
+                  <b>Mob.</b> : {student.phone || "—"}
+                </span>
+                <span className="mta-id-principal">Principal</span>
               </div>
             </div>
-          ) : (
-            <div className="student-id-card-body" style={{ fontSize: 13 }}>
-              <strong>School Contact & Emergency Info</strong>
-              <div>Campus: Mother Teresa Academy, Baraut</div>
-              <div>Working Week: {settings?.workingDays || "Monday–Saturday"}</div>
-              <div>Emergency Guardian Phone: {student.phone || "On school register"}</div>
+            <div className="mta-id-bottom-bar" aria-hidden="true" />
+          </article>
+        ) : (
+          <article className="mta-id-card" aria-label="Student Identity Card Back">
+            <div className="mta-id-header">
+              <img
+                src={ASSETS.crest}
+                alt="Mother Teresa Academy logo"
+                className="mta-id-logo"
+              />
+              <div className="mta-id-school">
+                <div className="mta-id-school-top">MOTHER</div>
+                <div className="mta-id-school-sub">TERESA ACADEMY</div>
+                <p>Session: {activeSession?.name || "—"}</p>
+              </div>
+            </div>
+            <div className="mta-id-wave" aria-hidden="true" />
+            <div className="mta-id-body mta-id-back">
+              <strong>School Contact &amp; Emergency Info</strong>
+              <p>
+                <b>Campus:</b> Chhaprauli Road, Near Tarar Bhatta, Baraut,
+                Baghpat (U.P.)
+              </p>
+              <p>
+                <b>Working Week:</b>{" "}
+                {settings?.workingDays || "Monday–Saturday"}
+              </p>
+              <p>
+                <b>Emergency Phone:</b>{" "}
+                {student.phone || "On school register"}
+              </p>
+              <p>
+                <b>Verification ID:</b> MTA-STU-{student.admission || student.id}
+              </p>
               <small className="muted">
-                If found, kindly return this ID card to the Mother Teresa Academy school office.
+                If found, kindly return this ID card to the Mother Teresa
+                Academy school office.
               </small>
             </div>
-          )}
-        </article>
+            <div className="mta-id-bottom-bar" aria-hidden="true" />
+          </article>
+        )}
       </div>
     </>
   );

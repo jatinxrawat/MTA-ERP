@@ -153,7 +153,7 @@ export default function Login({ role = "teacher" }) {
         <div className="login-form">
           <div className="login-brand-row">
             <img
-              src={ASSETS.mark || "/academy-mark.png"}
+              src={ASSETS.crest}
               alt="Mother Teresa Academy"
               className="login-mobile-logo"
             />
