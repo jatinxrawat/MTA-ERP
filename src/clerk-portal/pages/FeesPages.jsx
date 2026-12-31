@@ -194,6 +194,8 @@ export function FeeDashboardPage({ workspace }) {
           </div>
         </Panel>
       </div>
+
+      <DailyCollectionAndReportsPage workspace={workspace} />
     </>
   );
 }

@@ -151,10 +151,10 @@ function ClerkWorkspaceRoutes() {
         <Route path="fees/structures" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/instalments" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/outstanding" element={guard("fees.view", <OutstandingFeesPage workspace={workspace} />)} />
-        <Route path="fees/payments" element={guard("fees.view", <PaymentsAndReceiptsPage workspace={workspace} mode="payments" />)} />
-        <Route path="fees/receipts" element={guard(["fees.receipt.generate", "fees.view"], <PaymentsAndReceiptsPage workspace={workspace} mode="receipts" />)} />
+        <Route path="fees/payments" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
+        <Route path="fees/receipts" element={<StudentFeeTracker db={workspace.db} canEdit roleLabel="Office Clerk" />} />
         <Route path="fees/concessions" element={guard(["fees.concession.request", "fees.view"], <ConcessionsAndRefundsPage workspace={workspace} />)} />
-        <Route path="fees/daily-collection" element={guard("fees.view", <DailyCollectionAndReportsPage workspace={workspace} />)} />
+        <Route path="fees/daily-collection" element={guard("fees.view", <FeeDashboardPage workspace={workspace} />)} />
         <Route path="fees/reports" element={guard(["reports.export", "fees.view"], <DailyCollectionAndReportsPage workspace={workspace} isReportHub />)} />
 
         {/* Academics */}

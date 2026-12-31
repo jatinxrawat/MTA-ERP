@@ -102,6 +102,7 @@ export function StudentFeeTracker({
   restrictClassIds = null,
 }) {
   const { notify } = useToast();
+  const [viewTab, setViewTab] = useState("tracker"); // "tracker" | "history"
   const [yearKey, setYearKey] = useState(currentAcademicYearKey);
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("ALL");
@@ -117,6 +118,8 @@ export function StudentFeeTracker({
 
   // Manage modal local state
   const [draftMonthlyFee, setDraftMonthlyFee] = useState("");
+  const [draftConcession, setDraftConcession] = useState("");
+  const [draftConcessionReason, setDraftConcessionReason] = useState("");
   const [draftMonths, setDraftMonths] = useState([]);
   const [draftMode, setDraftMode] = useState("Offline (Cash)");
   const [draftRefNumber, setDraftRefNumber] = useState("");
@@ -152,10 +155,18 @@ export function StudentFeeTracker({
           : [];
         const paidCount = paidMonths.length;
         const annualTotal = monthlyFee * 12;
+        const concessionAmount = Math.max(0, Number(plan?.concessionAmount || 0));
+        const concessionReason = String(plan?.concessionReason || "").trim();
         const paidAmount = paidCount * monthlyFee;
-        const pendingAmount = Math.max(0, annualTotal - paidAmount);
+        const pendingAmount = Math.max(0, annualTotal - concessionAmount - paidAmount);
         const status =
-          paidCount >= 12 ? "Paid" : paidCount > 0 ? "Partial" : "Unpaid";
+          pendingAmount <= 0 && annualTotal > 0
+            ? "Paid"
+            : paidCount >= 12
+              ? "Paid"
+              : paidCount > 0 || concessionAmount > 0
+                ? "Partial"
+                : "Unpaid";
         return {
           student: stu,
           plan,
@@ -165,6 +176,8 @@ export function StudentFeeTracker({
           classId: stu.classId,
           className: classNameOf(db, stu.classId),
           monthlyFee,
+          concessionAmount,
+          concessionReason,
           paidMonths,
           paidCount,
           annualTotal,
@@ -209,8 +222,11 @@ export function StudentFeeTracker({
   function openManage(row) {
     setSelectedRow(row);
     setDraftMonthlyFee(String(row.monthlyFee || ""));
+    setDraftConcession(row.concessionAmount ? String(row.concessionAmount) : "");
+    setDraftConcessionReason(row.concessionReason || "");
     setDraftMonths(row.paidMonths.slice());
-    setDraftMode("Cash");
+    setDraftMode("Offline (Cash)");
+    setDraftRefNumber("");
     setDraftDate(today());
     setDraftNote("");
   }
@@ -279,6 +295,10 @@ export function StudentFeeTracker({
             createdAt: now,
           });
         }
+        const concessionVal = Math.max(0, Number(draftConcession || 0));
+        const concessionReasonText = String(draftConcessionReason || "").trim();
+        const annualTotalVal = feeVal * 12;
+        const paidAmountVal = draftMonths.length * feeVal;
         const payload = {
           id: existing?.id || docId,
           studentId: selectedRow.studentId,
@@ -286,11 +306,13 @@ export function StudentFeeTracker({
           sessionId: draftDb.sessionId || "",
           yearKey,
           monthlyFee: feeVal,
+          concessionAmount: concessionVal,
+          concessionReason: concessionVal > 0 ? concessionReasonText : "",
           paidMonths: draftMonths.slice().sort((a, b) => a - b),
           paidCount: draftMonths.length,
-          annualTotal: feeVal * 12,
-          paidAmount: draftMonths.length * feeVal,
-          pendingAmount: Math.max(0, (12 - draftMonths.length) * feeVal),
+          annualTotal: annualTotalVal,
+          paidAmount: paidAmountVal,
+          pendingAmount: Math.max(0, annualTotalVal - concessionVal - paidAmountVal),
           payments,
           updatedAt: now,
           updatedBy: roleLabel,
@@ -501,6 +523,22 @@ export function StudentFeeTracker({
         </div>
       </div>
 
+      {/* View Tabs */}
+      <div className="actions" style={{ gap: 8, flexWrap: "wrap" }}>
+        <Button
+          kind={viewTab === "tracker" ? "primary" : undefined}
+          onClick={() => setViewTab("tracker")}
+        >
+          Monthly Tracker
+        </Button>
+        <Button
+          kind={viewTab === "history" ? "primary" : undefined}
+          onClick={() => setViewTab("history")}
+        >
+          Payment History &amp; Receipts
+        </Button>
+      </div>
+
       {/* Filters */}
       <Panel title="Filters & Report Scope">
         <div
@@ -576,6 +614,88 @@ export function StudentFeeTracker({
       </Panel>
 
       {/* Main Table */}
+      {viewTab === "history" ? (
+        <Panel title="Payment History & Fee Receipts">
+          <div className="padded" style={{ display: "grid", gap: 10 }}>
+            {(() => {
+              const allPayments = filtered
+                .flatMap((row) =>
+                  (row.payments || []).map((p, idx) => ({
+                    row,
+                    p,
+                    key: p.id || `${row.studentId}-${idx}`,
+                  })),
+                )
+                .sort((a, b) =>
+                  String(b.p.createdAt || b.p.date || "").localeCompare(
+                    String(a.p.createdAt || a.p.date || ""),
+                  ),
+                );
+              if (!allPayments.length) {
+                return (
+                  <p className="muted" style={{ margin: 0 }}>
+                    No payments recorded yet for the selected filters.
+                  </p>
+                );
+              }
+              return allPayments.map(({ row, p, key }) => (
+                <div
+                  key={key}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    padding: "10px 14px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: "grid", gap: 2 }}>
+                    <strong>
+                      {row.studentName}{" "}
+                      <small className="muted">
+                        ({row.className} · ID: {row.studentIdLabel})
+                      </small>
+                    </strong>
+                    <div className="muted" style={{ fontSize: 12.5 }}>
+                      {displayDate(p.date)} · {p.mode || "Offline (Cash)"}
+                      {p.referenceNumber ? ` · Ref: ${p.referenceNumber}` : ""}
+                      {" · "}
+                      {(p.months || [])
+                        .map((m) => ACADEMIC_MONTHS[m]?.short)
+                        .filter(Boolean)
+                        .join(", ") || "—"}
+                      {p.note ? ` · ${p.note}` : ""}
+                    </div>
+                  </div>
+                  <div className="actions" style={{ gap: 10 }}>
+                    <strong style={{ color: "#15803d" }}>{inr(p.amount)}</strong>
+                    <Button
+                      icon={Download}
+                      onClick={() =>
+                        exportStudentFeeSlipPdf({
+                          student: row.student,
+                          className: row.className,
+                          yearKey,
+                          monthlyFee: Number(row.monthlyFee || 0),
+                          concessionAmount: Number(row.concessionAmount || 0),
+                          concessionReason: row.concessionReason || "",
+                          paidMonths: row.paidMonths || [],
+                          payments: row.payments || [],
+                        })
+                      }
+                    >
+                      Receipt PDF
+                    </Button>
+                  </div>
+                </div>
+              ));
+            })()}
+          </div>
+        </Panel>
+      ) : (
       <Panel title={`Student Fee Status (${filtered.length} students)`}>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 960 }}>
@@ -623,6 +743,12 @@ export function StudentFeeTracker({
                         <div style={{ display: "grid", gap: 2 }}>
                           <strong style={{ fontSize: 13.5 }}>{row.studentName}</strong>
                           <small className="muted">{row.studentIdLabel}</small>
+                          {row.concessionAmount > 0 && (
+                            <small style={{ color: "#2563eb", fontWeight: 600 }}>
+                              Concession: −{inr(row.concessionAmount)}
+                              {row.concessionReason ? ` (${row.concessionReason})` : ""}
+                            </small>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -703,6 +829,7 @@ export function StudentFeeTracker({
           </table>
         </div>
       </Panel>
+      )}
 
       {/* Manage / Details Modal */}
       {selectedRow && (
@@ -810,7 +937,7 @@ export function StudentFeeTracker({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(3, 1fr)",
+                gridTemplateColumns: "repeat(4, 1fr)",
                 gap: 8,
                 padding: 12,
                 borderRadius: 10,
@@ -824,6 +951,12 @@ export function StudentFeeTracker({
                 <div><strong>{inr(Number(draftMonthlyFee || 0) * 12)}</strong></div>
               </div>
               <div>
+                <small className="muted">Concession</small>
+                <div style={{ color: "#2563eb" }}>
+                  <strong>−{inr(Math.max(0, Number(draftConcession || 0)))}</strong>
+                </div>
+              </div>
+              <div>
                 <small className="muted">Collected</small>
                 <div style={{ color: "#15803d" }}>
                   <strong>{inr(Number(draftMonthlyFee || 0) * draftMonths.length)}</strong>
@@ -832,10 +965,46 @@ export function StudentFeeTracker({
               <div>
                 <small className="muted">Pending</small>
                 <div style={{ color: "#dc2626" }}>
-                  <strong>{inr(Math.max(0, 12 - draftMonths.length) * Number(draftMonthlyFee || 0))}</strong>
+                  <strong>
+                    {inr(
+                      Math.max(
+                        0,
+                        Number(draftMonthlyFee || 0) * 12 -
+                          Math.max(0, Number(draftConcession || 0)) -
+                          Number(draftMonthlyFee || 0) * draftMonths.length,
+                      ),
+                    )}
+                  </strong>
                 </div>
               </div>
             </div>
+
+            {canEdit && (
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                  gap: 10,
+                }}
+              >
+                <Field label="Direct Concession / Discount (₹)">
+                  <input
+                    type="number"
+                    min="0"
+                    value={draftConcession}
+                    onChange={(e) => setDraftConcession(e.target.value)}
+                    placeholder="e.g. 2000"
+                  />
+                </Field>
+                <Field label="Concession Reason">
+                  <input
+                    value={draftConcessionReason}
+                    onChange={(e) => setDraftConcessionReason(e.target.value)}
+                    placeholder="e.g. Sibling discount / Merit / Staff child"
+                  />
+                </Field>
+              </div>
+            )}
 
             {canEdit && (
               <div
@@ -929,6 +1098,8 @@ export function StudentFeeTracker({
                       className: selectedRow.className,
                       yearKey,
                       monthlyFee: Number(draftMonthlyFee || 0),
+                      concessionAmount: Math.max(0, Number(draftConcession || 0)),
+                      concessionReason: draftConcessionReason.trim(),
                       paidMonths: draftMonths,
                       payments: selectedRow.payments,
                     })

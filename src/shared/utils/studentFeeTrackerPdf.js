@@ -234,6 +234,8 @@ export async function exportStudentFeeSlipPdf({
   className = "—",
   yearKey = "2026-27",
   monthlyFee = 0,
+  concessionAmount = 0,
+  concessionReason = "",
   paidMonths = [],
   payments = [],
 }) {
@@ -284,15 +286,16 @@ export async function exportStudentFeeSlipPdf({
   const sortedPaid = [...new Set(paidMonths.filter((m) => m >= 0 && m <= 11))].sort((a, b) => a - b);
   const paidCount = sortedPaid.length;
   const annualTotal = Number(monthlyFee || 0) * 12;
+  const concession = Math.max(0, Number(concessionAmount || 0));
   const paidAmount = paidCount * Number(monthlyFee || 0);
-  const pendingAmount = Math.max(0, annualTotal - paidAmount);
+  const pendingAmount = Math.max(0, annualTotal - concession - paidAmount);
 
   // Summary KPI Row
   const kpis = [
-    ["MONTHLY FEE", inrAscii(monthlyFee), [15, 23, 42]],
     ["ANNUAL TOTAL", inrAscii(annualTotal), [30, 58, 95]],
+    ["CONCESSION", concession > 0 ? `- ${inrAscii(concession)}` : inrAscii(0), [37, 99, 235]],
     [`PAID (${paidCount}/12 MO)`, inrAscii(paidAmount), [21, 128, 61]],
-    [`PENDING (${12 - paidCount} MO)`, inrAscii(pendingAmount), pendingAmount > 0 ? [185, 28, 28] : [21, 128, 61]],
+    ["PENDING", inrAscii(pendingAmount), pendingAmount > 0 ? [185, 28, 28] : [21, 128, 61]],
   ];
   const gap = 3;
   const kw = (pageW - margin * 2 - gap * 3) / 4;
@@ -309,6 +312,16 @@ export async function exportStudentFeeSlipPdf({
     doc.setTextColor(...rgb);
     doc.text(val, kx + 3, 78);
     kx += kw + gap;
+  }
+  if (concession > 0) {
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.setTextColor(37, 99, 235);
+    doc.text(
+      `Concession Applied: ${inrAscii(concession)}${concessionReason ? ` — Reason: ${concessionReason}` : ""}`,
+      margin,
+      84.5,
+    );
   }
 
   // 12-Month Breakdown Table
