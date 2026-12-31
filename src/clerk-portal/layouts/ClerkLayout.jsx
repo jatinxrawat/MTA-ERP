@@ -188,7 +188,7 @@ export function ClerkLayout({ workspace, children }) {
             date: String(r.reviewedAt || r.updatedAt || r.date || "").slice(0, 10),
             title: `${label}: ${r.status}`,
             detail: r.name || r.receiptNumber || r.type || r.id,
-            to: "/clerk/my-requests",
+            to: "/clerk/approvals",
           });
         }
       }
@@ -509,11 +509,11 @@ export function ClerkLayout({ workspace, children }) {
           </Link>
         ) : (
           <Link
-            to="/clerk/my-requests"
-            className={loc.pathname === "/clerk/my-requests" ? "current" : ""}
+            to="/clerk/approvals"
+            className={loc.pathname === "/clerk/approvals" ? "current" : ""}
           >
             <ListChecks size={18} />
-            <span>Requests</span>
+            <span>Approvals</span>
           </Link>
         )}
         {can("fees.collect") ? (
@@ -542,11 +542,11 @@ export function ClerkLayout({ workspace, children }) {
           </Link>
         )}
         <Link
-          to="/clerk/my-requests"
-          className={loc.pathname === "/clerk/my-requests" ? "current" : ""}
+          to="/clerk/approvals"
+          className={loc.pathname === "/clerk/approvals" ? "current" : ""}
         >
           <ListChecks size={18} />
-          <span>Requests</span>
+          <span>Approvals</span>
         </Link>
         <button type="button" onClick={() => setMobileNavOpen(true)}>
           <Menu size={18} />

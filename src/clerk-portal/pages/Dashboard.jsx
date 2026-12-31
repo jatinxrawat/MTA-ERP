@@ -146,7 +146,7 @@ export default function ClerkDashboard({ workspace }) {
             <small>Pending leave applications to approve or reject</small>
           </Link>
         )}
-        <Link to="/clerk/my-requests" className="clerk-stat-card">
+        <Link to="/clerk/approvals" className="clerk-stat-card">
           <span className="muted" style={{ fontSize: 12 }}>Pending Admin Approvals</span>
           <strong>{pendingRequestsCount}</strong>
           <small>Concessions, cancellations, admissions & certificates</small>

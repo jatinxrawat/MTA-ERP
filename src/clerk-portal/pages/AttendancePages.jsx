@@ -266,6 +266,7 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
   const { db, isPreview } = workspace;
   const { notify } = useToast();
   const [filter, setFilter] = useState("pending");
+  const [search, setSearch] = useState("");
   const [reviewTarget, setReviewTarget] = useState(null);
   const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
@@ -293,13 +294,30 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
   );
 
   const visible = useMemo(() => {
-    if (filter === "pending") {
-      return allApps.filter((a) => PENDING_LEAVE_STATUSES.includes(a.status));
-    }
-    if (filter === "approved") return allApps.filter((a) => a.status === "Approved");
-    if (filter === "rejected") return allApps.filter((a) => a.status === "Rejected");
-    return allApps;
-  }, [allApps, filter]);
+    const q = search.trim().toLowerCase();
+    return allApps.filter((a) => {
+      if (filter === "pending" && !PENDING_LEAVE_STATUSES.includes(a.status)) return false;
+      if (filter === "approved" && a.status !== "Approved") return false;
+      if (filter === "rejected" && a.status !== "Rejected") return false;
+      if (!q) return true;
+      const teacher = (db.teachers || []).find((t) => t.id === a.teacherId);
+      const leaveType = (db.leaveTypes || []).find((lt) => lt.id === a.leaveTypeId);
+      return [
+        teacher?.name,
+        teacher?.employeeId,
+        leaveType?.name,
+        a.reason,
+        a.specialLeaveReason,
+        a.status,
+        a.startDate,
+        a.endDate,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [allApps, filter, search, db.teachers, db.leaveTypes]);
 
   async function submitReview() {
     if (!reviewTarget || busy) return;
@@ -323,24 +341,24 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
   return (
     <>
       <PageHeader
-        title="Teacher Leave Applications"
-        subtitle="Review, approve, or reject leave requests submitted by teachers."
+        title="Leave Management"
+        subtitle="Review, approve, or reject teacher leave applications with full audit tracking."
       />
 
       <section className="clerk-stats-grid" aria-label="Leave summary">
         <div className="clerk-stat-card">
           <span className="muted" style={{ fontSize: 12 }}>Pending Review</span>
-          <strong>{counts.pending}</strong>
+          <strong style={{ color: "#d97706" }}>{counts.pending}</strong>
           <small>Awaiting clerk or admin decision</small>
         </div>
         <div className="clerk-stat-card">
           <span className="muted" style={{ fontSize: 12 }}>Approved</span>
-          <strong>{counts.approved}</strong>
+          <strong style={{ color: "#15803d" }}>{counts.approved}</strong>
           <small>Approved teacher leave requests</small>
         </div>
         <div className="clerk-stat-card">
           <span className="muted" style={{ fontSize: 12 }}>Rejected</span>
-          <strong>{counts.rejected}</strong>
+          <strong style={{ color: "#dc2626" }}>{counts.rejected}</strong>
           <small>Declined leave applications</small>
         </div>
         <div className="clerk-stat-card">
@@ -350,16 +368,34 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
         </div>
       </section>
 
-      <Tabs
-        items={[
-          ["pending", `Pending (${counts.pending})`],
-          ["approved", `Approved (${counts.approved})`],
-          ["rejected", `Rejected (${counts.rejected})`],
-          ["all", `All (${counts.all})`],
-        ]}
-        value={filter}
-        onChange={setFilter}
-      />
+      <div className="actions between" style={{ flexWrap: "wrap", gap: 10 }}>
+        <Tabs
+          items={[
+            ["pending", `Pending (${counts.pending})`],
+            ["approved", `Approved (${counts.approved})`],
+            ["rejected", `Rejected (${counts.rejected})`],
+            ["all", `All (${counts.all})`],
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search teacher, type, reason, date..."
+          style={{
+            maxWidth: 280,
+            width: "100%",
+            padding: "8px 12px",
+            borderRadius: 8,
+            border: "1px solid var(--border)",
+            background: "var(--card)",
+            color: "var(--text)",
+            fontSize: 13,
+          }}
+        />
+      </div>
 
       <Panel title="Leave Requests">
         <div className="padded" style={{ display: "grid", gap: 12 }}>

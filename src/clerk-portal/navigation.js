@@ -41,8 +41,8 @@ export const CLERK_NAV_GROUPS = [
     group: "Overview",
     items: [
       { path: "dashboard", label: "Dashboard", icon: LayoutDashboard, perm: null },
+      { path: "approvals", label: "Approval Center", icon: CheckCircle2, perm: null },
       { path: "notices", label: "Notices & Circulars", icon: Megaphone, perm: null },
-      { path: "my-requests", label: "My Requests", icon: ListChecks, perm: null },
     ],
   },
   {
@@ -50,7 +50,6 @@ export const CLERK_NAV_GROUPS = [
     items: [
       { path: "students", label: "All Students", icon: Users, perm: "students.view" },
       { path: "students/archived", label: "Archived Students", icon: Archive, perm: "students.view" },
-      { path: "students/register", label: "Register Student", icon: UserPlus, perm: "students.create" },
       { path: "admissions", label: "Admissions & Enquiries", icon: BookOpenCheck, perm: "students.create" },
       { path: "parents", label: "Parent Directory", icon: Contact, perm: "guardians.view" },
       { path: "documents", label: "Student Documents", icon: FolderOpen, perm: "documents.manage" },
@@ -69,9 +68,9 @@ export const CLERK_NAV_GROUPS = [
   {
     group: "Academics",
     items: [
-      { path: "classes", label: "Classes & Sections", icon: School, perm: ["classes.create", "sections.create"] },
-      { path: "teachers", label: "Teacher Allocations", icon: GraduationCap, perm: ["teachers.view","teachers.create","teachers.assign","payroll.manage"] },
-      { path: "teachers/register", label: "Register Teacher", icon: UserPlus, perm: "teachers.create" },
+      { path: "classes", label: "Classes", icon: School, perm: ["classes.create", "sections.create"] },
+      { path: "teachers/directory", label: "Teachers", icon: GraduationCap, perm: ["teachers.view", "teachers.create"] },
+      { path: "teachers", label: "Teacher Allocation", icon: ListChecks, perm: ["teachers.view", "teachers.create", "teachers.assign", "payroll.manage"] },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
       { path: "syllabus", label: "Syllabus", icon: LibraryBig, perm: null },
       { path: "lesson-plans", label: "Lesson Plans", icon: NotebookPen, perm: null },
@@ -89,7 +88,7 @@ export const CLERK_NAV_GROUPS = [
     items: [
       { path: "attendance/students", label: "Student Attendance", icon: ClipboardCheck, perm: "attendance.view" },
       { path: "attendance/staff", label: "Staff Attendance", icon: UserCheck, perm: "attendance.view" },
-      { path: "attendance/leave", label: "Leave Applications", icon: CalendarMinus, perm: "attendance.view" },
+      { path: "attendance/leave", label: "Leave Management", icon: CalendarMinus, perm: "attendance.view" },
     ],
   },
   {

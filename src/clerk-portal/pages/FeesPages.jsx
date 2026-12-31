@@ -1719,14 +1719,34 @@ export function DailyCollectionAndReportsPage({ workspace, isReportHub = false }
   const { db, sessionId } = workspace;
   const { notify } = useToast();
   const [date, setDate] = useState(today());
+  const [search, setSearch] = useState("");
   const daily = useMemo(() => computeDailyFeeSummary(db, date), [db, date]);
   const summary = useMemo(
     () => computeOutstandingSummary(db, { sessionId }),
     [db, sessionId],
   );
+  const visiblePayments = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return daily.payments;
+    return daily.payments.filter((p) => {
+      const s = (db.students || []).find((x) => x.id === p.studentId);
+      return [
+        p.receiptNumber,
+        s?.name,
+        s?.admission,
+        classLabel(db, s?.classId),
+        p.mode,
+        p.referenceNumber,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [daily.payments, db, search]);
 
   async function downloadPdf(kind) {
-    await recordClerkExport(`Fee-${kind}`, "PDF");
+    await Promise.resolve(recordClerkExport(`Fee-${kind}`, "PDF")).catch(() => {});
     if (kind === "daily") {
       await generateFeeReportPdf({
         db,
@@ -1782,19 +1802,62 @@ export function DailyCollectionAndReportsPage({ workspace, isReportHub = false }
         }
       />
 
+      {isReportHub && (
+        <section className="clerk-stats-grid">
+          <div className="clerk-stat-card">
+            <small>Total Billed (Session)</small>
+            <strong>{formatINR(summary.totalBilledPaise)}</strong>
+            <small>{summary.rows.length} student account(s)</small>
+          </div>
+          <div className="clerk-stat-card">
+            <small>Total Collected</small>
+            <strong style={{ color: "#15803d" }}>
+              {formatINR(summary.totalCollectedPaise)}
+            </strong>
+            <small>All completed receipts</small>
+          </div>
+          <div className="clerk-stat-card">
+            <small>Total Outstanding</small>
+            <strong style={{ color: "#b91c1c" }}>
+              {formatINR(summary.totalOutstandingPaise)}
+            </strong>
+            <small>Pending balance across classes</small>
+          </div>
+          <div className="clerk-stat-card">
+            <small>Pending Accounts</small>
+            <strong>
+              {summary.rows.filter((r) => r.balancePaise > 0).length}
+            </strong>
+            <small>Students with dues remaining</small>
+          </div>
+        </section>
+      )}
+
       <Panel title={`Collection Register · ${displayDate(date)}`}>
-        <div className="padded" style={{ display: "grid", gap: 12 }}>
-          <div className="actions between">
-            <Field label="Select Collection Date">
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-              />
-            </Field>
+        <div className="padded" style={{ display: "grid", gap: 14 }}>
+          <div className="actions between" style={{ flexWrap: "wrap", gap: 10 }}>
+            <div className="actions" style={{ flexWrap: "wrap", gap: 10 }}>
+              <Field label="Select Collection Date">
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </Field>
+              <Field label="Search receipt or student">
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name, receipt no., class, mode..."
+                />
+              </Field>
+            </div>
             <Button
               onClick={async () => {
-                await recordClerkExport("Fee-Consolidated-CSV", "CSV");
+                await Promise.resolve(
+                  recordClerkExport("Fee-Consolidated-CSV", "CSV"),
+                ).catch(() => {});
                 exportToCsv(
                   "fee-ledger-report",
                   ["Adm No", "Student", "Class", "Assessed INR", "Collected INR", "Balance INR", "Status"],
@@ -1829,32 +1892,46 @@ export function DailyCollectionAndReportsPage({ workspace, isReportHub = false }
             ))}
           </div>
 
-          {daily.payments.map((p) => {
-            const stu = db.students.find((s) => s.id === p.studentId);
-            return (
-              <div
-                key={p.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 10,
-                  display: "flex",
-                  justifyContent: "space-between",
-                }}
-              >
-                <div>
-                  <strong>{p.receiptNumber}</strong> · {stu?.name || "Student"}
-                </div>
-                <strong>
-                  {p.mode} · {formatINR(p.amountPaise)}
-                </strong>
-              </div>
-            );
-          })}
-          {!daily.payments.length && (
+          {visiblePayments.length ? (
+            <div className="table-wrap">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Receipt No</th>
+                    <th>Student</th>
+                    <th>Class</th>
+                    <th>Mode</th>
+                    <th>Reference / UTR</th>
+                    <th style={{ textAlign: "right" }}>Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePayments.map((p) => {
+                    const stu = db.students.find((s) => s.id === p.studentId);
+                    return (
+                      <tr key={p.id}>
+                        <td>
+                          <strong>{p.receiptNumber}</strong>
+                        </td>
+                        <td>{stu?.name || "Student"}</td>
+                        <td>{classLabel(db, stu?.classId)}</td>
+                        <td>
+                          <StatusBadge status={p.mode || "Offline"} />
+                        </td>
+                        <td>{p.referenceNumber || "—"}</td>
+                        <td style={{ textAlign: "right" }}>
+                          <strong>{formatINR(p.amountPaise)}</strong>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
             <EmptyState
               title="No fee collections on this date"
-              body={`No completed payments were recorded on ${displayDate(date)}.`}
+              detail={`No completed payments matched for ${displayDate(date)}.`}
             />
           )}
         </div>

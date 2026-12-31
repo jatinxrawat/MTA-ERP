@@ -57,6 +57,7 @@ import {
   FeeDashboardPage,
   OutstandingFeesPage,
 } from "../../clerk-portal/pages/FeesPages.jsx";
+import { ClerkLeaveApplicationsPage } from "../../clerk-portal/pages/AttendancePages.jsx";
 import { groups, navigation, labels, recordLabel } from "../catalog.js";
 import Dashboard from "../pages/Dashboard.jsx";
 import Records from "../pages/Records.jsx";
@@ -383,6 +384,8 @@ function AdminWorkspace() {
             <TeacherLabLogsPanel db={db} mode="admin" sessionId={sessionId} />
           ) : page === "archived-students" ? (
             <ArchivedStudentsPanel db={db} sessionId={sessionId} />
+          ) : page === "leave" ? (
+            <ClerkLeaveApplicationsPage workspace={adminFeeWorkspace} />
           ) : page === "examinations" ? (
             <Routes>
               <Route

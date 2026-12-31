@@ -135,7 +135,16 @@ export function ParentDirectoryPage({ workspace }) {
                   </div>
                   <div className="actions">
                     {!isPreview && c.phoneInfo.telHref && (
-                      <a href={c.phoneInfo.telHref} className="btn">
+                      <a
+                        href={c.phoneInfo.telHref}
+                        className="btn"
+                        style={{
+                          background: "#eff6ff",
+                          color: "#1d4ed8",
+                          borderColor: "#bfdbfe",
+                          fontWeight: 600,
+                        }}
+                      >
                         <Phone size={15} /> Call
                       </a>
                     )}
@@ -145,6 +154,12 @@ export function ParentDirectoryPage({ workspace }) {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn"
+                        style={{
+                          background: "#f0fdf4",
+                          color: "#15803d",
+                          borderColor: "#bbf7d0",
+                          fontWeight: 600,
+                        }}
                       >
                         <MessageSquare size={15} /> WhatsApp
                       </a>
