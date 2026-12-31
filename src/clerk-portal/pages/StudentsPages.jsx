@@ -10,6 +10,8 @@ import {
   GraduationCap,
   IndianRupee,
   SlidersHorizontal,
+  LayoutGrid,
+  List,
   MessageSquare,
   Phone,
   Plus,
@@ -26,7 +28,6 @@ import {
   SearchBar,
   StatusBadge,
   StepIndicator,
-  StudentAvatar,
   Tabs,
 } from "../../shared/components/ui/index.jsx";
 import { StudentPhotoManager } from "../../shared/components/StudentPhotoManager.jsx";
@@ -72,7 +73,8 @@ export function StudentDirectoryPage({ workspace }) {
   const [accountStatusFilter, setAccountStatusFilter] = useState("");
   const [feeFilter, setFeeFilter] = useState("");
   const [page, setPage] = useState(0);
-  const [selectedIds, setSelectedIds] = useState([]);
+  const [sort, setSort] = useState("Recent");
+  const [grid, setGrid] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState(
@@ -126,19 +128,15 @@ export function StudentDirectoryPage({ workspace }) {
           if (!hay.includes(q)) return false;
         }
         return true;
-      });
-  }, [db, sessionId, classFilter, statusFilter, accountStatusFilter, feeFilter, search, canSeeFees]);
+      })
+      .sort((a, b) => sort === "Recent" ? 0 :
+        a.student.name.localeCompare(b.student.name) * (sort === "A–Z" ? 1 : -1));
+  }, [db, sessionId, classFilter, statusFilter, accountStatusFilter, feeFilter, search, canSeeFees, sort]);
 
   const pageSize = 15;
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
   const safePage = Math.min(page, pageCount - 1);
   const visible = rows.slice(safePage * pageSize, safePage * pageSize + pageSize);
-
-  const toggleSelect = (id) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
 
   async function handleCsvImport(e) {
     e.preventDefault();
@@ -208,6 +206,9 @@ export function StudentDirectoryPage({ workspace }) {
             placeholder="Search students"
           />
           <Button icon={SlidersHorizontal} onClick={() => setFiltersOpen(true)}>Filters</Button>
+          <Button icon={grid ? List : LayoutGrid} onClick={() => setGrid(!grid)}>
+            {grid ? "List" : "Cards"}
+          </Button>
           {can("reports.export") && (
             <Button icon={Download} onClick={exportDirectory}>Export</Button>
           )}
@@ -222,30 +223,25 @@ export function StudentDirectoryPage({ workspace }) {
         </div>
         <div className="table-caption">
           <span>{rows.length} {rows.length === 1 ? "record" : "records"}</span>
-          <span>Recent</span>
+          <select aria-label="Sort order" value={sort}
+            onChange={(event) => { setSort(event.target.value); setPage(0); }}>
+            <option>Recent</option>
+            <option>A–Z</option>
+            <option>Z–A</option>
+          </select>
         </div>
-        {selectedIds.length > 0 && can("students.promote") && !isPreview && (
-          <div className="actions between padded">
-            <strong>{selectedIds.length} students selected</strong>
-            <div className="actions">
-              <Button onClick={() => setPromoteOpen(true)}>Promote selected</Button>
-              <Button onClick={() => setSelectedIds([])}>Clear</Button>
-            </div>
-          </div>
-        )}
         {visible.length === 0 ? (
           <EmptyState title="No matching students" body="Adjust the search or filters." />
         ) : (
-          <div className="admin-records">
+          <div className={"admin-records " + (grid ? "as-grid" : "")}>
             <table>
               <thead>
                 <tr>
-                  {can("students.promote") && <th><span className="sr-only">Select</span></th>}
                   <th>Record</th>
                   <th>Student ID</th>
                   <th>Admission</th>
-                  <th>Class</th>
-                  <th>Portal account</th>
+                  <th>Class / section</th>
+                  <th>Account Status</th>
                   <th>Status</th>
                   <th><span className="sr-only">Details</span></th>
                 </tr>
@@ -253,33 +249,23 @@ export function StudentDirectoryPage({ workspace }) {
               <tbody>
                 {visible.map(({ student, className, accountState }) => (
                   <tr key={student.id}>
-                    {can("students.promote") && (
-                      <td>
-                        <input type="checkbox" aria-label={`Select ${student.name}`}
-                          checked={selectedIds.includes(student.id)}
-                          onChange={() => toggleSelect(student.id)} />
-                      </td>
-                    )}
                     <td>
                       <button className="record-name" onClick={() => navigate(`/clerk/students/${student.id}`)}>
-                        <StudentAvatar name={student.name} index={student.roll || 0}
-                          photo={student.photo} photoId={student.photoId} />
+                        <i>{student.name?.split(" ").map((word) => word[0]).slice(0, 2).join("")}</i>
                         <b>{student.name}</b>
                       </button>
                     </td>
                     <td data-label="Student ID">{student.studentId || "—"}</td>
                     <td data-label="Admission">{student.admission || "—"}</td>
-                    <td data-label="Class">{className}</td>
-                    <td data-label="Portal account">
+                    <td data-label="Class / section">{className}</td>
+                    <td data-label="Account Status">
                       <StatusBadge tone={accountState.tone}>{accountState.status}</StatusBadge>
                     </td>
                     <td data-label="Status"><StatusBadge status={student.status} /></td>
                     <td>
                       <div className="actions">
-                        <Button onClick={() => navigate(`/clerk/students/${student.id}`)}>Profile</Button>
-                        {can("fees.collect") && !isPreview && (
-                          <Link className="btn" to={`/clerk/fees/collect?student=${student.id}`}>Pay</Link>
-                        )}
+                        <Button aria-label={`Profile ${student.name}`}
+                          onClick={() => navigate(`/clerk/students/${student.id}`)}>Profile</Button>
                       </div>
                     </td>
                   </tr>
@@ -343,11 +329,7 @@ export function StudentDirectoryPage({ workspace }) {
       {promoteOpen && (
         <BulkClassPromoteModal
           db={db}
-          initialStudentIds={selectedIds}
-          onClose={() => {
-            setPromoteOpen(false);
-            setSelectedIds([]);
-          }}
+          onClose={() => setPromoteOpen(false)}
         />
       )}
 
