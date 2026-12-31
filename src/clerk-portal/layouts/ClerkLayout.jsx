@@ -89,9 +89,31 @@ export function ClerkLayout({ workspace, children }) {
     [can],
   );
 
-  // Recent notifications relevant to Clerk (Admin review decisions + recent notices)
+  // Recent notifications relevant to Clerk (new admission enquiries + Admin review decisions + recent notices)
   const notifications = useMemo(() => {
     const items = [];
+    const newEnquiries = [...(db.admissionEnquiries || [])]
+      .filter((e) => e.status === "New")
+      .sort((a, b) =>
+        String(b.createdAt || b.enquiryDate || "").localeCompare(
+          String(a.createdAt || a.enquiryDate || ""),
+        ),
+      );
+    for (const enq of newEnquiries.slice(0, 5)) {
+      const grade = enq.targetClassLabel || "";
+      items.push({
+        id: `enq-${enq.id}`,
+        title: "You have a new enquiry",
+        detail: [
+          enq.applicantName || enq.guardianName,
+          grade,
+          enq.guardianPhone,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        to: "/clerk/admissions",
+      });
+    }
     const reqSources = [
       ["feeConcessionRequests", "Concession request"],
       ["feeReceiptCancellationRequests", "Receipt cancellation"],
@@ -118,7 +140,7 @@ export function ClerkLayout({ workspace, children }) {
         to: "/clerk/notices",
       });
     }
-    return items.slice(0, 8);
+    return items.slice(0, 12);
   }, [db]);
 
   const searchResults = useMemo(() => {

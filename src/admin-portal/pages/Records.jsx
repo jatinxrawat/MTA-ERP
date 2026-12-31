@@ -231,6 +231,20 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     let rows = isQueue ? approvals(db) : db[type] || [];
     if (page === "notifications")
       rows = [
+        ...(db.admissionEnquiries || [])
+          .filter((e) => e.status === "New")
+          .sort((a, b) =>
+            String(b.createdAt || b.enquiryDate || "").localeCompare(
+              String(a.createdAt || a.enquiryDate || ""),
+            ),
+          )
+          .map((e) => ({
+            ...e,
+            name: `You have a new enquiry: ${e.applicantName || e.guardianName}`,
+            source: "admissionEnquiries",
+            category: "Admission enquiry",
+            date: e.enquiryDate,
+          })),
         ...rows,
         ...db.notices
           .filter((n) => n.status !== "Archived")

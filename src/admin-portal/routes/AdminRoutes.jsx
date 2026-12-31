@@ -266,7 +266,10 @@ function AdminWorkspace() {
               to="/admin/notifications"
             >
               <Bell size={18} />
-              {approvals(db).length > 0 && <i />}
+              {(approvals(db).length > 0 ||
+                (db.admissionEnquiries || []).some((e) => e.status === "New")) && (
+                <i />
+              )}
             </Link>
             <div className="admin-profile-wrap" ref={profileRef}>
               <IconButton

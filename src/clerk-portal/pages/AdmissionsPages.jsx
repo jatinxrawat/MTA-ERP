@@ -1,77 +1,98 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, UserCheck } from "lucide-react";
+import {
+  Globe,
+  Mail,
+  MessageSquare,
+  Phone,
+  Search,
+  UserCheck,
+} from "lucide-react";
 import {
   Button,
-  Field,
-  Modal,
+  EmptyState,
   PageHeader,
   Panel,
   StatusBadge,
   Tabs,
 } from "../../shared/components/ui/index.jsx";
-import {
-  convertApplicationToStudent,
-  saveAdmissionApplication,
-  saveAdmissionEnquiry,
-} from "../../shared/services/clerkAdmissionsService.js";
+import { convertApplicationToStudent } from "../../shared/services/clerkAdmissionsService.js";
 import { displayDate } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
 import { StudentCredentialsSuccessModal } from "../../shared/components/StudentCredentialsSuccessModal.jsx";
 
+const STATUS_OPTIONS = ["New", "Contacted", "Follow-up", "Converted", "Closed"];
+
+const toneForStatus = (status) => {
+  if (status === "New") return "amber";
+  if (status === "Contacted" || status === "Follow-up") return "blue";
+  if (status === "Converted") return "green";
+  return "gray";
+};
+
+function isWebsiteEnquiry(enq) {
+  return String(enq?.source || "").toLowerCase().includes("website");
+}
+
+function waNumber(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
 export default function AdmissionsPage({ workspace }) {
-  const { db, sessionId, isPreview } = workspace;
+  const { db, isPreview } = workspace;
   const navigate = useNavigate();
   const { notify } = useToast();
-  const [tab, setTab] = useState("Applications");
-  const [enqModal, setEnqModal] = useState(false);
-  const [appModal, setAppModal] = useState(false);
+  const [tab, setTab] = useState("Enquiries");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState("All");
   const [convertedCredentials, setConvertedCredentials] = useState(null);
-  const [error, setError] = useState("");
-  const [enqForm, setEnqForm] = useState({
-    applicantName: "",
-    guardianName: "",
-    guardianPhone: "",
-    targetClassId: db.classes?.[0]?.id || "",
-    source: "Walk-in",
-    notes: "",
-  });
-  const [appForm, setAppForm] = useState({
-    applicantName: "",
-    guardianName: "",
-    phone: "",
-    dob: "",
-    gender: "Female",
-    targetClassId: db.classes?.[0]?.id || "",
-    previousSchool: "",
-    submitForReview: true,
-    remarks: "",
-  });
 
-  async function submitEnquiry(e) {
-    e.preventDefault();
-    setError("");
-    try {
-      await saveAdmissionEnquiry({ ...enqForm, sessionId });
-      notify("Admission enquiry logged");
-      setEnqModal(false);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
+  const allEnquiries = useMemo(
+    () =>
+      [...(db.admissionEnquiries || [])].sort((a, b) =>
+        String(b.createdAt || b.enquiryDate || "").localeCompare(
+          String(a.createdAt || a.enquiryDate || ""),
+        ),
+      ),
+    [db.admissionEnquiries],
+  );
 
-  async function submitApplication(e) {
-    e.preventDefault();
-    setError("");
-    try {
-      await saveAdmissionApplication({ ...appForm, sessionId });
-      notify("Admission application saved");
-      setAppModal(false);
-    } catch (err) {
-      setError(err.message);
-    }
-  }
+  const counts = useMemo(() => {
+    const newCount = allEnquiries.filter((e) => e.status === "New").length;
+    const websiteCount = allEnquiries.filter(isWebsiteEnquiry).length;
+    const openCount = allEnquiries.filter((e) =>
+      ["New", "Contacted", "Follow-up"].includes(e.status),
+    ).length;
+    return { total: allEnquiries.length, newCount, websiteCount, openCount };
+  }, [allEnquiries]);
+
+  const filteredEnquiries = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allEnquiries.filter((e) => {
+      if (statusFilter !== "All" && e.status !== statusFilter) return false;
+      if (sourceFilter === "Website" && !isWebsiteEnquiry(e)) return false;
+      if (sourceFilter === "Office" && isWebsiteEnquiry(e)) return false;
+      if (!q) return true;
+      return [
+        e.applicantName,
+        e.guardianName,
+        e.guardianPhone,
+        e.guardianEmail,
+        e.enquiryNo,
+        e.targetClassLabel,
+        classLabel(db, e.targetClassId),
+        e.source,
+        e.notes,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [allEnquiries, db, query, statusFilter, sourceFilter]);
 
   async function convert(app) {
     try {
@@ -87,31 +108,297 @@ export default function AdmissionsPage({ workspace }) {
     }
   }
 
+  const applications = db.admissionApplications || [];
+
   return (
     <>
       <PageHeader
         title="Admissions & Enquiries"
-        subtitle="Manage enquiries, verify documents and convert approved applicants into active student accounts."
-        action={
-          !isPreview && (
-            <div className="actions">
-              <Button icon={Plus} onClick={() => setEnqModal(true)}>
-                New Enquiry
-              </Button>
-              <Button kind="primary" icon={Plus} onClick={() => setAppModal(true)}>
-                New Application
-              </Button>
-            </div>
-          )
-        }
+        subtitle="View live website admission enquiries, contact parents via Call or WhatsApp, and track approved applications."
       />
 
-      <Tabs items={["Applications", "Enquiries"]} value={tab} onChange={setTab} />
+      <section className="clerk-stats-grid" aria-label="Enquiry summary">
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>
+            Total Enquiries
+          </span>
+          <strong>{counts.total}</strong>
+          <small>All recorded enquiries</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>
+            New / Unread
+          </span>
+          <strong>{counts.newCount}</strong>
+          <small>Waiting for first response</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>
+            Open Follow-ups
+          </span>
+          <strong>{counts.openCount}</strong>
+          <small>New, contacted &amp; follow-up</small>
+        </div>
+        <div className="clerk-stat-card">
+          <span className="muted" style={{ fontSize: 12 }}>
+            From Website
+          </span>
+          <strong>{counts.websiteCount}</strong>
+          <small>motherteresaacademybaraut.in</small>
+        </div>
+      </section>
+
+      <Tabs
+        items={["Enquiries", "Applications"]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      {tab === "Enquiries" && (
+        <Panel
+          title={`Admission Enquiries (${filteredEnquiries.length})`}
+          action={
+            <div className="actions" style={{ flexWrap: "wrap" }}>
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                  padding: "4px 8px",
+                  background: "var(--card)",
+                }}
+              >
+                <Search size={14} />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search name, phone, class..."
+                  style={{
+                    border: 0,
+                    outline: "none",
+                    background: "transparent",
+                    width: 170,
+                  }}
+                />
+              </label>
+              <select
+                aria-label="Filter by source"
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+              >
+                <option value="All">All sources</option>
+                <option value="Website">Website only</option>
+                <option value="Office">Office / Walk-in</option>
+              </select>
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="All">All statuses</option>
+                {STATUS_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
+        >
+          <div className="padded" style={{ display: "grid", gap: 12 }}>
+            {filteredEnquiries.map((enq) => {
+              const gradeText =
+                enq.targetClassLabel || classLabel(db, enq.targetClassId);
+              const fromWeb = isWebsiteEnquiry(enq);
+              const phoneHref = enq.guardianPhone
+                ? `tel:${String(enq.guardianPhone).replace(/\s+/g, "")}`
+                : "";
+              const whatsappDigits = waNumber(enq.guardianPhone);
+              const whatsappHref =
+                whatsappDigits.length >= 10
+                  ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent(
+                      `Hello ${enq.guardianName || ""}, thank you for your admission enquiry at Mother Teresa Academy, Baraut.`,
+                    )}`
+                  : "";
+
+              return (
+                <div
+                  key={enq.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 12,
+                    padding: 16,
+                    background: "var(--card)",
+                    display: "grid",
+                    gap: 10,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "flex-start",
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: "grid", gap: 4 }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          flexWrap: "wrap",
+                        }}
+                      >
+                        <strong style={{ fontSize: 15 }}>
+                          {enq.applicantName || enq.guardianName}
+                        </strong>
+                        <small className="muted">{enq.enquiryNo}</small>
+                        {fromWeb && (
+                          <StatusBadge tone="blue">
+                            <Globe
+                              size={11}
+                              style={{ marginRight: 3, verticalAlign: "-1px" }}
+                            />
+                            Website
+                          </StatusBadge>
+                        )}
+                      </div>
+                      <div className="muted" style={{ fontSize: 13 }}>
+                        Parent / Guardian: <b>{enq.guardianName || "—"}</b>
+                        {gradeText && gradeText !== "—"
+                          ? ` · Grade: ${gradeText}`
+                          : ""}
+                        {enq.enquiryDate
+                          ? ` · ${displayDate(enq.enquiryDate)}`
+                          : ""}
+                      </div>
+                      <div className="muted" style={{ fontSize: 12 }}>
+                        Source: {enq.source || "Walk-in"}
+                      </div>
+                    </div>
+
+                    <StatusBadge tone={toneForStatus(enq.status)}>
+                      {enq.status || "New"}
+                    </StatusBadge>
+                  </div>
+
+                  {(phoneHref || whatsappHref || enq.guardianEmail) && (
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 8,
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                      }}
+                    >
+                      {phoneHref && (
+                        <a
+                          href={phoneHref}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            borderRadius: 8,
+                            border: "1px solid var(--border)",
+                            background: "var(--surface, rgba(0,0,0,0.03))",
+                            color: "inherit",
+                            fontSize: 13,
+                            fontWeight: 500,
+                            textDecoration: "none",
+                          }}
+                        >
+                          <Phone size={14} /> Call {enq.guardianPhone}
+                        </a>
+                      )}
+                      {whatsappHref && (
+                        <a
+                          href={whatsappHref}
+                          target="_blank"
+                          rel="noreferrer"
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            borderRadius: 8,
+                            border: "1px solid rgba(22, 163, 74, 0.35)",
+                            background: "rgba(22, 163, 74, 0.1)",
+                            color: "#15803d",
+                            fontSize: 13,
+                            fontWeight: 500,
+                            textDecoration: "none",
+                          }}
+                        >
+                          <MessageSquare size={14} /> WhatsApp
+                        </a>
+                      )}
+                      {enq.guardianEmail && (
+                        <a
+                          href={`mailto:${enq.guardianEmail}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 6,
+                            padding: "6px 12px",
+                            borderRadius: 8,
+                            border: "1px solid var(--border)",
+                            background: "var(--surface, rgba(0,0,0,0.03))",
+                            color: "inherit",
+                            fontSize: 13,
+                            fontWeight: 500,
+                            textDecoration: "none",
+                          }}
+                        >
+                          <Mail size={14} /> {enq.guardianEmail}
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {enq.notes && (
+                    <div
+                      style={{
+                        fontSize: 13,
+                        lineHeight: 1.5,
+                        background: "var(--surface, rgba(0,0,0,0.03))",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                        padding: "10px 12px",
+                      }}
+                    >
+                      <small
+                        className="muted"
+                        style={{ display: "block", marginBottom: 2, fontSize: 11 }}
+                      >
+                        Enquiry Message
+                      </small>
+                      {enq.notes}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            {!filteredEnquiries.length && (
+              <EmptyState
+                title="No matching enquiries"
+                detail="New admission enquiries submitted on motherteresaacademybaraut.in will appear here automatically."
+              />
+            )}
+          </div>
+        </Panel>
+      )}
 
       {tab === "Applications" && (
-        <Panel title="Admission Applications">
+        <Panel title={`Admission Applications (${applications.length})`}>
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {(db.admissionApplications || []).map((app) => (
+            {applications.map((app) => (
               <div
                 key={app.id}
                 style={{
@@ -154,230 +441,16 @@ export default function AdmissionsPage({ workspace }) {
                 </div>
               </div>
             ))}
-          </div>
-        </Panel>
-      )}
-
-      {tab === "Enquiries" && (
-        <Panel title={`Admission Enquiries (${(db.admissionEnquiries || []).length})`}>
-          <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {[...(db.admissionEnquiries || [])]
-              .sort((a, b) =>
-                String(b.createdAt || b.enquiryDate || "").localeCompare(
-                  String(a.createdAt || a.enquiryDate || ""),
-                ),
-              )
-              .map((enq) => {
-                const gradeLabel =
-                  enq.targetClassLabel || classLabel(db, enq.targetClassId);
-                const fromWebsite = String(enq.source || "")
-                  .toLowerCase()
-                  .includes("website");
-                return (
-                  <div
-                    key={enq.id}
-                    style={{
-                      border: "1px solid var(--border)",
-                      borderRadius: 10,
-                      padding: 14,
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: 10,
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <strong>
-                          {enq.applicantName} ({enq.enquiryNo})
-                        </strong>
-                        {fromWebsite && (
-                          <StatusBadge tone="blue">Website</StatusBadge>
-                        )}
-                      </div>
-                      <div className="muted" style={{ fontSize: 13 }}>
-                        Guardian: {enq.guardianName} ({enq.guardianPhone || "—"}) ·{" "}
-                        {gradeLabel} · Source: {enq.source}
-                        {enq.enquiryDate ? ` · ${displayDate(enq.enquiryDate)}` : ""}
-                      </div>
-                      {enq.guardianEmail && (
-                        <div className="muted" style={{ fontSize: 12 }}>
-                          Email: {enq.guardianEmail}
-                        </div>
-                      )}
-                      {enq.notes && <small className="muted">{enq.notes}</small>}
-                    </div>
-                    <div className="actions">
-                      <StatusBadge status={enq.status} />
-                      {!isPreview && enq.status !== "Converted" && (
-                        <Button
-                          onClick={() => {
-                            setAppForm({
-                              applicantName: enq.applicantName,
-                              guardianName: enq.guardianName,
-                              phone: enq.guardianPhone,
-                              email: enq.guardianEmail || "",
-                              dob: "",
-                              gender: "Female",
-                              targetClassId:
-                                enq.targetClassId || db.classes?.[0]?.id || "",
-                              previousSchool: "",
-                              submitForReview: true,
-                              remarks: [
-                                `From ${enq.enquiryNo}`,
-                                enq.targetClassLabel
-                                  ? `Requested: ${enq.targetClassLabel}`
-                                  : "",
-                              ]
-                                .filter(Boolean)
-                                .join(" · "),
-                            });
-                            setAppModal(true);
-                          }}
-                        >
-                          Create Application
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            {!(db.admissionEnquiries || []).length && (
-              <p className="muted">
-                No admission enquiries yet. Website enquiries from
-                motherteresaacademybaraut.in will appear here automatically.
-              </p>
+            {!applications.length && (
+              <EmptyState
+                title="No applications yet"
+                detail="Approved admission applications will appear here."
+              />
             )}
           </div>
         </Panel>
       )}
 
-      {enqModal && (
-        <Modal title="Log Admission Enquiry" onClose={() => setEnqModal(false)}>
-          <form onSubmit={submitEnquiry} style={{ display: "grid", gap: 10 }}>
-            <Field label="Applicant Name">
-              <input
-                required
-                value={enqForm.applicantName}
-                onChange={(e) =>
-                  setEnqForm({ ...enqForm, applicantName: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Guardian Name">
-              <input
-                required
-                value={enqForm.guardianName}
-                onChange={(e) =>
-                  setEnqForm({ ...enqForm, guardianName: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Guardian Phone">
-              <input
-                value={enqForm.guardianPhone}
-                onChange={(e) =>
-                  setEnqForm({ ...enqForm, guardianPhone: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Target Class">
-              <select
-                value={enqForm.targetClassId}
-                onChange={(e) =>
-                  setEnqForm({ ...enqForm, targetClassId: e.target.value })
-                }
-              >
-                {(db.classes || [])
-                  .filter((c) => c.status !== "Archived")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {classLabel(db, c.id)}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <Field label="Notes">
-              <textarea
-                rows={2}
-                value={enqForm.notes}
-                onChange={(e) =>
-                  setEnqForm({ ...enqForm, notes: e.target.value })
-                }
-              />
-            </Field>
-            {error && <p className="error">{error}</p>}
-            <Button type="submit" kind="primary">
-              Save Enquiry
-            </Button>
-          </form>
-        </Modal>
-      )}
-
-      {appModal && (
-        <Modal title="New Admission Application" onClose={() => setAppModal(false)}>
-          <form onSubmit={submitApplication} style={{ display: "grid", gap: 10 }}>
-            <Field label="Applicant Name">
-              <input
-                required
-                value={appForm.applicantName}
-                onChange={(e) =>
-                  setAppForm({ ...appForm, applicantName: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Guardian Name">
-              <input
-                required
-                value={appForm.guardianName}
-                onChange={(e) =>
-                  setAppForm({ ...appForm, guardianName: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Phone">
-              <input
-                value={appForm.phone}
-                onChange={(e) =>
-                  setAppForm({ ...appForm, phone: e.target.value })
-                }
-              />
-            </Field>
-            <Field label="Target Class & Section">
-              <select
-                required
-                value={appForm.targetClassId}
-                onChange={(e) =>
-                  setAppForm({ ...appForm, targetClassId: e.target.value })
-                }
-              >
-                {(db.classes || [])
-                  .filter((c) => c.status !== "Archived")
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {classLabel(db, c.id)}
-                    </option>
-                  ))}
-              </select>
-            </Field>
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={appForm.submitForReview}
-                onChange={(e) =>
-                  setAppForm({ ...appForm, submitForReview: e.target.checked })
-                }
-              />
-              Route to Super Admin Approval Centre (uncheck only for pre-approved entry)
-            </label>
-            {error && <p className="error">{error}</p>}
-            <Button type="submit" kind="primary">
-              Submit Application
-            </Button>
-          </form>
-        </Modal>
-      )}
       {convertedCredentials && (
         <StudentCredentialsSuccessModal
           data={convertedCredentials}

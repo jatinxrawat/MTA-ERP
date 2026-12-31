@@ -173,7 +173,7 @@ export default function ClerkDashboard({ workspace }) {
           )}
           {can("students.create") && (
             <Link to="/clerk/admissions" className="clerk-quick-btn">
-              <BookOpenCheck size={18} /> New Admission Enquiry
+              <BookOpenCheck size={18} /> Admission Enquiries
             </Link>
           )}
           {can("timetable.view") && (
