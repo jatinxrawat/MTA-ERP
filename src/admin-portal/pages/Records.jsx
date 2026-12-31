@@ -1065,7 +1065,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             credentials.role === "student"
               ? () => {
                   setCredentials(null);
-                  go("/admin/students/create");
+                  go(path + "/create");
                 }
               : undefined
           }

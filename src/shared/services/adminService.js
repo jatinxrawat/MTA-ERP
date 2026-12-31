@@ -588,7 +588,8 @@ export async function registerPerson(role, input) {
 export function editPerson(role, id, input, reason) {
   let mobileSync = null;
   return transaction((db) => {
-    const actor = requireAdmin(db),
+    const actor =
+        role === "student" ? payrollActor(db, "students.edit") : requireAdmin(db),
       row = ref(db, tables[role], id),
       before = structuredClone(row);
     check(reason?.trim(), "Enter a reason for this change.");
@@ -1422,7 +1423,10 @@ export function saveRecord(type, input, id = null, reason = "") {
 }
 export function archiveRecord(type, id, reason) {
   return transaction((db) => {
-    const actor = requireAdmin(db);
+    const actor =
+      type === "students"
+        ? payrollActor(db, "students.edit")
+        : requireAdmin(db);
     check(
       [...managedTypes, ...Object.values(tables)].includes(type) &&
       reason?.trim(),
