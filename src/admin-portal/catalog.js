@@ -435,27 +435,27 @@ const basicEmployment = [
 const identity = [
   f("name", "Full name", "text", true),
   f("photo", "Photograph", "photo"),
-  f("gender", "Gender", ["", "Female", "Male", "Other"], true),
-  f("dob", "Date of birth", "date", true),
+  f("gender", "Gender", ["", "Female", "Male", "Other"]),
+  f("dob", "Date of birth", "date"),
 ];
 const contact = [
-  f("email", "Email", "email", true),
-  f("phone", "Contact number", "tel", true),
-  f("address", "Address", "textarea", true),
-  f("emergencyContact", "Emergency contact", "text", true),
+  f("email", "Email", "email"),
+  f("phone", "Contact number", "tel"),
+  f("address", "Address", "textarea"),
+  f("emergencyContact", "Emergency contact"),
 ];
 const employment = [
   f("employeeId", "Employee ID (auto-generated if blank)"),
-  f("designation", "Designation", "text", true),
-  f("department", "Department", "text", true),
-  f("qualifications", "Qualifications", "text", true),
+  f("designation", "Designation"),
+  f("department", "Department"),
+  f("qualifications", "Qualifications"),
   f("experience", "Experience"),
-  f("joined", "Joining date", "date", true),
+  f("joined", "Joining date", "date"),
   f("employmentType", "Employment type", [
     "Permanent",
     "Contract",
     "Part-time",
-  ], true),
+  ]),
 ];
 const account = [
   f(

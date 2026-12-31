@@ -328,6 +328,12 @@ export async function registerPerson(role, input) {
     const db = readDatabase();
     authorize(db);
     check(tables[role], "Choose a supported role.");
+    check(String(nextInput.name || "").trim(), "Enter a full name.");
+    if (role !== "student") {
+      const staff = [...db.teachers, ...db.clerks];
+      if (nextInput.employeeId) unique(staff, "employeeId", nextInput.employeeId);
+      if (nextInput.email) unique(staff, "email", nextInput.email);
+    }
     const tempPassword =
       nextInput.temporaryPassword ||
       (role === "student"
@@ -478,23 +484,9 @@ export async function registerPerson(role, input) {
       profile.photo = input.photo || "/crest.svg";
     }
     if (role === "teacher") {
-      check(String(input.gender || "").trim(), "Select gender.");
-      check(String(input.dob || "").trim(), "Enter date of birth.");
-      check(String(input.email || "").trim(), "Enter email address.");
-      check(String(input.phone || "").trim(), "Enter contact number.");
-      check(String(input.address || "").trim(), "Enter address.");
-      check(
-        String(input.emergencyContact || "").trim(),
-        "Enter emergency contact.",
-      );
-      check(String(input.designation || "").trim(), "Enter designation.");
-      check(String(input.department || "").trim(), "Enter department.");
-      check(String(input.qualifications || "").trim(), "Enter qualifications.");
-      check(String(input.joined || "").trim(), "Enter joining date.");
-      check(
-        String(input.employmentType || "").trim(),
-        "Select employment type.",
-      );
+      profile.joined = String(input.joined || "").trim() || today();
+      profile.employmentType =
+        String(input.employmentType || "").trim() || "Permanent";
       pushClerkComplianceNotice(db, {
         title: `New teacher joined: ${name}`,
         body: `${name} (${profile.employeeId || "New Staff"}) joined on ${profile.joined || today()}. Please update their details on the CBSE OASIS and UDISE+ portals.`,
