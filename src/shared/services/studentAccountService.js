@@ -36,14 +36,18 @@ function check(ok, message) {
 /**
  * Computes consistent student portal account status indicator across portals.
  */
-export function deriveStudentAccountState(student, user) {
+export function deriveStudentAccountState(student, user, { profileOnly = false } = {}) {
   if (!student) {
     return { status: "Account Not Created", tone: "neutral" };
   }
   if (student.provisioningStatus === "Provisioning Failed") {
     return { status: "Provisioning Failed", tone: "red" };
   }
-  if (!student.studentId || !user || (!student.authUid && !user.uid && !user.authUid)) {
+  // Clerk snapshots include the student profile but exclude private login records.
+  if (profileOnly && !user && student.authUid && student.studentId) {
+    user = { status: "Active", accountStatus: student.accountStatus };
+  }
+  if (!student.studentId || !user || (!student.authUid && !user.uid && !user.authUid && !user.linked)) {
     return { status: "Account Not Created", tone: "amber" };
   }
   if (

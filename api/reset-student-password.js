@@ -1,24 +1,7 @@
 import crypto from "node:crypto";
-import { initializeApp, cert, getApps } from "firebase-admin/app";
+import { getAdminApp } from "./_firebaseAdmin.js";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-
-function getAdminApp() {
-  if (getApps().length) return getApps()[0];
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
-  if (!raw) {
-    throw Error(
-      "Server is missing FIREBASE_SERVICE_ACCOUNT environment variable. Add your Firebase service account JSON in Vercel Project Settings → Environment Variables.",
-    );
-  }
-  let serviceAccount;
-  try {
-    serviceAccount = JSON.parse(raw);
-  } catch {
-    throw Error("FIREBASE_SERVICE_ACCOUNT is not valid JSON.");
-  }
-  return initializeApp({ credential: cert(serviceAccount) });
-}
 
 function generateTempPassword(length = 14) {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -73,7 +56,7 @@ export default async function handler(req, res) {
     }
 
     const { profileId, reason, identityVerified, newPassword } = req.body || {};
-    if (!profileId || typeof profileId !== "string") {
+    if (!profileId || typeof profileId !== "string" || profileId.includes("/")) {
       return res.status(400).json({ error: "Student profileId is required." });
     }
     if (!identityVerified) {
@@ -84,7 +67,7 @@ export default async function handler(req, res) {
     }
 
     const stuSnap = await db.collection("students").doc(profileId).get();
-    if (!stuSnap.exists) {
+    if (!stuSnap.exists || (isPermittedClerk && (stuSnap.data().branchId || "main") !== (caller.branchId || "main"))) {
       return res.status(404).json({ error: "Student record not found." });
     }
     const student = stuSnap.data();

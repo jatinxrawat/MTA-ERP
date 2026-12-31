@@ -1,9 +1,6 @@
 import { useState } from "react";
 import {
-  KeyRound,
-  LogOut,
   Power,
-  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   UserPlus,
@@ -44,6 +41,7 @@ function formatTimestamp(ts) {
 export function StudentAccountManagementPanel({
   db,
   student,
+  account,
   isAdmin = false,
   canManageAccounts = false,
   canResetPassword = false,
@@ -51,10 +49,10 @@ export function StudentAccountManagementPanel({
   onUpdated,
 }) {
   const { notify } = useToast();
-  const user = (db?.users || []).find(
+  const user = account ?? (db?.users || []).find(
     (u) => u.profileId === student?.id && u.role === "student",
   );
-  const accountState = deriveStudentAccountState(student, user);
+  const accountState = deriveStudentAccountState(student, user, { profileOnly: !!db?.clerkPermissions && account === undefined });
 
   const [actionModal, setActionModal] = useState("");
   const [reason, setReason] = useState("");
@@ -130,6 +128,11 @@ export function StudentAccountManagementPanel({
             </div>
           </div>
           <div className="actions" style={{ flexWrap: "wrap" }}>
+            {!needsProvision && allowManage && (
+              <Button icon={Power} onClick={() => openModal(isDisabled ? "activate" : "deactivate")}>
+                {isDisabled ? "Activate account" : "Deactivate account"}
+              </Button>
+            )}
             {needsProvision && allowProvision && (
               <Button
                 kind="primary"
@@ -144,7 +147,7 @@ export function StudentAccountManagementPanel({
 
         <dl className="admin-details">
           <div>
-            <dt>Student ID (Mobile No.)</dt>
+            <dt>Student ID</dt>
             <dd style={{ fontFamily: "monospace", fontWeight: 700 }}>
               {student.studentId || student.phone || "Not Assigned"}
             </dd>
@@ -168,19 +171,19 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Account Creation Date</dt>
             <dd>
-              {user?.createdAt || student.createdAt
+              {user?.partial ? "—" : user?.createdAt || student.createdAt
                 ? displayDate((user?.createdAt || student.createdAt).slice(0, 10))
                 : "—"}
             </dd>
           </div>
           <div>
             <dt>Last Login Date</dt>
-            <dd>{user?.lastLoginAt ? formatTimestamp(user.lastLoginAt) : "Never signed in"}</dd>
+            <dd>{user?.partial ? "—" : user?.lastLoginAt ? formatTimestamp(user.lastLoginAt) : "Never signed in"}</dd>
           </div>
           <div>
             <dt>Password Setup Status</dt>
             <dd>
-              {!user
+              {user?.partial ? "—" : !user
                 ? "Not Provisioned"
                 : user.mustChangePassword || user.passwordChangeRequired
                   ? "Pending First-Login Setup"
@@ -190,7 +193,7 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Last Password Change</dt>
             <dd>
-              {user?.passwordChangedAt
+              {user?.partial ? "—" : user?.passwordChangedAt
                 ? formatTimestamp(user.passwordChangedAt)
                 : user?.lastResetAt
                   ? formatTimestamp(user.lastResetAt)
@@ -200,7 +203,7 @@ export function StudentAccountManagementPanel({
           <div>
             <dt>Verified Recovery Email</dt>
             <dd>
-              {user?.recoveryEmail
+              {user?.summaryOnly ? "Restricted" : user?.recoveryEmail
                 ? `${user.recoveryEmail} (${user.recoveryEmailVerified ? "Verified" : "Unverified"})`
                 : "School-assisted office reset only"}
             </dd>

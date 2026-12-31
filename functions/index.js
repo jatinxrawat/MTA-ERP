@@ -6,7 +6,24 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 
 import { throttle as enforceRateLimit } from "./identity.js";
 export { schoolLogin, changeSchoolPassword, recoverSchoolPassword, registerSchoolPerson } from "./identity.js";
+import { studentAccountSummary } from "./studentAccountSummary.js";
 initializeApp();
+
+export const clerkStudentAccountSummary = onCall(async (request) => {
+  const db = getFirestore();
+  const actor = await verifyCaller(db, request.auth, "students.view");
+  const summary = await studentAccountSummary(db, actor.userDoc, request.data?.profileId);
+  if (!summary) throw new HttpsError("not-found", "Student record not found.");
+  return summary;
+});
+
+function checkStudentBranch(actor, student) {
+  if (actor.role === "clerk" && (!student ||
+      (student.branchId || "main") !== (actor.userDoc.branchId || "main"))) {
+    throw new HttpsError("not-found", "Student record not found.");
+  }
+}
+
 const MIN_PASSWORD_LENGTH = 12;
 
 function normalizeStudentMobile(value) {
@@ -133,6 +150,7 @@ export const adminResetStudentPassword = onCall(async (request) => {
     throw new HttpsError("not-found", "Student record not found.");
   }
   const student = studentSnap.data();
+  checkStudentBranch(actor, student);
   const usersSnap = await db
     .collection("users")
     .where("profileId", "==", profileId)
@@ -207,6 +225,7 @@ export const adminManageStudentAccount = onCall(async (request) => {
   }
 
   const studentRef = db.collection("students").doc(String(profileId));
+  if (actor.role === "clerk") checkStudentBranch(actor, (await studentRef.get()).data());
   const usersSnap = await db
     .collection("users")
     .where("profileId", "==", profileId)

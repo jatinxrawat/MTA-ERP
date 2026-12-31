@@ -599,7 +599,11 @@ export function editPerson(role, id, input, reason) {
     check(fields.name?.trim(), "Enter a name.");
     if (role === "student") {
       unique(db.students, "admission", fields.admission || row.admission, id);
-      if (fields.phone !== undefined) {
+      const cloudClerk = actor.role === "clerk" && isFirebaseConfigured();
+      if (cloudClerk && fields.phone !== undefined && fields.phone !== row.phone) {
+        check(!row.authUid && !row.studentId, "Ask an admin to change a linked login mobile number.");
+      }
+      if (fields.phone !== undefined && (!cloudClerk || fields.phone !== row.phone)) {
         const nextRawPhone = String(fields.phone || "").trim();
         const nextMobile = normalizeStudentMobile(nextRawPhone);
         if (nextRawPhone) {
@@ -622,7 +626,7 @@ export function editPerson(role, id, input, reason) {
             "Another student already uses this mobile number.",
           );
           const oldMobile = normalizeStudentMobile(row.studentId || row.phone);
-          if (nextMobile !== oldMobile) {
+          if (!cloudClerk && nextMobile !== oldMobile) {
             row.studentId = nextMobile;
           }
           const u = db.users.find((x) => x.profileId === id && x.role === "student");
@@ -642,7 +646,9 @@ export function editPerson(role, id, input, reason) {
           }
         }
       }
-      enrol(db, row, {
+      const enrollmentChanged = (fields.classId && fields.classId !== row.classId) ||
+        (fields.roll != null && Number(fields.roll) !== Number(row.roll));
+      if (!cloudClerk || enrollmentChanged) enrol(db, row, {
         ...row,
         ...fields,
         roll:
@@ -658,7 +664,8 @@ export function editPerson(role, id, input, reason) {
         id,
       );
     Object.assign(row, fields);
-    if (role === "student") {
+    // Cloud clerks edit the student profile only. Guardian links are admin-managed.
+    if (role === "student" && !(actor.role === "clerk" && isFirebaseConfigured())) {
       db.guardianRelationships
         .filter((g) => g.studentId === id)
         .forEach((g) => {

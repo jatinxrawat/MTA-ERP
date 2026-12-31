@@ -95,7 +95,7 @@ export function StudentDirectoryPage({ workspace }) {
         const user = (db.users || []).find(
           (u) => u.profileId === s.id && u.role === "student",
         );
-        const accountState = deriveStudentAccountState(s, user);
+        const accountState = deriveStudentAccountState(s, user, { profileOnly: true });
         return {
           student: s,
           className: classLabel(db, s.classId),

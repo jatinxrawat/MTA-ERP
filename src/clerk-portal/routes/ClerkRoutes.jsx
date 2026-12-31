@@ -19,7 +19,6 @@ import ClassTimetableBuilder from "../../shared/components/ClassTimetableBuilder
 import TeacherLabLogsPanel from "../../shared/components/TeacherLabLogsPanel.jsx";
 import ArchivedStudentsPanel from "../../shared/components/ArchivedStudentsPanel.jsx";
 import ClerkDashboard from "../pages/Dashboard.jsx";
-import ClassesAndSectionsPage from "../pages/ClassesAndSectionsPage.jsx";
 import {
   StudentDirectoryPage,
 } from "../pages/StudentsPages.jsx";
@@ -34,34 +33,18 @@ import {
   DailyCollectionAndReportsPage,
   FeeAccountsPage,
   FeeDashboardPage,
-  FeeInstalmentsPage,
-  FeeStructuresPage,
   OutstandingFeesPage,
-  PaymentsAndReceiptsPage,
 } from "../pages/FeesPages.jsx";
-import {
-  ClerkExamDetailRedirectPage,
-  ClerkExaminationsPage,
-  ClerkExamResultsPage,
-  ClerkExamSchedulePage,
-  ClerkExamWizardWrapper,
-  ClerkMarksMonitoringPage,
-  RegisterTeacherPage,
-  TeacherDirectoryPage,
-} from "../pages/AcademicsPages.jsx";
 import {
   ClerkLeaveApplicationsPage,
   StaffAttendanceViewPage,
-  StudentAttendanceViewPage,
 } from "../pages/AttendancePages.jsx";
 import {
-  CalendarPage,
   CertificatesPage,
   ClerkProfilePage,
   ClerkSettingsPage,
   IdCardsPage,
   MyActivityPage,
-  NoticesPage,
   ReportsPage,
 } from "../pages/OperationsPages.jsx";
 
@@ -126,12 +109,14 @@ function ClerkStudentOverviewRoute({ workspace }) {
 function ClerkStudentManageRoute({ workspace }) {
   const { studentId } = useParams();
   return (
-    <Records
-      page="students"
-      db={workspace.db}
-      sessionId={workspace.sessionId}
-      subpath={studentId}
-    />
+    <div className="admin-shell" style={{ display: "contents" }}>
+      <Records
+        page="students"
+        db={workspace.db}
+        sessionId={workspace.sessionId}
+        subpath={studentId}
+      />
+    </div>
   );
 }
 

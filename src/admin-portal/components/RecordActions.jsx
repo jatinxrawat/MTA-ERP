@@ -1,6 +1,9 @@
 import {frozenPayroll} from "../../shared/services/teacherPayroll.js";
 import { Results } from "./AcademicViews.jsx";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { readEnv } from "../../shared/utils/env.js";
+import { callBackend, getFirebaseAuth, isFirebaseConfigured } from "../../config/firebase/index.js";
+import { recordIdCardGeneration } from "../../shared/services/clerkOperationsService.js";
 import { Link } from "react-router-dom";
 import {
   Button,
@@ -110,10 +113,57 @@ const studentTabs = {
   "Account settings": "users",
   "Activity history": "auditLogs",
 };
+function useStudentAccount(db, row, clerkStudent) {
+  const local = clerkStudent && db.users.find((u) => u.profileId === row.id && u.role === "student");
+  const remote = clerkStudent && !local && isFirebaseConfigured() && db.actor?.role === "clerk";
+  const [summary, setSummary] = useState(null);
+  const [revision, refresh] = useState(0);
+  const profileId = row.id;
+  useEffect(() => {
+    if (!remote) return;
+    const controller = new AbortController();
+    async function load() {
+      if (readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true") {
+        const { account } = await callBackend("clerkStudentAccountSummary", { profileId });
+        if (!controller.signal.aborted) setSummary({ profileId, account });
+        return;
+      }
+      const token = await getFirebaseAuth().currentUser.getIdToken();
+      const response = await fetch("/api/student-account-summary", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ profileId }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error("Account lookup failed.");
+      const { account } = await response.json();
+      if (!controller.signal.aborted) setSummary({ profileId, account });
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted) setSummary({ profileId, failed: true });
+    });
+    return () => controller.abort();
+  }, [remote, profileId, revision, row.accountStatus, row.authUid]);
+  const current = summary?.profileId === profileId ? summary : null;
+  const fallback = current?.failed && row.authUid && row.studentId
+    ? { linked: true, summaryOnly: true, partial: true, status: "Active", accountStatus: row.accountStatus }
+    : undefined;
+  return {
+    account: remote ? current?.account ?? fallback : local,
+    loading: remote && !current,
+    failed: remote && current?.failed,
+    reload: () => refresh((v) => v + 1),
+  };
+}
+
 export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
+  const clerkStudent = page === "students" && Array.isArray(db.clerkPermissions);
+  const allowed = (permission) => !clerkStudent ||
+    (db.actor?.mode !== "Preview" && db.clerkPermissions.includes(permission));
+  const summary = useStudentAccount(db, row, clerkStudent);
   const key = row.source || collections[page],
     person = roleFor[page],
-    account = db.users.find((u) => u.profileId === row.id),
+    account = clerkStudent ? summary.account : db.users.find((u) => u.profileId === row.id),
     [tab, setTab] = useState("Overview"),
     [ctClassId, setCtClassId] = useState(""),
     [ctBusy, setCtBusy] = useState(false),
@@ -182,7 +232,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Publish frozen payslip
           </Button>
         )}
-        {canEdit && <Button onClick={onEdit}>Edit record</Button>}
+        {canEdit && allowed("students.edit") && <Button onClick={onEdit}>Edit record</Button>}
         {page === "teachers" && (
           <Link className="btn" to={"/admin/portal-access?teacher=" + row.id}>
             Open Teacher Portal
@@ -392,7 +442,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Correct attendance
           </Button>
         )}
-        {person && !account && (
+        {person && !account && !clerkStudent && (
           <Button onClick={() => onAction("provision")}>
             Create login account
           </Button>
@@ -414,7 +464,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
                 Manage account
               </Button>
             )}
-            {row.role !== "admin" && (
+            {row.role !== "admin" && allowed("students.resetPassword") && (
               <Button onClick={() => onAction("reset")}>
                 Reset credentials
               </Button>
@@ -448,7 +498,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Delete clerk
           </Button>
         )}
-        {page === "students" && (
+        {page === "students" && !clerkStudent && (
           <Button
             onClick={() => onAction("deleteStudent")}
             style={{
@@ -475,7 +525,14 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
         {page === "students" && (
           <Button
             onClick={async () => {
-              await recordExport("students", 1, "ID card");
+              if (clerkStudent) {
+                if (db.actor?.mode !== "Preview") {
+                  recordIdCardGeneration({ classId: row.classId, count: 1 }).catch(() =>
+                    notifyCt("ID card generated, but the history could not be saved.", true));
+                }
+              } else {
+                await recordExport("students", 1, "ID card");
+              }
               downloadPdfDocument("student-id.pdf", {
                 title: "Mother Teresa Academy",
                 subtitle: "Student identification",
@@ -506,7 +563,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
       )}
       {key === "students" && (!sub || sub === "profile") && (
         <div style={{ margin: "12px 0", display: "grid", gap: 12 }}>
-          <StudentPhotoManager student={row} />
+          <StudentPhotoManager student={row} readOnly={!allowed("students.edit")} />
         </div>
       )}
       {!sub || sub === "profile" ? (
@@ -522,26 +579,26 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
           />
           {key === "students" && (
             <div style={{ marginTop: 14 }}>
-              <StudentAccountManagementPanel
-                db={db}
-                student={row}
-                isAdmin
-                canManageAccounts
-                canResetPassword
-                canCreate
-              />
+              {summary.failed && (
+                <div role="alert">
+                  Live account details unavailable. <Button onClick={summary.reload}>Retry</Button>
+                </div>
+              )}
+              {summary.loading ? <p>Loading student account…</p> : (!summary.failed || account) && (
+                <StudentAccountManagementPanel
+                  db={db}
+                  student={row}
+                  account={account}
+                  isAdmin={!clerkStudent}
+                  canManageAccounts={allowed("students.manageAccounts")}
+                  canResetPassword={allowed("students.resetPassword")}
+                  canCreate={allowed("students.create")}
+                  onUpdated={summary.reload}
+                />
+              )}
             </div>
           )}
         </>
-      ) : key === "students" && sub === "users" ? (
-        <StudentAccountManagementPanel
-          db={db}
-          student={row}
-          isAdmin
-          canManageAccounts
-          canResetPassword
-          canCreate
-        />
       ) : linked.length ? (
         linked.map((r) => (
           <details className="record-fold" key={r.id}>
@@ -622,6 +679,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
   const type = row.source || collections[page],
     u = type === "users" ? row : db.users.find((u) => u.profileId === row.id);
   const [reason, setReason] = useState(""),
+    [identityVerified, setIdentityVerified] = useState(false),
     [deleteStep, setDeleteStep] = useState(1),
     [deleteConfirmText, setDeleteConfirmText] = useState(""),
     [decision, setDecision] = useState("Approve"),
@@ -698,7 +756,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             page === "students" ? row.id : u.profileId,
             {
               reason,
-              identityVerified: true,
+              identityVerified,
               newPassword: password || "",
             },
           );
@@ -869,6 +927,13 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             ))}
         {["reset", "provision"].includes(action) && (
           <>
+            {action === "reset" && (page === "students" || u?.role === "student") && (
+              <label className="check-label">
+                <input type="checkbox" required checked={identityVerified}
+                  onChange={(e) => setIdentityVerified(e.target.checked)} />
+                I verified the student’s or authorised guardian’s identity
+              </label>
+            )}
             {action === "reset" && u && u.role !== "student" && (
               <Field label="Login ID / Username">
                 <input

@@ -1,3 +1,4 @@
+import "../admin.css";
 import SalarySettings from "../../shared/components/SalarySettings.jsx";
 import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
 import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
@@ -157,7 +158,7 @@ function cell(db, type, r, k) {
   if (k === "accountStatus") {
     if (type === "students") {
       const user = db.users.find((u) => u.profileId === r.id && u.role === "student");
-      return deriveStudentAccountState(r, user).status;
+      return deriveStudentAccountState(r, user, { profileOnly: !!db.clerkPermissions }).status;
     }
     return db.users.find((u) => u.profileId === r.id)?.status || "No account";
   }
@@ -435,7 +436,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
   const creating = ["create", "register"].includes(subpath),
     routeId = subpath.split("/")[0],
     detail =
-      picked ||
+      (picked && page === "students" ? db.students.find((s) => s.id === picked.id) : picked) ||
       (!creating &&
         routeId &&
         (records.find((x) => x.id === routeId) ||
@@ -454,6 +455,11 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
     }
   };
   const saved = (data) => {
+    if (data?.temporaryPassword && subpath && page === "students") {
+      setDialog("");
+      setCredentials(data);
+      return;
+    }
     close();
     if (data?.temporaryPassword) setCredentials(data);
   };
@@ -986,7 +992,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           onSaved={saved}
         />
       )}
-      {detail && !creating && !editing && !dialog && (
+      {detail && !creating && !editing && !dialog && !credentials && (
         <RecordDetail
           {...{ db, page }}
           row={{ ...detail, source: detail.source || type }}
@@ -1062,7 +1068,10 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                     (s) => s.id === credentials.profileId,
                   );
                   setCredentials(null);
-                  if (target) setPicked(target);
+                  if (target) {
+                    setPicked(target);
+                    setDialog("studentProfile");
+                  }
                 }
               : undefined
           }
