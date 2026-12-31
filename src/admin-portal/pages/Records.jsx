@@ -60,6 +60,7 @@ import { AnalyticsChart } from "./Dashboard.jsx";
 import { StudentImport } from "../components/StudentImport.jsx";
 import { StudentOverviewModal } from "../components/StudentOverviewModal.jsx";
 import { TeacherOverviewModal } from "../components/TeacherOverviewModal.jsx";
+import { ClerkOverviewModal } from "../components/ClerkOverviewModal.jsx";
 import { AutoPayrollPanel } from "../components/AutoPayrollPanel.jsx";
 import { BulkStudentProvisioningModal } from "../../shared/components/BulkStudentProvisioningModal.jsx";
 import BulkClassPromoteModal from "../../shared/components/BulkClassPromoteModal.jsx";
@@ -639,7 +640,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                       ))}
                       <td>
                         <div className="actions" style={{ gap: 6, flexWrap: "nowrap" }}>
-                          {(page === "students" || page === "teachers") && (
+                          {(page === "students" || page === "teachers" || page === "clerks") && (
                             <Button
                               aria-label={"Profile " + label}
                               style={{ padding: "5px 10px", fontSize: 12.5, minHeight: 32 }}
@@ -648,7 +649,9 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
                                 setDialog(
                                   page === "students"
                                     ? "studentProfile"
-                                    : "teacherProfile",
+                                    : page === "teachers"
+                                      ? "teacherProfile"
+                                      : "clerkProfile",
                                 );
                               }}
                             >
@@ -864,6 +867,13 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         <TeacherOverviewModal
           db={db}
           teacher={detail}
+          onClose={close}
+        />
+      )}
+      {dialog === "clerkProfile" && detail && page === "clerks" && (
+        <ClerkOverviewModal
+          db={db}
+          clerk={detail}
           onClose={close}
         />
       )}

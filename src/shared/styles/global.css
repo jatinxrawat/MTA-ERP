@@ -1590,6 +1590,7 @@ select {
   width: min(470px, calc(100% - 28px));
   max-height: 85dvh;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 0;
   background: var(--card);
   color: var(--text);
@@ -1599,6 +1600,7 @@ select {
 }
 .dialog::backdrop {
   background: #0f1d32aa;
+  overscroll-behavior: contain;
 }
 .dialog-head {
   display: flex;
@@ -1611,9 +1613,11 @@ select {
   background: var(--card);
   padding: 10px 12px 10px 20px;
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 .dialog-body {
   padding: 20px;
+  overscroll-behavior: contain;
 }
 .dialog-body form,
 .login-form form {
@@ -1633,6 +1637,20 @@ select {
   height: 100dvh;
   max-height: 100dvh;
   border-radius: 14px 0 0 14px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+.drawer .dialog-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 .dialog.wide {
   width: min(1040px, calc(100vw - 32px));
@@ -3962,5 +3980,81 @@ select {
   .exam-stats-5,
   .exam-stats-6 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Shared fee & workspace grid/card classes (used by both Clerk & Admin portals) */
+.clerk-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.clerk-stat-card {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 6px;
+  box-shadow: var(--shadow);
+  text-decoration: none;
+}
+.clerk-stat-card strong {
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.clerk-stat-card small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.clerk-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.clerk-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.clerk-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.clerk-form-grid .span2 {
+  grid-column: 1 / -1;
+}
+.clerk-receipt-box {
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--page);
+  display: grid;
+  gap: 8px;
+}
+@media (max-width: 900px) {
+  .clerk-two-col,
+  .clerk-three-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .clerk-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .clerk-stat-card {
+    padding: 13px;
+  }
+  .clerk-stat-card strong {
+    font-size: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .clerk-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

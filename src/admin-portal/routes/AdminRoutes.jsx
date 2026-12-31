@@ -39,6 +39,7 @@ import {
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import {
   Brand,
+  ConfirmDialog,
   IconButton,
   Modal,
   SearchBar,
@@ -131,6 +132,7 @@ function AdminWorkspace() {
     [compact, setCompact] = useState(false),
     [overlay, setOverlay] = useState(""),
     [accountOpen, setAccountOpen] = useState(false),
+    [logoutOpen, setLogoutOpen] = useState(false),
     [q, setQ] = useState(""),
     [selected, setSelected] = useState("");
   const profileRef = useRef(null);
@@ -205,7 +207,7 @@ function AdminWorkspace() {
     return <Navigate to="/admin/classes" replace />;
   const sessionId = selected || db.sessionId,
     close = () => setOverlay(""),
-    navProps = { compact, setCompact, logout, page, session, onGo: close },
+    navProps = { compact, setCompact, logout: () => { close(); setLogoutOpen(true); }, page, session, onGo: close },
     adminFeeWorkspace = {
       db,
       session,
@@ -362,7 +364,7 @@ function AdminWorkspace() {
                     className="admin-account-item is-danger"
                     onClick={() => {
                       setAccountOpen(false);
-                      logout();
+                      setLogoutOpen(true);
                     }}
                   >
                     <LogOut size={15} aria-hidden="true" />
@@ -506,6 +508,19 @@ function AdminWorkspace() {
             {!results.length && <p>No matching records.</p>}
           </div>
         </Modal>
+      )}
+      {logoutOpen && (
+        <ConfirmDialog
+          title="Log out"
+          label="Yes, log out"
+          onClose={() => setLogoutOpen(false)}
+          onConfirm={() => {
+            setLogoutOpen(false);
+            logout();
+          }}
+        >
+          <p>Are you sure you want to log out of the Admin Portal?</p>
+        </ConfirmDialog>
       )}
     </div>
   );

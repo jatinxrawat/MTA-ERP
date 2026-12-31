@@ -17,6 +17,7 @@ import {
 import {
   Brand,
   Button,
+  ConfirmDialog,
   IconButton,
   Modal,
   StudentAvatar,
@@ -41,6 +42,7 @@ export function StudentLayout({ workspace, children }) {
   const loc = useLocation();
   const [compact, setCompact] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
@@ -81,8 +83,8 @@ export function StudentLayout({ workspace, children }) {
           <button
             type="button"
             onClick={() => {
-              authService.logout();
-              navigate("/student/login");
+              setMobileMenuOpen(false);
+              setLogoutOpen(true);
             }}
           >
             <LogOut size={17} />
@@ -257,6 +259,20 @@ export function StudentLayout({ workspace, children }) {
         >
           {navContent(() => setMobileMenuOpen(false))}
         </Modal>
+      )}
+      {logoutOpen && (
+        <ConfirmDialog
+          title="Sign out"
+          label="Yes, sign out"
+          onClose={() => setLogoutOpen(false)}
+          onConfirm={() => {
+            setLogoutOpen(false);
+            authService.logout();
+            navigate("/student/login");
+          }}
+        >
+          <p>Are you sure you want to sign out of the Student Portal?</p>
+        </ConfirmDialog>
       )}
     </div>
   );

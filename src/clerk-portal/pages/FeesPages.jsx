@@ -95,7 +95,13 @@ export function FeeDashboardPage({ workspace }) {
         subtitle="Real-time ledger totals computed from immutable assessments, concessions and receipts."
         action={
           can("fees.collect") && (
-            <Link to="/clerk/fees/collect">
+            <Link
+              to={
+                workspace.clerkProfile?.designation === "Super Admin"
+                  ? "/admin/student-fees"
+                  : "/clerk/fees/tracker"
+              }
+            >
               <Button kind="primary" icon={IndianRupee}>
                 Collect Fee
               </Button>

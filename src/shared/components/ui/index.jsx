@@ -410,11 +410,13 @@ export function Modal({
     dialog.showModal();
     openModalCount += 1;
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     return () => {
       dialog.close();
       openModalCount = Math.max(0, openModalCount - 1);
       if (openModalCount === 0) {
         document.body.style.overflow = "";
+        document.documentElement.style.overflow = "";
       }
       previous?.focus();
     };

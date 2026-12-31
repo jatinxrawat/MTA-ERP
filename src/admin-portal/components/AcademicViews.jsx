@@ -96,87 +96,380 @@ export function AllocationCoverage({ db, sessionId }) {
     [ids, setIds] = useState([]),
     [reason, setReason] = useState(""),
     [error, setError] = useState(""),
+    [search, setSearch] = useState(""),
     { notify } = useToast();
-  const rows = db.teacherAssignments.filter(
+
+  const rows = (db.teacherAssignments || []).filter(
     (r) => r.sessionId === sessionId && effective(r),
   );
-  const classes = db.classes.filter(
+  const classes = (db.classes || []).filter(
     (c) => c.sessionId === sessionId && c.status !== "Archived",
   );
+  const activeSubjects = (db.subjects || []).filter(
+    (s) => s.status !== "Archived",
+  );
+  const teachers = (db.teachers || []).filter((t) => t.status !== "Archived");
+
   const missingClasses = classes.filter(
-      (c) => !rows.some((a) => a.classId === c.id),
-    ),
-    missingSubjects = db.subjects.filter(
-      (s) => s.status !== "Archived" && !rows.some((a) => a.subjectId === s.id),
+    (c) => !rows.some((a) => a.classId === c.id),
+  );
+  const missingSubjects = activeSubjects.filter(
+    (s) => !rows.some((a) => a.subjectId === s.id),
+  );
+
+  const teacherStats = teachers
+    .map((t) => {
+      const assigned = rows.filter((r) => r.teacherId === t.id);
+      const summary = assigned.map((r) => {
+        const cls = classLabel(db, r.classId);
+        const sub = (db.subjects || []).find((s) => s.id === r.subjectId)?.name;
+        return [cls, sub].filter(Boolean).join(" · ");
+      });
+      return {
+        teacher: t,
+        count: assigned.length,
+        summary,
+      };
+    })
+    .sort((a, b) => b.count - a.count || (a.teacher.name || "").localeCompare(b.teacher.name || ""));
+
+  const filteredTeachers = teacherStats.filter((item) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (item.teacher.name || "").toLowerCase().includes(q) ||
+      item.summary.some((s) => s.toLowerCase().includes(q))
     );
+  });
+
+  const maxCount = Math.max(1, ...teacherStats.map((t) => t.count));
+  const teachersWithWork = teacherStats.filter((t) => t.count > 0).length;
+  const coveredClasses = classes.length - missingClasses.length;
+  const coveredSubjects = activeSubjects.length - missingSubjects.length;
+
   return (
-    <details className="panel admin-expand">
-      <summary>Allocation coverage and workload</summary>
-      <div className="padded">
-        <p>
-          Unassigned classes ·{" "}
-          {missingClasses.map((c) => classLabel(db, c.id)).join(", ") || "None"}
-        </p>
-        <p>
-          Unassigned subjects ·{" "}
-          {missingSubjects.map((s) => s.name).join(", ") || "None"}
-        </p>
-        {db.teachers.map((t) => (
-          <div className="admin-line" key={t.id}>
-            {t.name}
-            <b>{rows.filter((r) => r.teacherId === t.id).length} allocations</b>
+    <Panel
+      title="Teacher Assignment Summary"
+      subtitle="See which classes or subjects still need a teacher and how many classes each teacher handles."
+      action={
+        <Button
+          onClick={() => setShow(true)}
+          disabled={!rows.length}
+        >
+          Remove Multiple
+        </Button>
+      }
+    >
+      <div className="padded" style={{ display: "grid", gap: 16 }}>
+        <div className="clerk-stats-grid">
+          <div className="clerk-stat-card">
+            <small>Classes Assigned</small>
+            <strong>
+              {coveredClasses} / {classes.length}
+            </strong>
+            <small>
+              {missingClasses.length
+                ? `${missingClasses.length} class(es) still need a teacher`
+                : "All classes have a teacher"}
+            </small>
           </div>
-        ))}
-        <Button onClick={() => setShow(true)}>End multiple allocations</Button>
+          <div className="clerk-stat-card">
+            <small>Subjects Assigned</small>
+            <strong>
+              {coveredSubjects} / {activeSubjects.length}
+            </strong>
+            <small>
+              {missingSubjects.length
+                ? `${missingSubjects.length} subject(s) unassigned`
+                : "All subjects are covered"}
+            </small>
+          </div>
+          <div className="clerk-stat-card">
+            <small>Teachers Assigned</small>
+            <strong>
+              {teachersWithWork} / {teachers.length}
+            </strong>
+            <small>
+              {teachers.length - teachersWithWork > 0
+                ? `${teachers.length - teachersWithWork} teacher(s) have no class yet`
+                : "Every teacher is assigned"}
+            </small>
+          </div>
+          <div className="clerk-stat-card">
+            <small>Total Active Assignments</small>
+            <strong>{rows.length}</strong>
+            <small>Class &amp; subject pairs in this session</small>
+          </div>
+        </div>
+
+        {(missingClasses.length > 0 || missingSubjects.length > 0) && (
+          <div className="clerk-two-col">
+            <div
+              style={{
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                padding: 12,
+                display: "grid",
+                gap: 8,
+                background: "var(--page)",
+              }}
+            >
+              <strong style={{ fontSize: 13 }}>
+                Classes needing a teacher ({missingClasses.length})
+              </strong>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {missingClasses.length ? (
+                  missingClasses.map((c) => (
+                    <StatusBadge key={c.id} tone="amber">
+                      {classLabel(db, c.id)}
+                    </StatusBadge>
+                  ))
+                ) : (
+                  <StatusBadge tone="green">All classes covered</StatusBadge>
+                )}
+              </div>
+            </div>
+
+            <div
+              style={{
+                border: "1px solid var(--border)",
+                borderRadius: 10,
+                padding: 12,
+                display: "grid",
+                gap: 8,
+                background: "var(--page)",
+              }}
+            >
+              <strong style={{ fontSize: 13 }}>
+                Subjects needing a teacher ({missingSubjects.length})
+              </strong>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {missingSubjects.length ? (
+                  missingSubjects.map((s) => (
+                    <StatusBadge key={s.id} tone="amber">
+                      {s.name}
+                    </StatusBadge>
+                  ))
+                ) : (
+                  <StatusBadge tone="green">All subjects covered</StatusBadge>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "grid", gap: 10 }}>
+          <div
+            className="actions between"
+            style={{ flexWrap: "wrap", gap: 8, alignItems: "center" }}
+          >
+            <strong style={{ fontSize: 14 }}>Workload by Teacher</strong>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search teacher, class or subject..."
+              style={{
+                maxWidth: 260,
+                width: "100%",
+                padding: "7px 10px",
+                borderRadius: 8,
+                border: "1px solid var(--border)",
+                background: "var(--card)",
+                color: "var(--text)",
+                fontSize: 13,
+              }}
+            />
+          </div>
+
+          <div style={{ display: "grid", gap: 8 }}>
+            {filteredTeachers.map(({ teacher, count, summary }) => {
+              const pct = Math.round((count / maxCount) * 100);
+              const initial = (teacher.name || "T")
+                .trim()
+                .charAt(0)
+                .toUpperCase();
+              return (
+                <div
+                  key={teacher.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    padding: "12px 14px",
+                    display: "grid",
+                    gap: 8,
+                    background: "var(--card)",
+                  }}
+                >
+                  <div
+                    className="actions between"
+                    style={{ gap: 10, flexWrap: "wrap" }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: "50%",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontWeight: 700,
+                          fontSize: 13,
+                          background: count
+                            ? "color-mix(in srgb, var(--accent) 14%, transparent)"
+                            : "var(--hover)",
+                          color: count ? "var(--accent)" : "var(--muted)",
+                        }}
+                      >
+                        {initial}
+                      </span>
+                      <div>
+                        <strong style={{ fontSize: 14 }}>{teacher.name}</strong>
+                        {teacher.employeeId && (
+                          <div className="muted" style={{ fontSize: 11.5 }}>
+                            ID: {teacher.employeeId}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <StatusBadge tone={count ? "blue" : "amber"}>
+                      {count === 0
+                        ? "No classes yet"
+                        : `${count} ${count === 1 ? "assignment" : "assignments"}`}
+                    </StatusBadge>
+                  </div>
+
+                  <div
+                    style={{
+                      height: 6,
+                      borderRadius: 999,
+                      background: "var(--hover)",
+                      overflow: "hidden",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${count ? Math.max(8, pct) : 0}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        background: "var(--accent)",
+                        transition: "width 0.25s ease",
+                      }}
+                    />
+                  </div>
+
+                  {summary.length > 0 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {summary.map((label, idx) => (
+                        <span
+                          key={idx}
+                          style={{
+                            fontSize: 12,
+                            padding: "3px 8px",
+                            borderRadius: 6,
+                            background: "var(--page)",
+                            border: "1px solid var(--border)",
+                            color: "var(--text)",
+                          }}
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            {!filteredTeachers.length && (
+              <p className="muted" style={{ fontSize: 13 }}>
+                No matching teachers found.
+              </p>
+            )}
+          </div>
+        </div>
       </div>
+
       {show && (
-        <Modal title="End teaching allocations" onClose={() => setShow(false)}>
+        <Modal
+          title="Remove multiple assignments"
+          onClose={() => {
+            setShow(false);
+            setError("");
+          }}
+        >
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               try {
                 await endAllocations(ids, reason);
-                notify("Allocations ended");
+                notify("Assignments removed");
                 setShow(false);
                 setIds([]);
+                setReason("");
               } catch (err) {
                 setError(err.message);
               }
             }}
           >
-            {rows.map((r) => (
-              <label key={r.id} className="check-label">
-                <input
-                  type="checkbox"
-                  checked={ids.includes(r.id)}
-                  onChange={(e) =>
-                    setIds(
-                      e.target.checked
-                        ? [...ids, r.id]
-                        : ids.filter((id) => id !== r.id),
-                    )
-                  }
-                />
-                {db.teachers.find((t) => t.id === r.teacherId)?.name} ·{" "}
-                {classLabel(db, r.classId)} ·{" "}
-                {db.subjects.find((s) => s.id === r.subjectId)?.name}
-              </label>
-            ))}
-            <Field label="Reason for ending allocations">
+            <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+              Select the class/subject assignments you want to remove:
+            </p>
+            <div style={{ display: "grid", gap: 6, maxHeight: 260, overflowY: "auto" }}>
+              {rows.map((r) => (
+                <label
+                  key={r.id}
+                  className="check-label"
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    padding: "8px 10px",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ids.includes(r.id)}
+                    onChange={(e) =>
+                      setIds(
+                        e.target.checked
+                          ? [...ids, r.id]
+                          : ids.filter((id) => id !== r.id),
+                      )
+                    }
+                  />
+                  <span>
+                    <strong>
+                      {db.teachers.find((t) => t.id === r.teacherId)?.name || "Teacher"}
+                    </strong>{" "}
+                    · {classLabel(db, r.classId)} ·{" "}
+                    {db.subjects.find((s) => s.id === r.subjectId)?.name || "Subject"}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <Field label="Reason for removing assignments">
               <textarea
                 value={reason}
                 required
+                placeholder="e.g., Timetable reshuffle or teacher left"
                 onChange={(e) => setReason(e.target.value)}
               />
             </Field>
             {error && <p className="error">{error}</p>}
             <Button type="submit" kind="primary" disabled={!ids.length}>
-              Confirm removal
+              Remove {ids.length ? `${ids.length} selected` : "selected"}
             </Button>
           </form>
         </Modal>
       )}
-    </details>
+    </Panel>
   );
 }
 export function AttendanceSummary({ db, sessionId }) {

@@ -33,6 +33,7 @@ import {
 import { STORAGE_KEYS } from "../../shared/constants/storageKeys.js";
 import {
   Brand,
+  ConfirmDialog,
   IconButton,
   ThemeToggle,
   Modal,
@@ -83,7 +84,7 @@ function NavItems({ items, onGo }) {
   ));
 }
 
-export function Sidebar({ onGo, collapse, toggle, mobile = false }) {
+export function Sidebar({ onGo, collapse, toggle, mobile = false, openLogout }) {
   const { logout, db } = useTeacherPortal();
   const [openGroups, setOpenGroups] = useState({
     overview: true,
@@ -170,7 +171,7 @@ export function Sidebar({ onGo, collapse, toggle, mobile = false }) {
             Academic session<strong>{db.academicSessions[0]?.name || "Current"}</strong>
           </span>
         </div>
-        <button title="Log out" onClick={logout}>
+        <button title="Log out" onClick={() => { onGo?.(); openLogout ? openLogout() : logout(); }}>
           <LogOut size={18} />
           <span>Log out</span>
         </button>
@@ -378,7 +379,7 @@ export function Breadcrumb({ label }) {
 }
 
 function Header({ open }) {
-  const { db, photo, logout } = useTeacherPortal(),
+  const { db, photo } = useTeacherPortal(),
     loc = useLocation(),
     [menu, setMenu] = useState(false);
   const active = findActiveNav(loc.pathname),
@@ -454,7 +455,7 @@ function Header({ open }) {
                   {label}
                 </Link>
               ))}
-              <button onClick={logout}>
+              <button onClick={() => { setMenu(false); open("logout"); }}>
                 <LogOut size={16} />
                 Log out
               </button>
@@ -469,7 +470,7 @@ function Header({ open }) {
 export function TeacherLayout() {
   const {session}=useAuth();
   const leaveView=()=>{authService.exitContext();window.location.replace("/admin/portal-access");};
-  const { db, error, reload } = useTeacherPortal(),
+  const { db, error, reload, logout } = useTeacherPortal(),
     [overlay, open] = useState(""),
     [compact, setCompact] = useState(
       () => getStorageItem(STORAGE_KEYS.SIDEBAR) === "compact",
@@ -500,6 +501,7 @@ export function TeacherLayout() {
       <aside className="sidebar">
         <Sidebar
           collapse={compact}
+          openLogout={() => open("logout")}
           toggle={() => {
             setStorageItem(
               STORAGE_KEYS.SIDEBAR,
@@ -528,11 +530,24 @@ export function TeacherLayout() {
       <MobileNavigation onMore={() => open("nav")} />
       {overlay === "nav" && (
         <Modal title="Teacher portal" variant="nav-dialog" onClose={close}>
-          <Sidebar mobile onGo={close} />
+          <Sidebar mobile onGo={close} openLogout={() => open("logout")} />
         </Modal>
       )}
       {overlay === "search" && <GlobalSearch onClose={close} />}
       {overlay === "notices" && <NotificationPanel onClose={close} />}
+      {overlay === "logout" && (
+        <ConfirmDialog
+          title="Log out"
+          label="Yes, log out"
+          onClose={close}
+          onConfirm={() => {
+            close();
+            logout();
+          }}
+        >
+          <p>Are you sure you want to log out of the Teacher Portal?</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

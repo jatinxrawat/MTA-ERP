@@ -22,6 +22,7 @@ import {
 import {
   Brand,
   Button,
+  ConfirmDialog,
   Drawer,
   EmptyState,
   IconButton,
@@ -55,6 +56,7 @@ export function ClerkLayout({ workspace, children }) {
     }
   });
   const [profileOpen, setProfileOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
   const [query, setQuery] = useState("");
 
   function markNotifRead(ids) {
@@ -100,9 +102,14 @@ export function ClerkLayout({ workspace, children }) {
     return ((parts[0]?.[0] || "C") + (parts[1]?.[0] || "")).toUpperCase();
   }, [clerkProfile]);
 
-  function handleLogout() {
+  function requestLogout() {
     setMobileNavOpen(false);
     setProfileOpen(false);
+    setLogoutOpen(true);
+  }
+
+  function confirmLogout() {
+    setLogoutOpen(false);
     authService.logout();
     navigate("/clerk/login");
   }
@@ -351,7 +358,7 @@ export function ClerkLayout({ workspace, children }) {
         {session?.actingRole !== "clerk" && (
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={requestLogout}
             title="Log out"
             aria-label="Log out"
           >
@@ -472,7 +479,7 @@ export function ClerkLayout({ workspace, children }) {
               <IconButton
                 className="clerk-logout-btn"
                 label="Log out"
-                onClick={handleLogout}
+                onClick={requestLogout}
               >
                 <LogOut size={17} />
               </IconButton>
@@ -753,7 +760,7 @@ export function ClerkLayout({ workspace, children }) {
               ) : (
                 <Button
                   icon={LogOut}
-                  onClick={handleLogout}
+                  onClick={requestLogout}
                 >
                   Log out
                 </Button>
@@ -761,6 +768,17 @@ export function ClerkLayout({ workspace, children }) {
             </div>
           </div>
         </Modal>
+      )}
+
+      {logoutOpen && (
+        <ConfirmDialog
+          title="Log out"
+          label="Yes, log out"
+          onClose={() => setLogoutOpen(false)}
+          onConfirm={confirmLogout}
+        >
+          <p>Are you sure you want to log out of the Clerk Portal?</p>
+        </ConfirmDialog>
       )}
     </div>
   );
