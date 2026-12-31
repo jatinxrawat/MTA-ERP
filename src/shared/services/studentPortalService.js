@@ -3,6 +3,7 @@ import { requireStudent } from "./authService.js";
 import { computeStudentFeeAccount } from "./clerkFeeService.js";
 import { dayOffset, schoolWorkingDay, today } from "../utils/dates.js";
 import { normalizeGoogleDriveLink } from "../utils/validation.js";
+import { isNoticeVisibleToStudent as checkNoticeForStudent } from "../utils/noticeTargeting.js";
 
 const stamp = () => new Date().toISOString();
 
@@ -18,31 +19,7 @@ const DEFAULT_STUDENT_PREFS = Object.freeze({
 });
 
 function isNoticeVisibleToStudent(notice, refDate, studentClassId) {
-  if (!notice || notice.status === "Archived" || notice.status === "Draft") {
-    return false;
-  }
-  if (notice.expiryDate && notice.expiryDate < refDate) return false;
-
-  const aud = String(notice.audience || "").toLowerCase();
-  if (
-    aud.includes("teacher") &&
-    !aud.includes("student") &&
-    !aud.includes("all")
-  ) {
-    return false;
-  }
-  if (aud.includes("staff only")) return false;
-  const cat = String(notice.category || "").toLowerCase();
-  if (cat === "staff notice" || cat === "attendance") return false;
-  const noticeClassId = notice.targetClassId || notice.classId;
-  if (
-    noticeClassId &&
-    studentClassId &&
-    noticeClassId !== studentClassId
-  ) {
-    return false;
-  }
-  return true;
+  return checkNoticeForStudent(notice, { refDate, studentClassId });
 }
 
 function buildStudentAttendanceSummary(db, studentId, classIds, sessionId, refDate) {

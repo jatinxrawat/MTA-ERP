@@ -514,17 +514,35 @@ export async function publishNoticeViaClerk(input, noticeId = null) {
     check(body, "Enter notice details.");
     const clerk = db.clerks.find((c) => c.id === actor.clerkProfileId);
     const existing = noticeId ? db.notices.find((n) => n.id === noticeId) : null;
+    const targetRole = input.targetRole || input.audience || "All";
+    const targetClassIds = Array.isArray(input.targetClassIds)
+      ? input.targetClassIds.filter(Boolean)
+      : input.targetClassId
+        ? [input.targetClassId]
+        : input.classId
+          ? [input.classId]
+          : [];
+    const primaryClassId = targetClassIds.length === 1 ? targetClassIds[0] : "";
     const record = {
       id: existing?.id || `notice-${uid().slice(0, 8)}`,
       title,
       body,
-      category: input.category || "Administrative Notice",
-      audience: input.audience || "All Staff & Students",
+      content: body,
+      shortDescription: body.slice(0, 140),
+      category: input.category || "General Notice",
+      audience: targetRole,
+      targetRole,
+      targetClassId: primaryClassId,
+      targetClassIds,
+      classId: primaryClassId,
       priority: input.priority || "Normal",
       pinned: Boolean(input.pinned),
       date: input.date || today(),
+      publishedDate: input.date || today(),
       sessionId: input.sessionId || db.sessionId,
       sender: clerk?.name ? `${clerk.name} (Office)` : "School Office",
+      publishedBy: clerk?.name ? `${clerk.name} (Office)` : "School Office",
+      sourceRole: "clerk",
       status: "Published",
       readBy: existing?.readBy || [],
       attachments: input.attachments || [],

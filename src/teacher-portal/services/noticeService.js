@@ -289,4 +289,47 @@ export const noticeService = {
       }
     });
   },
+  publish(input) {
+    return change((db) => {
+      const title = String(input.title || "").trim();
+      const body = String(input.body || "").trim();
+      if (!title) throw Error("Enter a notice title.");
+      if (!body) throw Error("Enter the notice message.");
+      const targetClassIds = Array.isArray(input.targetClassIds)
+        ? [...new Set(input.targetClassIds.filter(Boolean))]
+        : [];
+      if (!targetClassIds.length) {
+        throw Error("Select at least one class (or All classes).");
+      }
+      const teacher = db.teachers?.[0];
+      const dateStr = today();
+      const record = {
+        id: `notice-${crypto.randomUUID().slice(0, 8)}`,
+        title,
+        body,
+        content: body,
+        shortDescription: body.slice(0, 140),
+        category: input.category || "Academic notice",
+        priority: input.priority || "Normal",
+        audience: "Students & Teachers",
+        targetRole: "Students & Teachers",
+        targetClassIds,
+        targetClassId: targetClassIds.length === 1 ? targetClassIds[0] : "",
+        classId: targetClassIds.length === 1 ? targetClassIds[0] : "",
+        senderTeacherId: teacher?.id || "",
+        sourceRole: "teacher",
+        publishedBy: teacher?.name || "Teacher",
+        sender: teacher?.name || "Teacher",
+        date: dateStr,
+        publishedDate: dateStr,
+        sessionId: db.sessionId,
+        status: "Published",
+        read: true,
+        readBy: teacher?.id ? [teacher.id] : [],
+        attachments: [],
+      };
+      db.notices = [record, ...(db.notices || [])];
+      logActivity(db, `Published notice: ${title}`);
+    });
+  },
 };

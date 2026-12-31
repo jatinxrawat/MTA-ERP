@@ -599,7 +599,14 @@ export function StudyMaterialsPage({ workspace }) {
       if (onlySaved && !r.bookmarked) return false;
       if (
         q &&
-        ![r.title, r.resourceType, r.subjectName, r.chapterName, r.description]
+        ![
+          r.title,
+          r.resourceType,
+          r.subjectName,
+          r.teacherName,
+          r.chapterName,
+          r.description,
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q)
@@ -612,8 +619,8 @@ export function StudyMaterialsPage({ workspace }) {
   return (
     <>
       <PageHeader
-        title="Study Materials & Resources"
-        subtitle="Class notes, worksheets, presentations and sample papers shared by teachers."
+        title="Notes & Study Materials"
+        subtitle="Year-round class notes, worksheets, presentations and sample papers shared by your teachers."
       />
 
       <Panel title="Resource Library">
@@ -671,7 +678,16 @@ export function StudyMaterialsPage({ workspace }) {
                 </div>
                 <strong>{r.title}</strong>
                 <small className="muted">
-                  {r.resourceType} · {r.chapterName} · {r.teacherName}
+                  {[
+                    r.resourceType || "Notes",
+                    r.chapterName,
+                    r.teacherName ? `Teacher: ${r.teacherName}` : "",
+                    r.publishedDate || r.publishedAt
+                      ? displayDate(String(r.publishedDate || r.publishedAt).slice(0, 10))
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </small>
                 <p style={{ margin: 0, fontSize: 13 }}>{r.description}</p>
                 <div className="actions between">

@@ -199,8 +199,8 @@ async function account(db, role, profile, input) {
               : [],
       createdAt: stamp(),
       revision: 1,
-      mustChangePassword: false,
-      passwordChangeRequired: false,
+      mustChangePassword: ["teacher", "clerk"].includes(role),
+      passwordChangeRequired: ["teacher", "clerk"].includes(role),
       googleLinked: false,
       googleEmail: "",
       googleLinkedAt: null,
@@ -486,6 +486,13 @@ export async function registerPerson(role, input) {
         String(input.employmentType || "").trim(),
         "Select employment type.",
       );
+      pushClerkComplianceNotice(db, {
+        title: `New teacher joined: ${name}`,
+        body: `${name} (${profile.employeeId || "New Staff"}) joined on ${profile.joined || today()}. Please update their details on the CBSE OASIS and UDISE+ portals.`,
+        category: "General Notice",
+        priority: "High",
+        sender: actor.name || "Administration",
+      });
     }
     if (role === "teacher" && nextInput.authUid)
       profile.authUid = nextInput.authUid;
@@ -1405,6 +1412,131 @@ export function archiveRecord(type, id, reason) {
   });
 }
 
+function pushClerkComplianceNotice(
+  db,
+  { title, body, category = "General Notice", priority = "High", sender = "Administration" },
+) {
+  db.notices ??= [];
+  const dateStr = today();
+  db.notices.unshift({
+    id: `notice-cb-${uid().slice(0, 8)}`,
+    title,
+    body,
+    content: body,
+    shortDescription: body.slice(0, 140),
+    category,
+    priority,
+    audience: "Clerk",
+    targetRole: "Clerk",
+    date: dateStr,
+    publishedDate: dateStr,
+    sessionId: db.sessionId,
+    sender,
+    publishedBy: sender,
+    sourceRole: "admin",
+    status: "Published",
+    readBy: [],
+    attachments: [],
+  });
+}
+
+export function createSchoolBranchAdmin({
+  branchName,
+  branchCode = "",
+  adminName,
+  loginId,
+  temporaryPassword = "",
+}) {
+  return transaction(async (db) => {
+    const actor = requireAdmin(db);
+    const name = String(branchName || "").trim();
+    const cleanedAdminName = String(adminName || "").trim() || `${name} Admin`;
+    const cleanedLogin = String(loginId || "").trim().toLowerCase().replace(/\s+/g, "");
+    check(name, "Enter the school / branch name.");
+    check(cleanedLogin && cleanedLogin.length >= 3, "Enter a valid admin login ID (at least 3 characters).");
+    unique(db.users, "loginId", cleanedLogin);
+
+    const code =
+      String(branchCode || "").trim().toLowerCase().replace(/[^a-z0-9-]/g, "") ||
+      name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") ||
+      `branch-${uid().slice(0, 6)}`;
+
+    db.schoolBranches ??= [];
+    check(
+      !db.schoolBranches.some((b) => String(b.code || "").toLowerCase() === code),
+      `Branch code "${code}" already exists.`,
+    );
+
+    const password = temporaryPassword || generateTeacherTemporaryPassword(cleanedAdminName);
+    check(password.length >= 6, "Use at least six characters for the temporary password.");
+
+    const branch = {
+      id: `branch-${uid().slice(0, 8)}`,
+      name,
+      code,
+      status: "Active",
+      createdAt: stamp(),
+      createdBy: actor.name || actor.userId,
+    };
+
+    const salt = uid();
+    const userId = uid();
+    const adminUser = {
+      id: userId,
+      uid: userId,
+      profileId: userId,
+      name: cleanedAdminName,
+      loginId: cleanedLogin,
+      loginMobile: cleanedLogin,
+      role: "admin",
+      isSuperAdmin: false,
+      branchId: branch.id,
+      branchName: branch.name,
+      status: "Active",
+      accountStatus: "Active",
+      permissions: [],
+      createdAt: stamp(),
+      revision: 1,
+      mustChangePassword: true,
+      passwordChangeRequired: true,
+      googleLinked: false,
+      googleEmail: "",
+      googleLinkedAt: null,
+      passwordChangedAt: null,
+      lastLoginAt: null,
+      recoveryEmail: "",
+      recoveryEmailVerified: false,
+      salt,
+      verifier: await verifier(password, salt),
+    };
+
+    branch.adminUserId = adminUser.id;
+    branch.adminLoginId = adminUser.loginId;
+    db.schoolBranches.push(branch);
+    db.users.push(adminUser);
+
+    audit(
+      db,
+      actor,
+      "Created school branch and admin",
+      "schoolBranches",
+      branch.id,
+      null,
+      { id: branch.id, name: branch.name, code: branch.code, adminLoginId: adminUser.loginId },
+    );
+
+    return {
+      branch,
+      credentials: {
+        loginId: adminUser.loginId,
+        temporaryPassword: password,
+        branchName: branch.name,
+        adminName: adminUser.name,
+      },
+    };
+  });
+}
+
 export async function deleteTeacher(id, reason) {
   let removedUser = null;
   let removedTeacher = null;
@@ -1438,6 +1570,13 @@ export async function deleteTeacher(id, reason) {
       null,
       reason.trim(),
     );
+    pushClerkComplianceNotice(db, {
+      title: `Teacher removed: ${removedTeacher.name}`,
+      body: `${removedTeacher.name} (${removedTeacher.employeeId || "Staff"}) was deleted from the ERP. Reason: ${reason.trim()}. Please update the CBSE OASIS and UDISE+ portals accordingly.`,
+      category: "Urgent Alert",
+      priority: "High",
+      sender: actor.name || "Administration",
+    });
   });
 
   if (isFirebaseConfigured()) {

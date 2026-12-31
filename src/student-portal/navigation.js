@@ -40,7 +40,7 @@ export const STUDENT_NAV_GROUPS = [
     group: "Learning",
     items: [
       { path: "assignments", label: "Assignments & Homework", icon: NotebookPen },
-      { path: "materials", label: "Study Materials", icon: BookOpen },
+      { path: "materials", label: "Notes & Study Materials", icon: BookOpen },
     ],
   },
   {

@@ -65,7 +65,7 @@ export const navGroups = [
       },
       {
         path: "/teacher/class-posts",
-        label: "Class Posts",
+        label: "Notes & Study Materials",
         short: "Posts",
         icon: FileUp,
       },

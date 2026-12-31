@@ -4,9 +4,12 @@ import AccountSecuritySection from "@/shared/components/auth/AccountSecuritySect
 import { WhatsAppLinksManager } from "../../shared/components/WhatsAppLinksManager.jsx";
 import { WhatsAppAutomationPanel } from "../../shared/components/WhatsAppAutomationPanel.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, ShieldCheck, GraduationCap, FileSpreadsheet } from "lucide-react";
+import { Building2, Eye, ShieldCheck, GraduationCap, FileSpreadsheet } from "lucide-react";
 import { authService } from "../../shared/services/authService.js";
-import { schoolSettings } from "../../shared/services/adminService.js";
+import {
+  createSchoolBranchAdmin,
+  schoolSettings,
+} from "../../shared/services/adminService.js";
 import {
   Button,
   Field,
@@ -23,6 +26,13 @@ export function PortalAccess({ db }) {
     ),
     [clerkMode, setClerkMode] = useState("Preview"),
     [error, setError] = useState(""),
+    [branchName, setBranchName] = useState(""),
+    [branchAdminName, setBranchAdminName] = useState(""),
+    [branchLoginId, setBranchLoginId] = useState(""),
+    [branchPassword, setBranchPassword] = useState(""),
+    [branchBusy, setBranchBusy] = useState(false),
+    [branchCreds, setBranchCreds] = useState(null),
+    { notify } = useToast(),
     go = useNavigate();
   return (
     <>
@@ -143,6 +153,125 @@ export function PortalAccess({ db }) {
             Open Clerk Portal
           </Button>
         </form>
+      </Panel>
+      <Panel title="School branches & branch admins" icon={Building2}>
+        <div className="padded" style={{ display: "grid", gap: 14 }}>
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            Create separate Admin accounts for additional school branches. Each
+            branch admin is assigned an isolated branch ID and must set a new
+            password on first login.
+          </p>
+          <form
+            className="form-grid"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBranchBusy(true);
+              setError("");
+              try {
+                const res = await createSchoolBranchAdmin({
+                  branchName,
+                  adminName: branchAdminName,
+                  loginId: branchLoginId,
+                  temporaryPassword: branchPassword,
+                });
+                setBranchCreds(res.credentials);
+                setBranchName("");
+                setBranchAdminName("");
+                setBranchLoginId("");
+                setBranchPassword("");
+                notify(`Created branch "${res.branch.name}"`);
+              } catch (err) {
+                setError(err.message);
+                notify(err.message, true);
+              } finally {
+                setBranchBusy(false);
+              }
+            }}
+          >
+            <Field label="Branch / school name" required>
+              <input
+                required
+                placeholder="e.g. MTA Campus 2"
+                value={branchName}
+                onChange={(e) => setBranchName(e.target.value)}
+              />
+            </Field>
+            <Field label="Branch admin name">
+              <input
+                placeholder="e.g. Rajesh Kumar"
+                value={branchAdminName}
+                onChange={(e) => setBranchAdminName(e.target.value)}
+              />
+            </Field>
+            <Field label="Admin login ID / username" required>
+              <input
+                required
+                placeholder="e.g. campus2admin"
+                value={branchLoginId}
+                onChange={(e) => setBranchLoginId(e.target.value)}
+              />
+            </Field>
+            <Field label="Temporary password (auto if blank)">
+              <input
+                type="password"
+                placeholder="Auto: firstname@2026"
+                value={branchPassword}
+                onChange={(e) => setBranchPassword(e.target.value)}
+              />
+            </Field>
+            <div className="span2">
+              <Button kind="primary" type="submit" disabled={branchBusy}>
+                {branchBusy ? "Creating…" : "Create branch admin"}
+              </Button>
+            </div>
+          </form>
+
+          {branchCreds && (
+            <div
+              className="callout"
+              style={{ display: "grid", gap: 4, fontSize: 13 }}
+            >
+              <strong>
+                Branch Admin Created — {branchCreds.branchName}
+              </strong>
+              <span>Login ID: <code>{branchCreds.loginId}</code></span>
+              <span>Temporary Password: <code>{branchCreds.temporaryPassword}</code></span>
+              <small className="muted">
+                Share these credentials safely. The admin must set a private password on first login.
+              </small>
+            </div>
+          )}
+
+          {(db.schoolBranches || []).length > 0 && (
+            <div style={{ display: "grid", gap: 8 }}>
+              <strong style={{ fontSize: 13 }}>Existing Branches</strong>
+              {(db.schoolBranches || []).map((b) => (
+                <div
+                  key={b.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    padding: "10px 12px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <strong>{b.name}</strong>{" "}
+                    <small className="muted">({b.code})</small>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      Admin Login ID: {b.adminLoginId || "—"}
+                    </div>
+                  </div>
+                  <small className="muted">{b.status || "Active"}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Panel>
       <Panel title="Student and clerk previews">
         <form

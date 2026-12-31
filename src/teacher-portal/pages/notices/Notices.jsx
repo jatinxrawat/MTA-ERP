@@ -6,18 +6,22 @@ import {
   CheckCheck,
   Megaphone,
   Paperclip,
+  Plus,
   Settings2,
 } from "lucide-react";
 import {
   Button,
   EmptyState,
+  Field,
   FilterDropdown,
+  Modal,
   PageHeader,
   Panel,
   SearchBar,
   StatusBadge,
   Tabs,
 } from "../../../shared/components/ui/index.jsx";
+import { classInfo } from "../../utils/records.js";
 import { displayDate } from "../../../shared/utils/dates.js";
 import { noticeTypeMeta } from "../../../shared/utils/noticeCategories.js";
 import { useTeacherPortal } from "../../hooks/useTeacherPortal.js";
@@ -63,6 +67,60 @@ export default function Notices() {
   const [notifQuery, setNotifQuery] = useState("");
   const [notifType, setNotifType] = useState("");
   const [notifState, setNotifState] = useState("active");
+  const [sendOpen, setSendOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [noticeForm, setNoticeForm] = useState({
+    title: "",
+    category: "Academic notice",
+    priority: "Normal",
+    body: "",
+    targetClassIds: [],
+  });
+
+  const myClasses = db.classes || [];
+  const allSelected =
+    myClasses.length > 0 &&
+    myClasses.every((c) => noticeForm.targetClassIds.includes(c.id));
+
+  function toggleClass(classId) {
+    setNoticeForm((prev) => ({
+      ...prev,
+      targetClassIds: prev.targetClassIds.includes(classId)
+        ? prev.targetClassIds.filter((id) => id !== classId)
+        : [...prev.targetClassIds, classId],
+    }));
+  }
+
+  function toggleAllClasses() {
+    setNoticeForm((prev) => ({
+      ...prev,
+      targetClassIds: allSelected ? [] : myClasses.map((c) => c.id),
+    }));
+  }
+
+  async function submitNotice(e) {
+    e.preventDefault();
+    if (sending) return;
+    setSending(true);
+    try {
+      const ok = await run(
+        noticeService.publish(noticeForm),
+        "Notice sent to selected classes",
+      );
+      if (ok) {
+        setNoticeForm({
+          title: "",
+          category: "Academic notice",
+          priority: "Normal",
+          body: "",
+          targetClassIds: [],
+        });
+        setSendOpen(false);
+      }
+    } finally {
+      setSending(false);
+    }
+  }
 
   const notices = (db.notices || [])
     .filter((n) => {
@@ -113,6 +171,23 @@ export default function Notices() {
         title="Notices & notifications"
         subtitle="School circulars, acknowledgement requests and module reminders."
       >
+        {myClasses.length > 0 && (
+          <Button
+            kind="primary"
+            icon={Plus}
+            onClick={() => {
+              setNoticeForm((prev) => ({
+                ...prev,
+                targetClassIds: prev.targetClassIds.length
+                  ? prev.targetClassIds
+                  : myClasses.map((c) => c.id),
+              }));
+              setSendOpen(true);
+            }}
+          >
+            Send notice
+          </Button>
+        )}
         <Link className="btn" to="/teacher/settings">
           <Settings2 size={16} />
           Preferences
@@ -363,6 +438,117 @@ export default function Notices() {
             )}
           </Panel>
         </>
+      )}
+
+      {sendOpen && (
+        <Modal
+          title="Send notice to your classes"
+          onClose={() => {
+            if (!sending) setSendOpen(false);
+          }}
+        >
+          <form style={{ display: "grid", gap: 14 }} onSubmit={submitNotice}>
+            <Field label="Title" required>
+              <input
+                required
+                placeholder="e.g. Tomorrow's Maths test syllabus"
+                value={noticeForm.title}
+                onChange={(e) =>
+                  setNoticeForm((p) => ({ ...p, title: e.target.value }))
+                }
+              />
+            </Field>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <Field label="Category">
+                <select
+                  value={noticeForm.category}
+                  onChange={(e) =>
+                    setNoticeForm((p) => ({ ...p, category: e.target.value }))
+                  }
+                >
+                  {NOTICE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Priority">
+                <select
+                  value={noticeForm.priority}
+                  onChange={(e) =>
+                    setNoticeForm((p) => ({ ...p, priority: e.target.value }))
+                  }
+                >
+                  <option value="Normal">Normal</option>
+                  <option value="High">High</option>
+                  <option value="Urgent">Urgent</option>
+                </select>
+              </Field>
+            </div>
+            <fieldset className="field">
+              <legend>
+                Select classes <span style={{ color: "#dc2626" }}>*</span>
+              </legend>
+              <div style={{ display: "grid", gap: 6, marginTop: 6 }}>
+                <label className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAllClasses}
+                  />
+                  <strong>All my assigned classes ({myClasses.length})</strong>
+                </label>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                    gap: 6,
+                    paddingTop: 4,
+                  }}
+                >
+                  {myClasses.map((c) => (
+                    <label className="check-label" key={c.id}>
+                      <input
+                        type="checkbox"
+                        checked={noticeForm.targetClassIds.includes(c.id)}
+                        onChange={() => toggleClass(c.id)}
+                      />
+                      <span>{classInfo(db, c.id)?.label || c.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </fieldset>
+            <Field label="Message" required>
+              <textarea
+                required
+                rows={4}
+                placeholder="Write the notice details for students..."
+                value={noticeForm.body}
+                onChange={(e) =>
+                  setNoticeForm((p) => ({ ...p, body: e.target.value }))
+                }
+              />
+            </Field>
+            <div className="actions between">
+              <Button
+                type="button"
+                disabled={sending}
+                onClick={() => setSendOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                kind="primary"
+                disabled={sending || !noticeForm.targetClassIds.length}
+              >
+                {sending ? "Sending..." : "Send notice"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
       )}
     </>
   );

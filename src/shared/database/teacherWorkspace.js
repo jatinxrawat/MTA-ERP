@@ -9,6 +9,7 @@ import {
 import { sessionFor } from "../services/authService.js";
 import { buildDerivedNotifications } from "../../teacher-portal/services/noticeService.js";
 import { isResponsibilityEditableByTeacher } from "../utils/examinationUtils.js";
+import { isNoticeVisibleToTeacher } from "../utils/noticeTargeting.js";
 
 export function effective(row, date = today()) {
   return (
@@ -229,10 +230,7 @@ function project(db, id) {
       .filter(
         (r) =>
           active(r) &&
-          r.status !== "Archived" &&
-          (!r.targetRole || ["All", "Teacher"].includes(r.targetRole)) &&
-          (!r.teacherId || r.teacherId === id) &&
-          (!r.classId || classes.has(r.classId)),
+          isNoticeVisibleToTeacher(r, { teacherId: id, classIds: classes }),
       )
       .map((r) => ({ ...r, read: r.readBy?.includes(id) || false })),
   };
@@ -383,7 +381,7 @@ export async function changeTeacherWorkspace(mutator) {
           const saved = db.notices.find((x) => x.id === r.id);
           r.readBy = [
             ...new Set([
-              ...(saved.readBy || []).filter((t) => t !== id),
+              ...(saved?.readBy || []).filter((t) => t !== id),
               ...(r.read ? [id] : []),
             ]),
           ];

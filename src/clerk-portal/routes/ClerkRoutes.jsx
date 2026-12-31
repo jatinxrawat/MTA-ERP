@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
+import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
 import { homeFor } from "../../shared/services/authService.js";
 import { useClerkWorkspace } from "../hooks/useClerkWorkspace.js";
 import { ClerkLayout } from "../layouts/ClerkLayout.jsx";
@@ -158,6 +159,10 @@ export default function ClerkRoutes() {
 
   if (loc.pathname === "/clerk/login") {
     return <Navigate to="/clerk/dashboard" replace />;
+  }
+
+  if (isClerk && !isAdminActingAsClerk && session.mustChangePassword) {
+    return <StaffFirstLoginPage role="clerk" />;
   }
 
   return <ClerkWorkspaceRoutes />;

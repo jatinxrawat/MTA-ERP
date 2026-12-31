@@ -30,6 +30,10 @@ import {
   generateIdCardsPdf,
 } from "../../shared/utils/clerkPdfExport.js";
 import { permissionLabel } from "../../shared/utils/clerkPermissions.js";
+import {
+  CLERK_NOTICE_AUDIENCES,
+  isNoticeVisibleToClerk,
+} from "../../shared/utils/noticeTargeting.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
 import { formatINRAscii, paiseToRupeesNumber } from "../../shared/utils/moneyUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
@@ -335,10 +339,15 @@ export function NoticesPage({ workspace }) {
   const [form, setForm] = useState({
     title: "",
     category: "General Notice",
-    audience: "All Staff & Students",
+    audience: "All",
+    targetClassId: "",
     priority: "Normal",
     body: "",
   });
+  const visibleNotices = (db.notices || []).filter(isNoticeVisibleToClerk);
+  const audienceIncludesStudents = ["All", "Students & Teachers", "Student"].includes(
+    form.audience,
+  );
 
   return (
     <>
@@ -357,7 +366,7 @@ export function NoticesPage({ workspace }) {
 
       <Panel title="Published Notices">
         <div className="padded" style={{ display: "grid", gap: 10 }}>
-          {(db.notices || []).map((n) => {
+          {visibleNotices.map((n) => {
             const meta = noticeTypeMeta(n.category);
             const MetaIcon = meta.icon;
             return (
@@ -397,7 +406,8 @@ export function NoticesPage({ workspace }) {
                 </div>
                 <p style={{ margin: 0, fontSize: 13 }}>{n.body || n.description}</p>
                 <small className="muted">
-                  {displayDate(n.date)} · {n.sender || "School Office"}
+                  {displayDate(n.date || n.publishedDate)} · {n.sender || n.publishedBy || "School Office"} ·{" "}
+                  {n.targetRole || n.audience || "All"}
                 </small>
               </div>
             );
@@ -411,8 +421,21 @@ export function NoticesPage({ workspace }) {
             style={{ display: "grid", gap: 16 }}
             onSubmit={async (e) => {
               e.preventDefault();
-              await publishNoticeViaClerk({ ...form, sessionId });
-              notify("Notice published across school portals");
+              await publishNoticeViaClerk({
+                ...form,
+                targetRole: form.audience,
+                targetClassId: audienceIncludesStudents ? form.targetClassId : "",
+                sessionId,
+              });
+              notify("Notice published across selected portals");
+              setForm({
+                title: "",
+                category: "General Notice",
+                audience: "All",
+                targetClassId: "",
+                priority: "Normal",
+                body: "",
+              });
               setModalOpen(false);
             }}
           >
@@ -495,16 +518,37 @@ export function NoticesPage({ workspace }) {
                 gap: 12,
               }}
             >
-              <Field label="Audience">
+              <Field label="Audience *">
                 <select
                   value={form.audience}
                   onChange={(e) => setForm({ ...form, audience: e.target.value })}
                 >
-                  <option>All Staff & Students</option>
-                  <option>Teachers & Staff</option>
-                  <option>Parents & Guardians</option>
+                  {CLERK_NOTICE_AUDIENCES.map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
               </Field>
+              {audienceIncludesStudents && (
+                <Field label="Target Class">
+                  <select
+                    value={form.targetClassId}
+                    onChange={(e) =>
+                      setForm({ ...form, targetClassId: e.target.value })
+                    }
+                  >
+                    <option value="">All Classes</option>
+                    {(db.classes || [])
+                      .filter((c) => c.status !== "Archived")
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {classLabel(db, c.id)}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              )}
               <Field label="Priority">
                 <select
                   value={form.priority}

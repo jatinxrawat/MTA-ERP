@@ -56,14 +56,16 @@ import ExamWizard from "../pages/examinations/ExamWizard.jsx";
 import AdminExamDetails from "../pages/examinations/AdminExamDetails.jsx";
 import "../admin.css";
 
-function AdminNav({ compact, setCompact, onGo, logout, page }) {
+function AdminNav({ compact, setCompact, onGo, logout, page, session }) {
   const [fold, setFold] = useState({});
+  const isBranchAdmin = Boolean(session?.branchId || session?.isSuperAdmin === false);
   return (
     <div className="admin-nav">
       <header className="admin-brand-panel" aria-label="Mother Teresa Academy">
         <Brand />
         <div className="admin-role">
-          <ShieldCheck size={14} aria-hidden="true" /> Super Admin portal
+          <ShieldCheck size={14} aria-hidden="true" />{" "}
+          {isBranchAdmin ? `${session?.branchName || "Branch"} Admin` : "Super Admin portal"}
         </div>
       </header>
       <nav aria-label="Admin navigation">
@@ -193,7 +195,7 @@ function AdminWorkspace() {
     return <Navigate to="/admin/classes" replace />;
   const sessionId = selected || db.sessionId,
     close = () => setOverlay(""),
-    navProps = { compact, setCompact, logout, page, onGo: close };
+    navProps = { compact, setCompact, logout, page, session, onGo: close };
   const results = [
     ...navigation.map(([p, n]) => [p, n, "Module"]),
     ...[
@@ -283,11 +285,16 @@ function AdminWorkspace() {
                       <ShieldCheck size={17} />
                     </span>
                     <div className="admin-account-info">
-                      <strong>{session?.name || "Super Admin"}</strong>
+                      <strong>
+                        {session?.name ||
+                          (session?.branchId ? "Branch Admin" : "Super Admin")}
+                      </strong>
                       <span>
                         {session?.email ||
                           session?.username ||
-                          "Super Admin portal"}
+                          (session?.branchId
+                            ? `${session?.branchName || "Branch"} · Admin`
+                            : "Super Admin portal")}
                       </span>
                     </div>
                   </div>

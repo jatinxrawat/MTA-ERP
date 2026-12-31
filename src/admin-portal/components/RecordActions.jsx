@@ -596,6 +596,8 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
   const type = row.source || collections[page],
     u = type === "users" ? row : db.users.find((u) => u.profileId === row.id);
   const [reason, setReason] = useState(""),
+    [deleteStep, setDeleteStep] = useState(1),
+    [deleteConfirmText, setDeleteConfirmText] = useState(""),
     [decision, setDecision] = useState("Approve"),
     [status, setStatus] = useState(action === "account" ? u.status : "Present"),
     [student, setStudent] = useState(Object.keys(row.marks || {})[0] || ""),
@@ -623,9 +625,27 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     publish: "Publish approved results",
     marks: "Correct examination marks",
   };
+  const expectedDeleteText =
+    action === "delete" ? `DELETE ${String(row.name || "").trim()}` : "";
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
+    if (action === "delete" && deleteStep === 1) {
+      if (!reason.trim()) {
+        setError("Enter a reason for deletion.");
+        return;
+      }
+      setError("");
+      setDeleteStep(2);
+      return;
+    }
+    if (
+      action === "delete" &&
+      deleteConfirmText.trim() !== expectedDeleteText
+    ) {
+      setError(`Type "${expectedDeleteText}" exactly to confirm deletion.`);
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -902,11 +922,39 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
           </>
         )}
         {action === "delete" && (
-          <p className="error" style={{ margin: 0 }}>
-            This permanently removes <strong>{row.name}</strong>, their login
-            account record, username mapping, and class assignments from the
-            ERP. They will immediately lose portal access.
-          </p>
+          <div style={{ display: "grid", gap: 10 }}>
+            <p className="error" style={{ margin: 0 }}>
+              {deleteStep === 1
+                ? (
+                  <>
+                    Are you sure you want to permanently delete{" "}
+                    <strong>{row.name}</strong>? Their login account record,
+                    username mapping, and class assignments will be removed, and
+                    they will immediately lose portal access.
+                  </>
+                )
+                : (
+                  <>
+                    Final confirmation required. Type{" "}
+                    <strong>{expectedDeleteText}</strong> below to permanently
+                    delete <strong>{row.name}</strong>. A CBSE/UDISE+ update
+                    notice will also be sent to the Clerk portal.
+                  </>
+                )}
+            </p>
+            {deleteStep === 2 && (
+              <Field label={`Type "${expectedDeleteText}" to confirm`} required>
+                <input
+                  type="text"
+                  autoFocus
+                  autoComplete="off"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder={expectedDeleteText}
+                />
+              </Field>
+            )}
+          </div>
         )}
         {action === "deleteStudent" && (
           <p className="error" style={{ margin: 0 }}>
@@ -915,30 +963,62 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
             from the ERP. They will immediately lose portal access.
           </p>
         )}
-        <Field
-          label={
-            action === "review"
-              ? "Review remarks"
-              : action === "delete" || action === "deleteStudent"
-                ? "Reason for deletion"
-                : "Reason for change"
-          }
-        >
-          <textarea
-            required
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </Field>
+        {!(action === "delete" && deleteStep === 2) && (
+          <Field
+            label={
+              action === "review"
+                ? "Review remarks"
+                : action === "delete" || action === "deleteStudent"
+                  ? "Reason for deletion"
+                  : "Reason for change"
+            }
+          >
+            <textarea
+              required
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Field>
+        )}
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
         <footer className="form-actions">
-          <Button onClick={onClose}>Cancel</Button>
-          <Button kind="primary" type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Confirm"}
+          {action === "delete" && deleteStep === 2 ? (
+            <Button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setDeleteStep(1);
+                setError("");
+              }}
+            >
+              Back
+            </Button>
+          ) : (
+            <Button type="button" onClick={onClose}>
+              Cancel
+            </Button>
+          )}
+          <Button
+            kind="primary"
+            type="submit"
+            disabled={
+              busy ||
+              (action === "delete" &&
+                deleteStep === 2 &&
+                deleteConfirmText.trim() !== expectedDeleteText)
+            }
+          >
+            {busy
+              ? "Saving…"
+              : action === "delete"
+                ? deleteStep === 1
+                  ? "Continue to confirm"
+                  : "Permanently delete"
+                : "Confirm"}
           </Button>
         </footer>
       </form>

@@ -2,6 +2,8 @@ import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, Link } from "react-router-dom";
 import { Skeleton, PageHeader } from "../../shared/components/ui/index.jsx";
 import { ProtectedRoute } from "../layouts/TeacherLayout.jsx";
+import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
+import { useAuth } from "../../shared/context/AuthContext.jsx";
 
 const Login = lazy(() => import("../pages/Login.jsx"));
 const LessonPlans=lazy(()=>import("../pages/LessonPlans.jsx"));
@@ -75,6 +77,14 @@ const HomeworkDetails = named(
 const Settings = named(() => import("../pages/Profile.jsx"), "Settings");
 
 export default function TeacherRoutes() {
+  const { session } = useAuth();
+  if (
+    session?.role === "teacher" &&
+    !session.actingTeacherId &&
+    session.mustChangePassword
+  ) {
+    return <StaffFirstLoginPage role="teacher" />;
+  }
   return (
     <Suspense fallback={<Skeleton />}>
       <Routes>
