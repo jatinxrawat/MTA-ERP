@@ -5,10 +5,11 @@
   --student-warn: #d97706;
   --student-violet: #7c3aed;
   --rail: 252px;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--page);
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr);
+  overflow-x: clip;
 }
 .student-shell.compact {
   --rail: 74px;
@@ -544,11 +545,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .student-top {
-    padding: 10px 12px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  .student-top-left,
+  .student-top-right {
+    gap: 6px;
+  }
+  .student-top-left select {
+    max-width: 132px;
+    font-size: 12px;
+    padding: 0 10px;
   }
   .student-content {
-    padding: 12px;
+    padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+    overflow-x: clip;
   }
   .student-bottom-nav {
     display: grid;

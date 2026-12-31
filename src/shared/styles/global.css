@@ -2366,17 +2366,41 @@ select {
   .side-inner.nav-dialog {
     width: 100%;
   }
-  .nav-dialog {
-    margin: 0 auto 0 0;
+  .nav-dialog,
+  .dialog.admin-mobile-nav,
+  .dialog.clerk-mobile-nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    right: auto;
+    margin: 0;
     max-height: 100dvh;
     height: 100dvh;
-    width: min(310px, 92vw);
-    border-radius: 0 13px 13px 0;
-    background: var(--sidebar);
+    width: min(320px, 88vw);
+    max-width: 88vw;
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--sidebar, #13283c);
     color: white;
   }
-  .nav-dialog .dialog-body {
+  .nav-dialog .dialog-head,
+  .dialog.admin-mobile-nav .dialog-head,
+  .dialog.clerk-mobile-nav .dialog-head {
+    flex-shrink: 0;
+    padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  .nav-dialog .dialog-body,
+  .dialog.admin-mobile-nav .dialog-body,
+  .dialog.clerk-mobile-nav .dialog-body {
     padding: 0;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
   .nav-dialog .dialog-head {
     background: var(--sidebar);
@@ -2668,7 +2692,10 @@ select {
   }
   .toast {
     bottom: calc(75px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px);
     width: max-content;
+    white-space: normal;
+    text-align: center;
   }
   .info-strip > div {
     padding: 10px 13px;
@@ -2676,12 +2703,17 @@ select {
   .form-grid {
     grid-template-columns: 1fr;
   }
-  .dialog:not(.nav-dialog) {
+  .dialog:not(.nav-dialog):not(.admin-mobile-nav):not(.clerk-mobile-nav) {
     width: 100%;
     max-height: 90dvh;
     margin: auto 0 0;
     border-radius: 15px 15px 0 0;
     padding-bottom: env(safe-area-inset-bottom);
+  }
+  .dialog.wide {
+    width: 100%;
+    height: 92dvh;
+    max-height: 92dvh;
   }
   .dialog.drawer {
     height: 90dvh;

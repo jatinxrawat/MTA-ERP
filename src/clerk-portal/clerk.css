@@ -1,9 +1,10 @@
 .clerk-shell {
   --rail: 252px;
-  min-height: 100vh;
+  min-height: 100dvh;
   background: var(--page);
   display: grid;
   grid-template-columns: var(--rail) minmax(0, 1fr);
+  overflow-x: clip;
 }
 .clerk-shell.compact {
   --rail: 74px;
@@ -440,15 +441,29 @@
 }
 
 .clerk-mobile-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: auto;
+  margin: 0;
   padding: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(320px, 88vw);
+  max-width: 88vw;
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   background: #13283c;
   color: #ebf2fc;
-  width: min(90vw, 340px);
 }
 .clerk-mobile-nav .dialog-head {
   background: #13283c;
   color: #ffffff;
   border-bottom: 1px solid #365064;
+  flex-shrink: 0;
 }
 .clerk-mobile-nav .dialog-head h2,
 .clerk-mobile-nav .dialog-head .iconbtn {
@@ -456,9 +471,17 @@
 }
 .clerk-mobile-nav .dialog-body {
   padding: 0;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 .clerk-mobile-nav .clerk-nav {
-  max-height: 78dvh;
+  flex: 1;
+  height: 100%;
+  max-height: none;
+  min-height: 0;
 }
 .clerk-mobile-nav .clerk-desktop-only {
   display: none;
@@ -550,8 +573,9 @@
     padding: 10px 12px;
   }
   .clerk-content {
-    padding: 12px;
+    padding: 12px 12px calc(18px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
+    overflow-x: clip;
   }
   .clerk-bottom-nav {
     display: grid;
@@ -602,20 +626,62 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .clerk-top {
-    padding: 8px 12px;
-    gap: 8px;
+    padding: 8px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
   }
   .clerk-top-right {
     width: auto;
+    min-width: 0;
     margin-left: auto;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
   }
   .clerk-session-pick {
     padding: 0 4px 0 8px;
+    max-width: 122px;
   }
   .clerk-session-pick select {
-    max-width: 130px;
+    max-width: 108px;
     font-size: 12px;
+  }
+  .clerk-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .clerk-stat-card {
+    padding: 13px;
+  }
+  .clerk-stat-card strong {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .clerk-account-btn {
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+  }
+  .clerk-account-btn span:not(.clerk-avatar-dot) {
+    display: none;
+  }
+  .clerk-session-pick svg {
+    display: none;
+  }
+  .clerk-session-pick {
+    padding: 0 2px;
+    max-width: 104px;
+  }
+  .clerk-session-pick select {
+    max-width: 100px;
+    font-size: 11.5px;
+  }
+}
+
+@media (max-width: 360px) {
+  .clerk-stats-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
