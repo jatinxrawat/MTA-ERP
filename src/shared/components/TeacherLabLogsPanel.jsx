@@ -6,7 +6,9 @@ import {
   Field,
   PageHeader,
   Panel,
+  SearchBar,
   StatusBadge,
+  Tabs,
 } from "./ui/index.jsx";
 import { displayDate, monthKey, today } from "../utils/dates.js";
 import { transaction, uid } from "../database/database.js";
@@ -36,6 +38,9 @@ export default function TeacherLabLogsPanel({
   const isTeacher = mode === "teacher";
   const activeTeacherId = teacherId || (isTeacher ? db.teachers?.[0]?.id : "");
   const [selectedMonth, setSelectedMonth] = useState(() => monthKey(today()));
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [teacherSearch, setTeacherSearch] = useState("");
+  const [selectedTeacherId, setSelectedTeacherId] = useState("");
   const [busy, setBusy] = useState(false);
 
   const [form, setForm] = useState({
@@ -58,15 +63,58 @@ export default function TeacherLabLogsPanel({
 
   const teacherProgress = useMemo(() => {
     const activeTeachers = (db.teachers || []).filter((t) => t.status !== "Archived");
-    return activeTeachers.map((t) => {
-      const count = allLogs.filter((l) => l.teacherId === t.id).length;
-      return {
-        teacher: t,
-        count,
-        met: count >= MONTHLY_LAB_TARGET,
-      };
-    });
+    return activeTeachers
+      .map((t) => {
+        const count = allLogs.filter((l) => l.teacherId === t.id).length;
+        return {
+          teacher: t,
+          count,
+          remaining: Math.max(0, MONTHLY_LAB_TARGET - count),
+          met: count >= MONTHLY_LAB_TARGET,
+        };
+      })
+      .sort((a, b) => a.count - b.count || String(a.teacher.name || "").localeCompare(String(b.teacher.name || "")));
   }, [db.teachers, allLogs]);
+
+  const summaryCounts = useMemo(() => {
+    const completed = teacherProgress.filter((p) => p.met).length;
+    const notStarted = teacherProgress.filter((p) => p.count === 0).length;
+    const inProgress = teacherProgress.filter((p) => p.count > 0 && !p.met).length;
+    return {
+      total: teacherProgress.length,
+      completed,
+      inProgress,
+      notStarted,
+      pending: notStarted + inProgress,
+    };
+  }, [teacherProgress]);
+
+  const filteredTeachers = useMemo(() => {
+    const q = teacherSearch.trim().toLowerCase();
+    return teacherProgress
+      .filter((p) => {
+        if (statusFilter === "not_started") return p.count === 0;
+        if (statusFilter === "pending") return !p.met;
+        if (statusFilter === "completed") return p.met;
+        return true;
+      })
+      .filter(
+        (p) =>
+          !q ||
+          [p.teacher.name, p.teacher.employeeId, p.teacher.department]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      );
+  }, [teacherProgress, statusFilter, teacherSearch]);
+
+  const visibleLogs = useMemo(
+    () =>
+      !isTeacher && selectedTeacherId
+        ? allLogs.filter((l) => l.teacherId === selectedTeacherId)
+        : allLogs,
+    [allLogs, isTeacher, selectedTeacherId],
+  );
 
   const myCount = allLogs.length;
   const myPct = Math.min(100, Math.round((myCount / MONTHLY_LAB_TARGET) * 100));
@@ -176,43 +224,144 @@ export default function TeacherLabLogsPanel({
           </div>
         </Panel>
       ) : (
-        <Panel title={`Monthly Teacher Summary (${selectedMonth})`} icon={FlaskConical}>
-          <div className="padded" style={{ display: "grid", gap: 8 }}>
-            {teacherProgress.map(({ teacher, count, met }) => (
-              <div
-                key={teacher.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "10px 12px",
-                  border: "1px solid var(--border)",
-                  borderRadius: 10,
-                  flexWrap: "wrap",
-                }}
-              >
-                <div>
-                  <strong>{teacher.name}</strong>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {teacher.department || "Academics"} · {teacher.employeeId || "—"}
-                  </div>
-                </div>
-                <div className="actions">
-                  <strong>
-                    {count} / {MONTHLY_LAB_TARGET}
-                  </strong>
-                  <StatusBadge tone={met ? "green" : "amber"}>
-                    {met ? "Completed" : "Pending"}
-                  </StatusBadge>
+        <>
+          <section className="clerk-stats-grid" aria-label="Monthly lab summary">
+            <div className="clerk-stat-card">
+              <span className="muted" style={{ fontSize: 12 }}>Total Active Teachers</span>
+              <strong>{summaryCounts.total}</strong>
+              <small>Tracked for {selectedMonth}</small>
+            </div>
+            <div className="clerk-stat-card">
+              <span className="muted" style={{ fontSize: 12 }}>Completed ({MONTHLY_LAB_TARGET}+)</span>
+              <strong style={{ color: "#16a34a" }}>{summaryCounts.completed}</strong>
+              <small>Met monthly lab target</small>
+            </div>
+            <div className="clerk-stat-card">
+              <span className="muted" style={{ fontSize: 12 }}>In Progress (1–{MONTHLY_LAB_TARGET - 1})</span>
+              <strong style={{ color: "#d97706" }}>{summaryCounts.inProgress}</strong>
+              <small>More labs needed</small>
+            </div>
+            <div className="clerk-stat-card">
+              <span className="muted" style={{ fontSize: 12 }}>Not Started (0)</span>
+              <strong style={{ color: "#dc2626" }}>{summaryCounts.notStarted}</strong>
+              <small>No labs logged this month</small>
+            </div>
+          </section>
+
+          <Panel title={`All Teachers — Monthly Lab Status (${selectedMonth})`} icon={FlaskConical}>
+            <div className="padded" style={{ display: "grid", gap: 12 }}>
+              <div className="actions between" style={{ flexWrap: "wrap", gap: 10 }}>
+                <Tabs
+                  items={[
+                    ["all", `All (${summaryCounts.total})`],
+                    ["pending", `Pending (${summaryCounts.pending})`],
+                    ["not_started", `Not Started (${summaryCounts.notStarted})`],
+                    ["completed", `Completed (${summaryCounts.completed})`],
+                  ]}
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                />
+                <div style={{ minWidth: 220 }}>
+                  <SearchBar
+                    value={teacherSearch}
+                    onChange={setTeacherSearch}
+                    placeholder="Search teacher or department"
+                  />
                 </div>
               </div>
-            ))}
-            {!teacherProgress.length && (
-              <EmptyState title="No active teachers found" />
-            )}
-          </div>
-        </Panel>
+
+              {selectedTeacherId && (
+                <div className="actions" style={{ justifyContent: "space-between" }}>
+                  <small className="muted">
+                    Showing logged sessions for{" "}
+                    <strong>
+                      {(db.teachers || []).find((t) => t.id === selectedTeacherId)?.name || "selected teacher"}
+                    </strong>
+                  </small>
+                  <Button type="button" onClick={() => setSelectedTeacherId("")}>
+                    Show all logs
+                  </Button>
+                </div>
+              )}
+
+              {filteredTeachers.map(({ teacher, count, remaining, met }) => {
+                const pct = Math.min(100, Math.round((count / MONTHLY_LAB_TARGET) * 100));
+                const isSelected = selectedTeacherId === teacher.id;
+                const tone = met ? "green" : count === 0 ? "red" : "amber";
+                const barColor = met ? "#16a34a" : count === 0 ? "#dc2626" : "#d97706";
+                return (
+                  <button
+                    key={teacher.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTeacherId((prev) =>
+                        prev === teacher.id ? "" : teacher.id,
+                      )
+                    }
+                    style={{
+                      display: "grid",
+                      gap: 8,
+                      textAlign: "left",
+                      width: "100%",
+                      padding: "12px 14px",
+                      border: isSelected
+                        ? "1px solid var(--brand, #1d4ed8)"
+                        : "1px solid var(--border)",
+                      borderRadius: 10,
+                      background: isSelected ? "rgba(29, 78, 216, 0.06)" : "var(--card)",
+                      cursor: "pointer",
+                      color: "inherit",
+                    }}
+                  >
+                    <div className="actions between" style={{ flexWrap: "wrap", gap: 10 }}>
+                      <div>
+                        <strong>{teacher.name}</strong>
+                        <div className="muted" style={{ fontSize: 12 }}>
+                          {teacher.department || "Academics"} · {teacher.employeeId || "—"}
+                        </div>
+                      </div>
+                      <div className="actions">
+                        <strong>
+                          {count} / {MONTHLY_LAB_TARGET}
+                        </strong>
+                        <StatusBadge tone={tone}>
+                          {met
+                            ? "Completed"
+                            : count === 0
+                              ? "Not started"
+                              : `${remaining} left`}
+                        </StatusBadge>
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        height: 6,
+                        borderRadius: 99,
+                        background: "var(--border)",
+                        overflow: "hidden",
+                      }}
+                    >
+                      <div
+                        style={{
+                          width: `${pct}%`,
+                          height: "100%",
+                          background: barColor,
+                          transition: "width 0.2s ease",
+                        }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+              {!filteredTeachers.length && (
+                <EmptyState
+                  title="No teachers match this filter"
+                  body="Try switching status tabs or clearing the search."
+                />
+              )}
+            </div>
+          </Panel>
+        </>
       )}
 
       {isTeacher && (
@@ -289,9 +438,9 @@ export default function TeacherLabLogsPanel({
         </Panel>
       )}
 
-      <Panel title={`Logged Lab Sessions (${allLogs.length})`}>
+      <Panel title={`Logged Lab Sessions (${visibleLogs.length})`}>
         <div className="padded" style={{ display: "grid", gap: 10 }}>
-          {allLogs.map((l) => {
+          {visibleLogs.map((l) => {
             const teacher = (db.teachers || []).find((t) => t.id === l.teacherId);
             return (
               <div
@@ -328,7 +477,7 @@ export default function TeacherLabLogsPanel({
               </div>
             );
           })}
-          {!allLogs.length && (
+          {!visibleLogs.length && (
             <EmptyState
               title="No lab sessions logged for this month"
               body={

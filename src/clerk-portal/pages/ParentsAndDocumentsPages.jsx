@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Edit3, MessageSquare, Phone, Plus } from "lucide-react";
+import { CheckCircle2, Download, Edit3, MessageSquare, Phone, Plus } from "lucide-react";
 import {
   Button,
   EmptyState,
@@ -15,6 +15,7 @@ import {
   saveStudentDocument,
   verifyStudentDocument,
 } from "../../shared/services/clerkOperationsService.js";
+import { uploadFile } from "../../shared/services/fileService.js";
 import { normalizeParentPhone } from "../../shared/utils/phoneUtils.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
@@ -238,13 +239,31 @@ export function DocumentsPage({ workspace }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const [studentQuery, setStudentQuery] = useState("");
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [form, setForm] = useState({
     studentId: db.students?.[0]?.id || "",
-    documentType: "Birth Certificate",
+    docName: "",
+    documentType: "Other",
     fileName: "",
     status: "Pending",
     notes: "",
   });
+
+  const matchingStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    return (db.students || [])
+      .filter((s) => s.status !== "Archived")
+      .filter(
+        (s) =>
+          !q ||
+          [s.name, s.admission, s.studentId, s.phone]
+            .join(" ")
+            .toLowerCase()
+            .includes(q),
+      );
+  }, [db.students, studentQuery]);
 
   const docs = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -252,7 +271,7 @@ export function DocumentsPage({ workspace }) {
       if (statusFilter && d.status !== statusFilter) return false;
       if (q) {
         const stu = db.students.find((s) => s.id === d.studentId);
-        const hay = [stu?.name, stu?.admission, d.documentType, d.fileName]
+        const hay = [stu?.name, stu?.admission, d.docName, d.documentType, d.fileName]
           .join(" ")
           .toLowerCase();
         if (!hay.includes(q)) return false;
@@ -265,11 +284,27 @@ export function DocumentsPage({ workspace }) {
     <>
       <PageHeader
         title="Student Documents & Verification"
-        subtitle="Track birth certificates, transfer certificates and address proof metadata."
+        subtitle="Upload any student document with a custom name, verify it, and share it directly on the student profile."
         action={
           !isPreview && (
-            <Button kind="primary" icon={Plus} onClick={() => setModalOpen(true)}>
-              Record Document
+            <Button
+              kind="primary"
+              icon={Plus}
+              onClick={() => {
+                setSelectedFile(null);
+                setStudentQuery("");
+                setForm({
+                  studentId: db.students?.[0]?.id || "",
+                  docName: "",
+                  documentType: "Other",
+                  fileName: "",
+                  status: "Pending",
+                  notes: "",
+                });
+                setModalOpen(true);
+              }}
+            >
+              Upload Document
             </Button>
           )
         }
@@ -280,7 +315,7 @@ export function DocumentsPage({ workspace }) {
             <SearchBar
               value={search}
               onChange={setSearch}
-              placeholder="Search student or document type"
+              placeholder="Search student or document name"
             />
             <select
               value={statusFilter}
@@ -290,10 +325,12 @@ export function DocumentsPage({ workspace }) {
               <option value="Verified">Verified</option>
               <option value="Pending">Pending</option>
               <option value="Incomplete">Incomplete</option>
+              <option value="Rejected">Rejected</option>
             </select>
           </div>
           {docs.map((d) => {
             const stu = db.students.find((s) => s.id === d.studentId);
+            const href = d.fileUrl || d.url || "";
             return (
               <div
                 key={d.id}
@@ -311,80 +348,203 @@ export function DocumentsPage({ workspace }) {
                 <div>
                   <strong>
                     {stu?.name || "Student"} ({stu?.admission || "—"}) ·{" "}
-                    {d.documentType}
+                    {d.docName || d.documentType}
                   </strong>
                   <div className="muted" style={{ fontSize: 13 }}>
+                    {d.documentType && d.docName && d.documentType !== d.docName
+                      ? `${d.documentType} · `
+                      : ""}
                     File: {d.fileName} · {d.notes || "No remarks"}
                   </div>
                 </div>
                 <div className="actions">
                   <StatusBadge status={d.status} />
+                  {href && (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn"
+                      download={d.fileName || undefined}
+                    >
+                      <Download size={14} /> View
+                    </a>
+                  )}
                   {!isPreview && d.status !== "Verified" && (
                     <Button
                       icon={CheckCircle2}
+                      kind="primary"
                       onClick={async () => {
                         await verifyStudentDocument(d.id, "Verified", "Verified at office");
-                        notify("Marked verified");
+                        notify("Document approved / verified");
                       }}
                     >
-                      Verify
+                      Approve
+                    </Button>
+                  )}
+                  {!isPreview && d.status !== "Rejected" && d.status !== "Verified" && (
+                    <Button
+                      onClick={async () => {
+                        await verifyStudentDocument(d.id, "Rejected", "Needs re-upload");
+                        notify("Document marked rejected");
+                      }}
+                    >
+                      Reject
                     </Button>
                   )}
                 </div>
               </div>
             );
           })}
+          {!docs.length && (
+            <EmptyState
+              title="No student documents uploaded yet"
+              body="Click Upload Document above to attach any file with a custom document name."
+            />
+          )}
         </div>
       </Panel>
 
       {modalOpen && (
-        <Modal title="Record Student Document" onClose={() => setModalOpen(false)}>
+        <Modal
+          title="Upload Student Document"
+          onClose={() => {
+            if (!uploading) setModalOpen(false);
+          }}
+        >
           <form
             style={{ display: "grid", gap: 10 }}
             onSubmit={async (e) => {
               e.preventDefault();
-              await saveStudentDocument(form.studentId, form);
-              notify("Document saved");
-              setModalOpen(false);
+              if (uploading) return;
+              setUploading(true);
+              try {
+                let uploadedMeta = {};
+                if (selectedFile) {
+                  const uploaded = await uploadFile(selectedFile, {
+                    kind: "studentDocument",
+                    recordId: form.studentId,
+                  });
+                  uploadedMeta = {
+                    fileUrl: uploaded?.secureUrl || uploaded?.url || "",
+                    url: uploaded?.secureUrl || uploaded?.url || "",
+                    mimeType: uploaded?.mimeType || selectedFile.type || "",
+                    size: uploaded?.size || selectedFile.size || 0,
+                    storageKey: uploaded?.storageKey || "",
+                    fileName: form.fileName || selectedFile.name,
+                  };
+                }
+                await saveStudentDocument(form.studentId, {
+                  ...form,
+                  ...uploadedMeta,
+                  fileName: uploadedMeta.fileName || form.fileName || form.docName,
+                });
+                notify("Document uploaded and synced to student profile");
+                setSelectedFile(null);
+                setModalOpen(false);
+              } catch (err) {
+                notify(err?.message || "Could not upload document.", true);
+              } finally {
+                setUploading(false);
+              }
             }}
           >
-            <Field label="Student">
+            <Field label="Search Student">
+              <SearchBar
+                value={studentQuery}
+                onChange={(val) => {
+                  setStudentQuery(val);
+                  const q = val.trim().toLowerCase();
+                  const first = (db.students || []).find(
+                    (s) =>
+                      s.status !== "Archived" &&
+                      (!q ||
+                        [s.name, s.admission, s.studentId, s.phone]
+                          .join(" ")
+                          .toLowerCase()
+                          .includes(q)),
+                  );
+                  if (first) setForm((prev) => ({ ...prev, studentId: first.id }));
+                }}
+                placeholder="Search name, admission no. or phone"
+              />
+            </Field>
+            <Field label="Student" required>
               <select
                 required
                 value={form.studentId}
                 onChange={(e) => setForm({ ...form, studentId: e.target.value })}
               >
-                {(db.students || [])
-                  .filter((s) => s.status !== "Archived")
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.admission})
-                    </option>
-                  ))}
+                {matchingStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.admission || s.studentId || "—"}) · {classLabel(db, s.classId)}
+                  </option>
+                ))}
+                {!matchingStudents.length && (
+                  <option value="">No matching students</option>
+                )}
               </select>
             </Field>
-            <Field label="Document Type">
+            <Field label="Document Name" required>
+              <input
+                required
+                value={form.docName}
+                onChange={(e) => setForm({ ...form, docName: e.target.value })}
+                placeholder="e.g. Aadhaar Card, Medical Certificate, TC"
+              />
+            </Field>
+            <Field label="Document Category">
               <select
                 value={form.documentType}
                 onChange={(e) => setForm({ ...form, documentType: e.target.value })}
               >
+                <option>Other</option>
                 <option>Birth Certificate</option>
+                <option>Aadhaar Card</option>
                 <option>Transfer Certificate</option>
                 <option>Passport Photograph</option>
                 <option>Address Proof</option>
                 <option>Previous Academic Marksheet</option>
+                <option>Medical Certificate</option>
+                <option>Caste / Category Certificate</option>
               </select>
             </Field>
-            <Field label="File Name / Label">
+            <Field label="Upload File (PDF, Image, DOC)">
               <input
-                required
-                value={form.fileName}
-                onChange={(e) => setForm({ ...form, fileName: e.target.value })}
-                placeholder="e.g. tc_adm_101.pdf"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setSelectedFile(file);
+                  if (file) {
+                    setForm((prev) => ({
+                      ...prev,
+                      fileName: prev.fileName || file.name,
+                      docName: prev.docName || file.name.replace(/\.[^.]+$/, ""),
+                    }));
+                  }
+                }}
               />
             </Field>
-            <Button type="submit" kind="primary">
-              Save Record
+            <Field label="Notes / Remarks (optional)">
+              <input
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder="Any verification notes"
+              />
+            </Field>
+            <Field label="Status">
+              <select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+              >
+                <option>Pending</option>
+                <option>Verified</option>
+                <option>Incomplete</option>
+              </select>
+            </Field>
+            <Button type="submit" kind="primary" disabled={uploading}>
+              {uploading ? "Uploading…" : "Upload & Save Document"}
             </Button>
           </form>
         </Modal>

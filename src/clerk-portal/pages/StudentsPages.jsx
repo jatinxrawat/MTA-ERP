@@ -49,6 +49,7 @@ import {
 } from "../../shared/services/clerkAdmissionsService.js";
 import { computeStudentFeeAccount } from "../../shared/services/clerkFeeService.js";
 import { saveStudentDocument, verifyStudentDocument } from "../../shared/services/clerkOperationsService.js";
+import { uploadFile } from "../../shared/services/fileService.js";
 import { exportToCsv } from "../../shared/utils/exportUtils.js";
 import { formatINR } from "../../shared/utils/moneyUtils.js";
 import { displayDate, today } from "../../shared/utils/dates.js";
@@ -963,7 +964,9 @@ export function StudentProfilePage({ workspace }) {
   const [transferForm, setTransferForm] = useState({ toClassId: "", roll: "", reason: "" });
   const [archiveReason, setArchiveReason] = useState("");
   const [gForm, setGForm] = useState({ guardianName: "", relationship: "Father", phone: "", email: "" });
-  const [docForm, setDocForm] = useState({ documentType: "Birth Certificate", fileName: "", status: "Pending" });
+  const [docForm, setDocForm] = useState({ docName: "", documentType: "Other", fileName: "", notes: "", status: "Pending" });
+  const [docFile, setDocFile] = useState(null);
+  const [docUploading, setDocUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -1191,48 +1194,73 @@ export function StudentProfilePage({ workspace }) {
           title="Verification Documents"
           action={
             !isPreview && (
-              <Button icon={Plus} onClick={() => setDocOpen(true)}>
-                Add Document
+              <Button
+                icon={Plus}
+                onClick={() => {
+                  setDocFile(null);
+                  setDocForm({ docName: "", documentType: "Other", fileName: "", notes: "", status: "Pending" });
+                  setDocOpen(true);
+                }}
+              >
+                Upload Document
               </Button>
             )
           }
         >
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {documents.map((d) => (
-              <div
-                key={d.id}
-                style={{
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                  padding: 10,
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 8,
-                }}
-              >
-                <div>
-                  <strong>{d.documentType}</strong> · {d.fileName}
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {d.notes || "No remarks"}
+            {documents.map((d) => {
+              const href = d.fileUrl || d.url || "";
+              return (
+                <div
+                  key={d.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 8,
+                    padding: 10,
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}
+                >
+                  <div>
+                    <strong>{d.docName || d.documentType}</strong> · {d.fileName}
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      {d.documentType && d.docName && d.documentType !== d.docName
+                        ? `${d.documentType} · `
+                        : ""}
+                      {d.notes || "No remarks"}
+                    </div>
+                  </div>
+                  <div className="actions">
+                    <StatusBadge status={d.status} />
+                    {href && (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn"
+                        download={d.fileName || undefined}
+                      >
+                        <Download size={14} /> View
+                      </a>
+                    )}
+                    {!isPreview && d.status !== "Verified" && (
+                      <Button
+                        kind="primary"
+                        onClick={async () => {
+                          await verifyStudentDocument(d.id, "Verified", "Verified on student profile");
+                          notify("Document approved / verified");
+                        }}
+                      >
+                        Approve
+                      </Button>
+                    )}
                   </div>
                 </div>
-                <div className="actions">
-                  <StatusBadge status={d.status} />
-                  {!isPreview && d.status !== "Verified" && (
-                    <Button
-                      onClick={async () => {
-                        await verifyStudentDocument(d.id, "Verified", "Verified on student profile");
-                        notify("Document marked Verified");
-                      }}
-                    >
-                      Verify
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {!documents.length && (
               <p className="muted">No document entries recorded for this student.</p>
             )}
@@ -1446,29 +1474,95 @@ export function StudentProfilePage({ workspace }) {
       )}
 
       {docOpen && (
-        <Modal title="Add Verification Document" onClose={() => setDocOpen(false)}>
+        <Modal
+          title="Upload Student Document"
+          onClose={() => {
+            if (!docUploading) setDocOpen(false);
+          }}
+        >
           <form
             style={{ display: "grid", gap: 10 }}
             onSubmit={async (e) => {
               e.preventDefault();
-              await saveStudentDocument(student.id, docForm);
-              notify("Document metadata added");
-              setDocOpen(false);
+              if (docUploading) return;
+              setDocUploading(true);
+              try {
+                let uploadedMeta = {};
+                if (docFile) {
+                  const uploaded = await uploadFile(docFile, {
+                    kind: "studentDocument",
+                    recordId: student.id,
+                  });
+                  uploadedMeta = {
+                    fileUrl: uploaded?.secureUrl || uploaded?.url || "",
+                    url: uploaded?.secureUrl || uploaded?.url || "",
+                    mimeType: uploaded?.mimeType || docFile.type || "",
+                    size: uploaded?.size || docFile.size || 0,
+                    storageKey: uploaded?.storageKey || "",
+                    fileName: docForm.fileName || docFile.name,
+                  };
+                }
+                await saveStudentDocument(student.id, {
+                  ...docForm,
+                  ...uploadedMeta,
+                  fileName: uploadedMeta.fileName || docForm.fileName || docForm.docName,
+                });
+                notify("Document uploaded and synced to student & clerk portals");
+                setDocFile(null);
+                setDocOpen(false);
+              } catch (err) {
+                notify(err?.message || "Could not upload document.", true);
+              } finally {
+                setDocUploading(false);
+              }
             }}
           >
-            <Field label="Document Type">
+            <Field label="Document Name" required>
               <input
                 required
-                value={docForm.documentType}
-                onChange={(e) => setDocForm({ ...docForm, documentType: e.target.value })}
+                value={docForm.docName}
+                onChange={(e) => setDocForm({ ...docForm, docName: e.target.value })}
+                placeholder="e.g. Aadhaar Card, Birth Certificate, Medical Report"
               />
             </Field>
-            <Field label="File Name / Reference">
+            <Field label="Document Category">
+              <select
+                value={docForm.documentType}
+                onChange={(e) => setDocForm({ ...docForm, documentType: e.target.value })}
+              >
+                <option>Other</option>
+                <option>Birth Certificate</option>
+                <option>Aadhaar Card</option>
+                <option>Transfer Certificate</option>
+                <option>Passport Photograph</option>
+                <option>Address Proof</option>
+                <option>Previous Academic Marksheet</option>
+                <option>Medical Certificate</option>
+                <option>Caste / Category Certificate</option>
+              </select>
+            </Field>
+            <Field label="Upload File (PDF, Image, DOC)">
               <input
-                required
-                value={docForm.fileName}
-                onChange={(e) => setDocForm({ ...docForm, fileName: e.target.value })}
-                placeholder="e.g. birth_certificate.pdf"
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx"
+                onChange={(e) => {
+                  const file = e.target.files?.[0] || null;
+                  setDocFile(file);
+                  if (file) {
+                    setDocForm((prev) => ({
+                      ...prev,
+                      fileName: prev.fileName || file.name,
+                      docName: prev.docName || file.name.replace(/\.[^.]+$/, ""),
+                    }));
+                  }
+                }}
+              />
+            </Field>
+            <Field label="Notes / Remarks (optional)">
+              <input
+                value={docForm.notes}
+                onChange={(e) => setDocForm({ ...docForm, notes: e.target.value })}
+                placeholder="Any verification notes"
               />
             </Field>
             <Field label="Status">
@@ -1481,7 +1575,9 @@ export function StudentProfilePage({ workspace }) {
                 <option>Incomplete</option>
               </select>
             </Field>
-            <Button type="submit" kind="primary">Save Document Record</Button>
+            <Button type="submit" kind="primary" disabled={docUploading}>
+              {docUploading ? "Uploading…" : "Upload & Save Document"}
+            </Button>
           </form>
         </Modal>
       )}

@@ -78,6 +78,7 @@ const EMPTY_COLLECTIONS = [
   "messages",
   "parentTeacherMeetings",
   "teacherReviews",
+  "labLogs",
   "teacherRemarks",
   "payrollRecords",
   "teacherSalarySettings",

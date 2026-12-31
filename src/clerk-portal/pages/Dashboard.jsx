@@ -161,6 +161,11 @@ export default function ClerkDashboard({ workspace }) {
               <UserPlus size={18} /> Register Student
             </Link>
           )}
+          {can("teachers.create") && (
+            <Link to="/clerk/teachers/register" className="clerk-quick-btn">
+              <UserPlus size={18} /> Register Teacher
+            </Link>
+          )}
           {can("fees.collect") && (
             <Link to="/clerk/fees/collect" className="clerk-quick-btn">
               <IndianRupee size={18} /> Collect Fee & Receipt

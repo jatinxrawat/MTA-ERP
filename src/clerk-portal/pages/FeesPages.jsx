@@ -36,7 +36,6 @@ import {
   computeStudentFeeAccount,
   logReceiptReprint,
   requestConcession,
-  requestFeeRefund,
   requestReceiptCancellation,
   saveFeeCategory,
   saveFeeStructure,
@@ -1287,39 +1286,24 @@ export function ConcessionsAndRefundsPage({ workspace }) {
   const { db, sessionId, can, isPreview } = workspace;
   const { notify } = useToast();
   const [conOpen, setConOpen] = useState(false);
-  const [refOpen, setRefOpen] = useState(false);
   const [cForm, setCForm] = useState({
     studentId: db.students?.[0]?.id || "",
     category: "Sibling Discount",
     amount: "2000",
     reason: "",
   });
-  const [rForm, setRForm] = useState({
-    studentId: db.students?.[0]?.id || "",
-    amount: "1000",
-    mode: "Bank Transfer",
-    reason: "",
-  });
 
   return (
     <>
       <PageHeader
-        title="Fee Concessions & Refund Requests"
-        subtitle="Submit discount waivers or refund adjustments for Super Admin approval."
+        title="Fee Concessions"
+        subtitle="Submit discount waivers for Super Admin approval."
         action={
-          !isPreview && (
-            <div className="actions">
-              {can("fees.concession.request") && (
-                <Button kind="primary" icon={Plus} onClick={() => setConOpen(true)}>
-                  Request Concession
-                </Button>
-              )}
-              {can("fees.refund.request") && (
-                <Button icon={Plus} onClick={() => setRefOpen(true)}>
-                  Request Refund
-                </Button>
-              )}
-            </div>
+          !isPreview &&
+          can("fees.concession.request") && (
+            <Button kind="primary" icon={Plus} onClick={() => setConOpen(true)}>
+              Request Concession
+            </Button>
           )
         }
       />
@@ -1354,30 +1338,31 @@ export function ConcessionsAndRefundsPage({ workspace }) {
           </div>
         </Panel>
 
-        <Panel title="Refund & Cancellation Requests">
+        <Panel title="Cancellation Requests">
           <div className="padded" style={{ display: "grid", gap: 10 }}>
-            {[...(db.feeRefundRequests || []), ...(db.feeReceiptCancellationRequests || [])].map(
-              (req) => (
-                <div
-                  key={req.id}
-                  style={{
-                    border: "1px solid var(--border)",
-                    borderRadius: 8,
-                    padding: 10,
-                    display: "flex",
-                    justifyContent: "space-between",
-                    gap: 8,
-                  }}
-                >
-                  <div>
-                    <strong>{req.name}</strong>
-                    <div className="muted" style={{ fontSize: 12 }}>
-                      {formatINR(req.amountPaise)} · {req.reason}
-                    </div>
+            {(db.feeReceiptCancellationRequests || []).map((req) => (
+              <div
+                key={req.id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                  padding: 10,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <strong>{req.name}</strong>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {formatINR(req.amountPaise)} · {req.reason}
                   </div>
-                  <StatusBadge status={req.status} />
                 </div>
-              ),
+                <StatusBadge status={req.status} />
+              </div>
+            ))}
+            {!(db.feeReceiptCancellationRequests || []).length && (
+              <p className="muted">No cancellation requests yet.</p>
             )}
           </div>
         </Panel>
@@ -1444,60 +1429,6 @@ export function ConcessionsAndRefundsPage({ workspace }) {
               />
             </Field>
             <Button type="submit" kind="primary">Submit Request</Button>
-          </form>
-        </Modal>
-      )}
-
-      {refOpen && (
-        <Modal title="Submit Fee Refund Request" onClose={() => setRefOpen(false)}>
-          <form
-            style={{ display: "grid", gap: 10 }}
-            onSubmit={async (e) => {
-              e.preventDefault();
-              try {
-                await requestFeeRefund(rForm.studentId, {
-                  sessionId,
-                  amountPaise: rupeesToPaise(rForm.amount),
-                  mode: rForm.mode,
-                  reason: rForm.reason,
-                });
-                notify("Refund request sent to Super Admin");
-                setRefOpen(false);
-              } catch (err) {
-                notify(err.message, true);
-              }
-            }}
-          >
-            <Field label="Student">
-              <select
-                value={rForm.studentId}
-                onChange={(e) => setRForm({ ...rForm, studentId: e.target.value })}
-              >
-                {(db.students || []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.admission})
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Refund Amount (INR)">
-              <input
-                type="number"
-                required
-                min="1"
-                value={rForm.amount}
-                onChange={(e) => setRForm({ ...rForm, amount: e.target.value })}
-              />
-            </Field>
-            <Field label="Reason">
-              <textarea
-                required
-                rows={2}
-                value={rForm.reason}
-                onChange={(e) => setRForm({ ...rForm, reason: e.target.value })}
-              />
-            </Field>
-            <Button type="submit" kind="primary">Submit Refund Request</Button>
           </form>
         </Modal>
       )}
@@ -1641,6 +1572,12 @@ export function DailyCollectionAndReportsPage({ workspace, isReportHub = false }
               </div>
             );
           })}
+          {!daily.payments.length && (
+            <EmptyState
+              title="No fee collections on this date"
+              body={`No completed payments were recorded on ${displayDate(date)}.`}
+            />
+          )}
         </div>
       </Panel>
     </>

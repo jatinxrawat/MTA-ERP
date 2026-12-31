@@ -76,6 +76,7 @@ export const WORKSPACE_COLLECTION_KEYS = Object.freeze([
   "messages",
   "parentTeacherMeetings",
   "teacherReviews",
+  "labLogs",
   "payrollRecords",
   "teacherSalarySettings",
   "teacherLeaveExceptions",

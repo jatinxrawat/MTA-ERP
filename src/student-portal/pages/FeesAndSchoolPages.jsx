@@ -540,6 +540,7 @@ export function StudentDocumentsPage({ workspace }) {
     studentSection,
     activeSession,
     certificates,
+    studentDocuments = [],
     documentRequests,
     settings,
     isPreview,
@@ -618,6 +619,61 @@ export function StudentDocumentsPage({ workspace }) {
             <EmptyState
               title="No certificates issued yet"
               detail="Issued certificates from Admin or Clerk appear here."
+            />
+          )}
+        </div>
+      </Panel>
+
+      <Panel title="Uploaded Documents">
+        <div className="padded" style={{ display: "grid", gap: 10 }}>
+          {studentDocuments.map((doc) => {
+            const href = doc.fileUrl || doc.url || "";
+            return (
+              <div
+                key={doc.id}
+                style={{
+                  border: "1px solid var(--border)",
+                  borderRadius: 10,
+                  padding: 12,
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 8,
+                }}
+              >
+                <div>
+                  <strong>{doc.docName || doc.documentType}</strong>
+                  <div className="muted" style={{ fontSize: 12 }}>
+                    {doc.documentType && doc.docName && doc.documentType !== doc.docName
+                      ? `${doc.documentType} · `
+                      : ""}
+                    {doc.fileName || "Document"}
+                    {doc.uploadedAt ? ` · Uploaded ${displayDate(doc.uploadedAt)}` : ""}
+                    {doc.notes ? ` · ${doc.notes}` : ""}
+                  </div>
+                </div>
+                <div className="actions">
+                  <StatusBadge status={doc.status || "Pending"} />
+                  {href && (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn"
+                      download={doc.fileName || undefined}
+                    >
+                      <Download size={14} /> View / Download
+                    </a>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {!studentDocuments.length && (
+            <EmptyState
+              title="No documents uploaded yet"
+              detail="Documents uploaded for your profile by the school office will appear here."
             />
           )}
         </div>

@@ -749,6 +749,9 @@ export function readStudentWorkspace(selectedSessionId = "") {
   const documentRequests = (db.studentDocumentRequests || []).filter(
     (r) => r.studentId === studentId,
   );
+  const studentDocuments = (db.studentDocuments || []).filter(
+    (d) => d.studentId === studentId,
+  );
   const profileCorrectionRequests = (
     db.studentProfileCorrectionRequests || []
   ).filter((r) => r.studentId === studentId);
@@ -852,6 +855,7 @@ export function readStudentWorkspace(selectedSessionId = "") {
       (p) => p.studentId === studentId,
     ),
     certificates,
+    studentDocuments,
     documentRequests,
     profileCorrectionRequests,
     notices,

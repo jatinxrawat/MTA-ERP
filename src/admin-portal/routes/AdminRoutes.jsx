@@ -273,8 +273,17 @@ function AdminWorkspace() {
                 aria-expanded={accountOpen}
                 aria-haspopup="menu"
                 onClick={() => setAccountOpen((open) => !open)}
+                style={session?.photo ? { padding: 0, overflow: "hidden" } : undefined}
               >
-                <UserRound size={18} />
+                {session?.photo ? (
+                  <img
+                    src={session.photo}
+                    alt=""
+                    style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }}
+                  />
+                ) : (
+                  <UserRound size={18} />
+                )}
               </IconButton>
               {accountOpen && (
                 <div
@@ -283,8 +292,20 @@ function AdminWorkspace() {
                   aria-label="Super Admin account"
                 >
                   <div className="admin-account-head">
-                    <span className="admin-account-avatar" aria-hidden="true">
-                      <ShieldCheck size={17} />
+                    <span
+                      className="admin-account-avatar"
+                      aria-hidden="true"
+                      style={session?.photo ? { padding: 0, overflow: "hidden" } : undefined}
+                    >
+                      {session?.photo ? (
+                        <img
+                          src={session.photo}
+                          alt=""
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        />
+                      ) : (
+                        <ShieldCheck size={17} />
+                      )}
                     </span>
                     <div className="admin-account-info">
                       <strong>
@@ -311,7 +332,7 @@ function AdminWorkspace() {
                     }}
                   >
                     <SettingsIcon size={15} aria-hidden="true" />
-                    <span>Account settings</span>
+                    <span>Profile &amp; account settings</span>
                   </button>
                   <div className="admin-account-divider" role="separator" />
                   <button

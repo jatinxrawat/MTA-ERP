@@ -127,6 +127,8 @@ export async function assignTeacherViaClerk(input) {
       status: "Active",
       startDate: input.startDate || today(),
       endDate: input.endDate || "",
+      startTime: String(input.startTime || "").trim(),
+      endTime: String(input.endTime || "").trim(),
     };
     db.teacherAssignments.push(record);
     audit(
@@ -440,24 +442,34 @@ export async function saveStudentDocument(studentId, input, docId = null) {
     const actor = requireClerk(db, "documents.manage");
     const stu = db.students.find((s) => s.id === studentId);
     check(stu, "Student not found.");
-    const documentType = String(input.documentType || "").trim();
-    const fileName = String(input.fileName || "").trim();
-    check(documentType, "Select or enter a document type.");
-    check(fileName, "Enter the file name or document label.");
+    const documentType = String(input.documentType || input.docName || "Other").trim();
+    const docName = String(input.docName || input.documentType || "").trim();
+    const fileName = String(input.fileName || docName || "").trim();
+    check(docName, "Enter a document name.");
+    check(fileName, "Choose a file or enter a file name.");
 
     const existing = docId ? db.studentDocuments.find((d) => d.id === docId) : null;
     const clerk = db.clerks.find((c) => c.id === actor.clerkProfileId);
+    const fileUrl = String(input.fileUrl || input.url || existing?.fileUrl || existing?.url || "").trim();
     const record = {
       id: existing?.id || `sdoc-${uid().slice(0, 8)}`,
       studentId: stu.id,
       classId: stu.classId,
+      docName,
       documentType,
       fileName,
+      fileUrl,
+      url: fileUrl,
+      mimeType: String(input.mimeType || existing?.mimeType || "").trim(),
+      size: Number(input.size ?? existing?.size ?? 0) || 0,
+      storageKey: String(input.storageKey || existing?.storageKey || "").trim(),
       referenceNumber: String(input.referenceNumber || "").trim(),
       status: input.status || "Pending",
       verifiedBy:
         input.status === "Verified" ? clerk?.name || "Office Clerk" : "",
       verifiedAt: input.status === "Verified" ? today() : "",
+      uploadedBy: clerk?.name || actor.name || "Office Clerk",
+      uploadedAt: existing?.uploadedAt || new Date().toISOString(),
       notes: String(input.notes || "").trim(),
     };
     if (existing) {

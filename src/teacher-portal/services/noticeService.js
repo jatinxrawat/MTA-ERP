@@ -88,9 +88,40 @@ export function buildDerivedNotifications(db) {
     );
   }
 
+  // Teacher class/subject allocations (sent to Notifications — NOT Notices)
+  const teacherId = db.teachers?.[0]?.id || "";
+  (db.teacherAssignments || [])
+    .filter(
+      (a) =>
+        a.status !== "Archived" &&
+        (!teacherId || a.teacherId === teacherId),
+    )
+    .slice(0, 10)
+    .forEach((a) => {
+      const cls = (db.classes || []).find((c) => c.id === a.classId);
+      const sec = cls ? (db.sections || []).find((s) => s.id === cls.sectionId)?.name : "";
+      const clsLabel = cls ? (sec ? `${cls.name} · ${sec}` : cls.name) : "your class";
+      const subName = a.classTeacher
+        ? "Class Teacher"
+        : (db.subjects || []).find((s) => s.id === a.subjectId)?.name || "Subject";
+      const timing =
+        a.startTime && a.endTime
+          ? ` from ${a.startTime} to ${a.endTime}`
+          : a.startTime
+            ? ` starting at ${a.startTime}`
+            : "";
+      add(
+        `notif-alloc-${a.id}`,
+        "Allocation",
+        `Class allocated: ${clsLabel} (${subName})`,
+        `You have been allocated to ${clsLabel} as ${subName}${timing}.`,
+        "/teacher/classes",
+        a.startDate || date,
+      );
+    });
+
   // Mandatory monthly lab logs reminder (3/month, weekly notification — NOT notice)
   const monthPrefix = date.slice(0, 7);
-  const teacherId = db.teachers?.[0]?.id || "";
   const monthLabs = (db.labLogs || []).filter(
     (l) =>
       l.status !== "Archived" &&

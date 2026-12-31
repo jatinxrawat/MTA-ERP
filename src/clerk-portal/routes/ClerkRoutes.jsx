@@ -41,6 +41,7 @@ import {
   ClerkExamSchedulePage,
   ClerkExamWizardWrapper,
   ClerkMarksMonitoringPage,
+  RegisterTeacherPage,
   TeacherDirectoryPage,
   TimetableManagerPage,
 } from "../pages/AcademicsPages.jsx";
@@ -99,13 +100,14 @@ function ClerkWorkspaceRoutes() {
         <Route path="fees/outstanding" element={guard("fees.view", <OutstandingFeesPage workspace={workspace} />)} />
         <Route path="fees/payments" element={guard("fees.view", <PaymentsAndReceiptsPage workspace={workspace} mode="payments" />)} />
         <Route path="fees/receipts" element={guard(["fees.receipt.generate", "fees.view"], <PaymentsAndReceiptsPage workspace={workspace} mode="receipts" />)} />
-        <Route path="fees/concessions" element={guard(["fees.concession.request", "fees.refund.request", "fees.view"], <ConcessionsAndRefundsPage workspace={workspace} />)} />
+        <Route path="fees/concessions" element={guard(["fees.concession.request", "fees.view"], <ConcessionsAndRefundsPage workspace={workspace} />)} />
         <Route path="fees/daily-collection" element={guard("fees.view", <DailyCollectionAndReportsPage workspace={workspace} />)} />
         <Route path="fees/reports" element={guard(["reports.export", "fees.view"], <DailyCollectionAndReportsPage workspace={workspace} isReportHub />)} />
 
         {/* Academics */}
         <Route path="classes" element={guard(["classes.create", "sections.create"], <ClassesAndSectionsPage workspace={workspace} />)} />
-        <Route path="teachers" element={guard(["teachers.view","teachers.create","payroll.manage"], <TeacherDirectoryPage workspace={workspace} />)} />
+        <Route path="teachers" element={guard(["teachers.view","teachers.create","teachers.assign","payroll.manage"], <TeacherDirectoryPage workspace={workspace} />)} />
+        <Route path="teachers/register" element={guard("teachers.create", <RegisterTeacherPage workspace={workspace} />)} />
         <Route path="lesson-plans" element={<LessonPlanner db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="timetable" element={<ClassTimetableBuilder db={workspace.db} roleLabel="Office Clerk" />} />
         <Route path="labs" element={<TeacherLabLogsPanel db={workspace.db} mode="clerk" sessionId={workspace.sessionId} />} />

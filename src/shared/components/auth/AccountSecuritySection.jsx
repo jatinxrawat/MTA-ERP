@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
+  Camera,
   Check,
   CheckCircle2,
   KeyRound,
@@ -12,6 +13,8 @@ import {
   UserCog,
   X,
 } from "lucide-react";
+import { uploadImage } from "@/shared/services/fileService.js";
+import { ImageCropModal } from "@/shared/components/ImageCropModal.jsx";
 import { PasswordInput } from "@/shared/components/PasswordInput.jsx";
 import { useAuth } from "@/shared/context/AuthContext.jsx";
 import { useToast } from "@/shared/context/ToastContext.jsx";
@@ -80,6 +83,35 @@ export default function AccountSecuritySection() {
   const [googleError, setGoogleError] = useState("");
   const [googleSuccess, setGoogleSuccess] = useState("");
   const [confirmReplaceGoogle, setConfirmReplaceGoogle] = useState(false);
+
+  // Profile photo state
+  const photoInputRef = useRef(null);
+  const [cropFile, setCropFile] = useState(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+
+  async function handleCroppedPhoto(blob) {
+    setCropFile(null);
+    if (!blob) return;
+    setPhotoBusy(true);
+    try {
+      const file = new File([blob], `profile-${session.userId}.jpg`, {
+        type: blob.type || "image/jpeg",
+      });
+      const uploaded = await uploadImage(file, {
+        category: "avatars",
+        ownerId: session.userId,
+      });
+      const url = uploaded?.url || uploaded?.dataUrl || "";
+      if (!url) throw new Error("Upload did not return a valid image URL.");
+      await authService.updateProfilePhoto(url);
+      await refresh();
+      notify("Profile photo updated.", "success");
+    } catch (err) {
+      notify(err?.message || "Could not update profile photo.", "error");
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
 
   useEffect(() => {
     setNewUsername(currentUsername);
@@ -286,9 +318,71 @@ export default function AccountSecuritySection() {
       {/* Profile Summary Card */}
       <section className="acct-card acct-summary" aria-label="Account overview">
         <div className="acct-identity">
-          <div className="acct-avatar" aria-hidden="true">
-            {getInitials(session.name, session.loginId)}
+          <div style={{ position: "relative", flexShrink: 0 }}>
+            <div
+              className="acct-avatar"
+              aria-hidden="true"
+              style={
+                session.photo
+                  ? { padding: 0, overflow: "hidden" }
+                  : undefined
+              }
+            >
+              {session.photo ? (
+                <img
+                  src={session.photo}
+                  alt=""
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                />
+              ) : (
+                getInitials(session.name, session.loginId)
+              )}
+            </div>
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) setCropFile(file);
+              }}
+            />
+            <button
+              type="button"
+              disabled={photoBusy}
+              onClick={() => photoInputRef.current?.click()}
+              title="Change profile photo"
+              aria-label="Change profile photo"
+              style={{
+                position: "absolute",
+                right: -4,
+                bottom: -4,
+                width: 26,
+                height: 26,
+                borderRadius: "50%",
+                border: "2px solid var(--card)",
+                background: "var(--brand, #1d4ed8)",
+                color: "#fff",
+                display: "grid",
+                placeItems: "center",
+                cursor: "pointer",
+                padding: 0,
+              }}
+            >
+              <Camera size={13} />
+            </button>
           </div>
+          {cropFile && (
+            <ImageCropModal
+              file={cropFile}
+              aspect={1}
+              title="Crop profile photo"
+              onCancel={() => setCropFile(null)}
+              onConfirm={handleCroppedPhoto}
+            />
+          )}
           <div className="acct-identity-text">
             <div className="acct-title-row">
               <h1 className="acct-name">{session.name || roleLabel}</h1>

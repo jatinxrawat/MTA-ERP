@@ -267,6 +267,7 @@ export function sessionFor(db) {
     role: user.role,
     profileId: user.profileId,
     name: user.name || profile?.name || "",
+    photo: user.photo || profile?.photo || "",
     loginId: user.loginId || user.studentId || "",
     loginMobile: user.loginMobile || user.studentId || "",
     studentId: user.studentId || profile?.studentId || "",
@@ -812,6 +813,37 @@ export const authService = {
     );
     notify();
     return { ok: true, loginId: clean };
+  },
+
+  async updateProfilePhoto(photoUrl = "") {
+    const cleanUrl = String(photoUrl || "").trim();
+    if (isFirebaseConfigured()) {
+      const auth = getFirebaseAuth();
+      const db = getFirestoreDb();
+      if (!auth.currentUser) throw Error("Sign in first.");
+      await setDoc(
+        doc(db, "users", auth.currentUser.uid),
+        {
+          photo: cleanUrl,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true },
+      );
+      await hydrateDatabaseFromFirestore().catch(() => {});
+      notify();
+      return { ok: true, photo: cleanUrl };
+    }
+    const res = await transaction(async (db) => {
+      const actor = sessionFor(db);
+      if (!actor) throw Error("Sign in first.");
+      const u = db.users.find((x) => x.id === actor.userId);
+      if (!u) throw Error("Account not found.");
+      u.photo = cleanUrl;
+      audit(db, actor, "Updated profile photo", "users", u.id);
+      return { ok: true, photo: cleanUrl };
+    });
+    notify();
+    return res;
   },
 
   async linkGoogleAccount({

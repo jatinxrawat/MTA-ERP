@@ -2,7 +2,7 @@ import SalarySettings from "../../shared/components/SalarySettings.jsx";
 import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
 import { TeacherOverviewModal } from "../../admin-portal/components/TeacherOverviewModal.jsx";
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   BellRing,
   CalendarDays,
@@ -61,6 +61,44 @@ import { days, displayDate, today } from "../../shared/utils/dates.js";
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel } from "../hooks/useClerkWorkspace.js";
 
+export function RegisterTeacherPage({ workspace }) {
+  const { db, sessionId } = workspace;
+  const navigate = useNavigate();
+  const [credentials, setCredentials] = useState(null);
+
+  return (
+    <>
+      <PageHeader
+        title="Register New Teacher"
+        subtitle="Create a faculty profile with salary settings and default login credentials."
+        action={
+          <Link className="btn ghost" to="/clerk/dashboard">
+            Back to Dashboard
+          </Link>
+        }
+      />
+      {!credentials && (
+        <RecordForm
+          page="teachers"
+          db={db}
+          sessionId={sessionId}
+          onClose={() => navigate("/clerk/dashboard")}
+          onSaved={(result) => setCredentials(result)}
+        />
+      )}
+      {credentials && (
+        <Credentials
+          data={credentials}
+          onClose={() => {
+            setCredentials(null);
+            navigate("/clerk/dashboard");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export function TeacherDirectoryPage({ workspace }) {
   const { db, sessionId, can, isPreview } = workspace;
   const { notify } = useToast();
@@ -75,6 +113,8 @@ export function TeacherDirectoryPage({ workspace }) {
     classId: db.classes?.[0]?.id || "",
     subjectId: db.subjects?.[0]?.id || "",
     classTeacher: false,
+    startTime: "",
+    endTime: "",
   });
 
   const teachers = useMemo(() => {
@@ -109,22 +149,25 @@ export function TeacherDirectoryPage({ workspace }) {
     <>
       <PageHeader
         title="Teacher Directory & Allocations"
-        subtitle="View teacher assignments and schedules."
+        subtitle="View teacher assignments, register faculty, and manage schedules."
         action={
-          can("teachers.assign") &&
           !isPreview && (
-            <Button kind="primary" icon={Plus} onClick={() => setAssignOpen(true)}>
-              Assign Teacher
-            </Button>
+            <div className="actions">
+              {can("teachers.create") && (
+                <Button icon={Plus} onClick={() => setAdding(true)}>
+                  Register Teacher
+                </Button>
+              )}
+              {can("teachers.assign") && (
+                <Button kind="primary" icon={Plus} onClick={() => setAssignOpen(true)}>
+                  Assign Teacher
+                </Button>
+              )}
+            </div>
           )
         }
       />
 
-      {can("teachers.create") && !isPreview && (
-        <Button icon={Plus} onClick={() => setAdding(true)}>
-          Add teacher
-        </Button>
-      )}
       {adding && (
         <RecordForm
           page="teachers"
@@ -210,6 +253,9 @@ export function TeacherDirectoryPage({ workspace }) {
                     >
                       {classLabel(db, a.classId)} ·{" "}
                       {a.classTeacher ? "Class Teacher" : subName}
+                      {a.startTime || a.endTime
+                        ? ` (${a.startTime || "—"}–${a.endTime || "—"})`
+                        : ""}
                       {can("teachers.assign") && !isPreview && (
                         <button
                           type="button"
@@ -326,6 +372,26 @@ export function TeacherDirectoryPage({ workspace }) {
                 </select>
               </Field>
             )}
+            <div className="clerk-form-grid">
+              <Field label="From Time (optional)">
+                <input
+                  type="time"
+                  value={assignForm.startTime}
+                  onChange={(e) =>
+                    setAssignForm({ ...assignForm, startTime: e.target.value })
+                  }
+                />
+              </Field>
+              <Field label="To Time (optional)">
+                <input
+                  type="time"
+                  value={assignForm.endTime}
+                  onChange={(e) =>
+                    setAssignForm({ ...assignForm, endTime: e.target.value })
+                  }
+                />
+              </Field>
+            </div>
             <Button type="submit" kind="primary">Save Assignment</Button>
           </form>
         </Modal>

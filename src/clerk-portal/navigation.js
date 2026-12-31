@@ -65,7 +65,7 @@ export const CLERK_NAV_GROUPS = [
       { path: "fees/outstanding", label: "Outstanding Fees", icon: Bell, perm: "fees.view" },
       { path: "fees/payments", label: "Payment History", icon: CheckCircle2, perm: "fees.view" },
       { path: "fees/receipts", label: "Fee Receipts", icon: ReceiptText, perm: ["fees.receipt.generate", "fees.view"] },
-      { path: "fees/concessions", label: "Concessions & Refunds", icon: Percent, perm: ["fees.concession.request", "fees.refund.request", "fees.view"] },
+      { path: "fees/concessions", label: "Concessions", icon: Percent, perm: ["fees.concession.request", "fees.view"] },
       { path: "fees/daily-collection", label: "Daily Collection", icon: BarChart3, perm: "fees.view" },
       { path: "fees/reports", label: "Fee Reports", icon: FileText, perm: ["reports.export", "fees.view"] },
     ],
@@ -74,7 +74,8 @@ export const CLERK_NAV_GROUPS = [
     group: "Academics",
     items: [
       { path: "classes", label: "Classes & Sections", icon: School, perm: ["classes.create", "sections.create"] },
-      { path: "teachers", label: "Teacher Directory", icon: GraduationCap, perm: ["teachers.view","teachers.create","payroll.manage"] },
+      { path: "teachers", label: "Teacher Allocations", icon: GraduationCap, perm: ["teachers.view","teachers.create","teachers.assign","payroll.manage"] },
+      { path: "teachers/register", label: "Register Teacher", icon: UserPlus, perm: "teachers.create" },
       { path: "timetable", label: "Timetable Management", icon: CalendarClock, perm: "timetable.view" },
       { path: "lesson-plans", label: "Lesson Plans", icon: NotebookPen, perm: null },
       { path: "labs", label: "Teacher Lab Logs", icon: FlaskConical, perm: null },

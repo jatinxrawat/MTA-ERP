@@ -424,7 +424,7 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
                     <div className="actions">
                       <Button
                         icon={Check}
-                        variant="primary"
+                        kind="primary"
                         onClick={() => {
                           setReviewTarget({ app, decision: "approve", teacher });
                           setRemarks("");
@@ -498,7 +498,7 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
                 Cancel
               </Button>
               <Button
-                variant="primary"
+                kind="primary"
                 disabled={busy}
                 onClick={submitReview}
               >

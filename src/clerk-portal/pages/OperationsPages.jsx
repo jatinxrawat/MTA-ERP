@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import { Award, Download, IdCard, Plus } from "lucide-react";
 import {
   Button,
+  EmptyState,
   Field,
   Modal,
   PageHeader,
   Panel,
+  SearchBar,
   StatusBadge,
   ThemeToggle,
 } from "../../shared/components/ui/index.jsx";
@@ -140,6 +142,12 @@ export function CertificatesPage({ workspace }) {
               </div>
             );
           })}
+          {(db.certificateRecords || []).length === 0 && (
+            <EmptyState
+              title="No certificates issued yet"
+              body="Click Generate Certificate above to create a Bonafide, Character, Fee, or Transfer Certificate."
+            />
+          )}
         </div>
       </Panel>
 
@@ -222,23 +230,35 @@ export function IdCardsPage({ workspace }) {
   const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
   const [kind, setKind] = useState("Student");
-  const [classId, setClassId] = useState(db.classes?.[0]?.id || "");
+  const [classId, setClassId] = useState("");
+  const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
 
   const candidates = useMemo(() => {
-    if (kind === "Student") {
-      return (db.students || []).filter(
-        (s) => s.status === "Active" && (!classId || s.classId === classId),
-      );
-    }
-    return [...(db.teachers || []), ...(db.clerks || [])].filter(
-      (st) => st.status !== "Archived",
+    const q = search.trim().toLowerCase();
+    const list =
+      kind === "Student"
+        ? (db.students || []).filter(
+            (s) => s.status === "Active" && (!classId || s.classId === classId),
+          )
+        : [...(db.teachers || []), ...(db.clerks || [])].filter(
+            (st) => st.status !== "Archived",
+          );
+    if (!q) return list;
+    return list.filter((c) =>
+      [c.name, c.admission, c.studentId, c.employeeId, c.department]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
     );
-  }, [db, kind, classId]);
+  }, [db, kind, classId, search]);
 
   const targetList = selectedIds.length
     ? candidates.filter((c) => selectedIds.includes(c.id))
     : candidates;
+
+  const allVisibleSelected =
+    candidates.length > 0 && candidates.every((c) => selectedIds.includes(c.id));
 
   return (
     <>
@@ -273,7 +293,7 @@ export function IdCardsPage({ workspace }) {
       />
 
       <Panel title="Select Students or Staff">
-        <div className="padded" style={{ display: "grid", gap: 12 }}>
+        <div className="padded" style={{ display: "grid", gap: 14 }}>
           <div className="clerk-form-grid">
             <Field label="Card Type">
               <select
@@ -284,7 +304,7 @@ export function IdCardsPage({ workspace }) {
                 }}
               >
                 <option value="Student">Student ID Cards</option>
-                <option value="Staff">Teacher & Staff ID Cards</option>
+                <option value="Staff">Teacher &amp; Staff ID Cards</option>
               </select>
             </Field>
             {kind === "Student" && (
@@ -303,29 +323,148 @@ export function IdCardsPage({ workspace }) {
                 </select>
               </Field>
             )}
+            <Field label="Search">
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+                placeholder={
+                  kind === "Student"
+                    ? "Search student name or admission no."
+                    : "Search staff name or employee ID"
+                }
+              />
+            </Field>
           </div>
 
-          <div className="permission-grid">
-            {candidates.map((c) => (
-              <label key={c.id} className="check-label">
-                <input
-                  type="checkbox"
-                  checked={selectedIds.includes(c.id)}
-                  onChange={(e) =>
-                    setSelectedIds((prev) =>
-                      e.target.checked
-                        ? [...prev, c.id]
-                        : prev.filter((x) => x !== c.id),
-                    )
-                  }
-                />
-                {c.name} ({c.admission || c.employeeId})
-              </label>
-            ))}
+          <div className="actions between" style={{ flexWrap: "wrap", gap: 8 }}>
+            <small className="muted">
+              {selectedIds.length
+                ? `${selectedIds.length} selected for export`
+                : `All ${candidates.length} listed profile(s) will be exported`}
+            </small>
+            <div className="actions">
+              <Button
+                type="button"
+                disabled={!candidates.length || allVisibleSelected}
+                onClick={() =>
+                  setSelectedIds(candidates.map((c) => c.id))
+                }
+              >
+                Select all ({candidates.length})
+              </Button>
+              <Button
+                type="button"
+                disabled={!selectedIds.length}
+                onClick={() => setSelectedIds([])}
+              >
+                Clear
+              </Button>
+            </div>
           </div>
-          <small className="muted">
-            Leave checkboxes unchecked to export all {candidates.length} listed profiles, or select specific individuals.
-          </small>
+
+          {candidates.length ? (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
+                gap: 10,
+              }}
+            >
+              {candidates.map((c) => {
+                const checked = selectedIds.includes(c.id);
+                const initials = String(c.name || "MT")
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((w) => w[0])
+                  .join("")
+                  .toUpperCase();
+                return (
+                  <label
+                    key={c.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      border: checked
+                        ? "1px solid var(--brand, #1d4ed8)"
+                        : "1px solid var(--border)",
+                      background: checked ? "rgba(29, 78, 216, 0.06)" : "var(--card)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked
+                            ? [...prev, c.id]
+                            : prev.filter((x) => x !== c.id),
+                        )
+                      }
+                    />
+                    {c.photo ? (
+                      <img
+                        src={c.photo}
+                        alt=""
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: "50%",
+                          objectFit: "cover",
+                          flexShrink: 0,
+                        }}
+                      />
+                    ) : (
+                      <span
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: "50%",
+                          background: "var(--page)",
+                          display: "grid",
+                          placeItems: "center",
+                          fontSize: 11,
+                          fontWeight: 700,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {initials}
+                      </span>
+                    )}
+                    <div style={{ minWidth: 0 }}>
+                      <div
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 13,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {c.name}
+                      </div>
+                      <small className="muted" style={{ display: "block", fontSize: 11.5 }}>
+                        {c.admission || c.employeeId || "—"}
+                        {kind === "Student" && c.classId
+                          ? ` · ${classLabel(db, c.classId)}`
+                          : c.department
+                            ? ` · ${c.department}`
+                            : ""}
+                      </small>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              title="No matching profiles"
+              body="Try clearing the search or choosing another class."
+            />
+          )}
         </div>
       </Panel>
     </>
