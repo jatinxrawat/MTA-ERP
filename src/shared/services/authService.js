@@ -879,6 +879,7 @@ export const authService = {
           googleEmail: linkedEmail,
           googleProviderUid: linkedUid,
           recoveryEmail: linkedEmail,
+          recoveryEmailVerified: true,
           googleLinkedAt: nowIso,
           updatedAt: serverTimestamp(),
         },
@@ -904,6 +905,7 @@ export const authService = {
       u.googleLinked = true;
       u.googleEmail = cleanEmail;
       u.recoveryEmail = cleanEmail;
+      u.recoveryEmailVerified = true;
       u.googleProviderUid = String(googleProviderUid || `google-${u.id}`);
       u.googleLinkedAt = now;
       if (u.role === "student") {
@@ -912,6 +914,7 @@ export const authService = {
           stu.googleLinked = true;
           stu.googleEmail = cleanEmail;
           stu.recoveryEmail = cleanEmail;
+          stu.recoveryEmailVerified = true;
         }
       }
       audit(db, actor, "Linked Google recovery account", "users", u.id);

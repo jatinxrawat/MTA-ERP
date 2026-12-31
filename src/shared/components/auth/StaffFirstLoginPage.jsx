@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, LogOut, Mail, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, LogOut, Mail, ShieldCheck } from "lucide-react";
 import {
   Brand,
   Button,
@@ -13,6 +13,7 @@ import { PasswordForm } from "../PasswordForm.jsx";
 import { authService } from "../../services/authService.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
+import { isFirebaseConfigured } from "../../../config/firebase/index.js";
 
 /**
  * Mandatory first-login security setup for newly created or reset Teacher & Clerk accounts.
@@ -61,6 +62,25 @@ export default function StaffFirstLoginPage({
     session?.recoveryEmail || session?.email || "",
   );
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    authService
+      .consumeGoogleRedirectResult("link")
+      .then(async (res) => {
+        if (!active || !res?.ok) return;
+        if (typeof refresh === "function") await refresh();
+        notify("Email verified successfully.");
+        navigate(dashboardPath, { replace: true });
+      })
+      .catch((err) => {
+        if (active) setError(err?.message || "Could not complete email verification.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [dashboardPath, navigate, notify, refresh]);
 
   async function handlePasswordDone() {
     if (typeof refresh === "function") await refresh();
@@ -68,27 +88,22 @@ export default function StaffFirstLoginPage({
     setStep("email");
   }
 
-  async function handleSaveEmail(e) {
-    e.preventDefault();
-    const cleaned = String(email || "").trim().toLowerCase();
-    if (!cleaned || !cleaned.includes("@")) {
-      notify("Enter a valid email address.", true);
-      return;
-    }
+  async function handleVerifyGoogle(e) {
+    if (e) e.preventDefault();
+    setError("");
     setBusy(true);
     try {
-      if (typeof authService.requestRecoveryEmailVerification === "function") {
-        await authService.requestRecoveryEmailVerification(cleaned);
-        notify("Verification link sent. Check your inbox.");
-      } else if (typeof authService.updateRecoveryEmail === "function") {
-        await authService.updateRecoveryEmail(cleaned);
-        notify("Recovery email saved.");
-      } else {
-        notify("Recovery email saved.");
-      }
+      const res = await authService.linkGoogleAccount(
+        isFirebaseConfigured() ? {} : { googleEmail: email },
+      );
+      if (res?.redirected) return;
+      if (typeof refresh === "function") await refresh();
+      notify("Email verified successfully.");
       navigate(dashboardPath, { replace: true });
     } catch (err) {
-      notify(err.message || "Could not send verification email.", true);
+      const msg = err?.message || "Could not verify email. Please try again.";
+      setError(msg);
+      notify(msg, true);
     } finally {
       setBusy(false);
     }
@@ -154,11 +169,11 @@ export default function StaffFirstLoginPage({
             </div>
           </Panel>
         ) : (
-          <Panel title="Verify Recovery Email">
+          <Panel title="Verify Your Email">
             <form
               className="padded"
               style={{ display: "grid", gap: 14 }}
-              onSubmit={handleSaveEmail}
+              onSubmit={handleVerifyGoogle}
             >
               <div
                 style={{
@@ -170,19 +185,32 @@ export default function StaffFirstLoginPage({
                 }}
               >
                 <CheckCircle2 size={16} color="#16a34a" />
-                Password updated. Add your email so you can reset your password
-                later using Forgot Password.
+                Click below to pick your Google account and verify your email
+                for future password recovery.
               </div>
-              <label className="field">
-                <span>Email address</span>
-                <input
-                  type="email"
-                  required
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </label>
+              {!isFirebaseConfigured() && (
+                <label className="field">
+                  <span>Google Account Email (Local / Test Mode)</span>
+                  <input
+                    type="email"
+                    required
+                    placeholder="you@gmail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={busy}
+                  />
+                </label>
+              )}
+              {error && (
+                <div
+                  className="alert error"
+                  role="alert"
+                  style={{ display: "flex", alignItems: "center", gap: 8 }}
+                >
+                  <AlertCircle size={16} />
+                  <span>{error}</span>
+                </div>
+              )}
               <div className="actions between">
                 <Button
                   type="button"
@@ -200,7 +228,7 @@ export default function StaffFirstLoginPage({
                   icon={Mail}
                   disabled={busy}
                 >
-                  {busy ? "Sending…" : "Verify & Continue"}
+                  {busy ? "Opening Google…" : "Verify your email"}
                 </Button>
               </div>
             </form>
