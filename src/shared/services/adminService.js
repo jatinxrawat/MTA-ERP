@@ -487,14 +487,16 @@ export async function registerPerson(role, input) {
       profile.joined = String(input.joined || "").trim() || today();
       profile.employmentType =
         String(input.employmentType || "").trim() || "Permanent";
-      pushClerkComplianceNotice(db, {
-        title: `New teacher joined: ${name}`,
-        body: `${name} (${profile.employeeId || "New Staff"}) joined on ${profile.joined || today()}. Please update their details on the CBSE OASIS and UDISE+ portals.`,
-        category: "General Notice",
-        priority: "High",
-        sender: actor.name || "Administration",
-        actor,
-      });
+      if (actor.role !== "clerk") {
+        pushClerkComplianceNotice(db, {
+          title: `New teacher joined: ${name}`,
+          body: `${name} (${profile.employeeId || "New Staff"}) joined on ${profile.joined || today()}. Please update their details on the CBSE OASIS and UDISE+ portals.`,
+          category: "General Notice",
+          priority: "High",
+          sender: actor.name || "Administration",
+          actor,
+        });
+      }
     }
     if (role === "teacher" && nextInput.authUid)
       profile.authUid = nextInput.authUid;
