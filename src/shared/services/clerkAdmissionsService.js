@@ -195,6 +195,10 @@ async function createStudentInternal(db, actor, input) {
     address: String(input.address || "").trim(),
     previousSchool: String(input.previousSchool || "").trim(),
     transport: String(input.transport || "").trim(),
+    transportFee:
+      String(input.transport || "").toLowerCase() === "yes"
+        ? Math.max(0, Number(input.transportFee) || 0)
+        : 0,
     feeCategory: String(input.feeCategory || "Regular").trim(),
     emergencyNotes: String(input.emergencyNotes || "").trim(),
     house: String(input.house || "").trim(),

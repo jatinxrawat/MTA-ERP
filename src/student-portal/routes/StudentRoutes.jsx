@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 import { homeFor } from "../../shared/services/authService.js";
+import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
 import { useStudentWorkspace } from "../hooks/useStudentWorkspace.js";
 import { StudentLayout } from "../layouts/StudentLayout.jsx";
 import StudentDashboard from "../pages/DashboardPage.jsx";
@@ -96,6 +98,14 @@ function StudentWorkspaceRoutes() {
 export default function StudentRoutes() {
   const { session } = useAuth();
   const loc = useLocation();
+  const skipKey = `mta_skip_email_verify_${session?.userId || "stu"}`;
+  const [skippedEmail, setSkippedEmail] = useState(() => {
+    try {
+      return sessionStorage.getItem(skipKey) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   if (!session) {
     return loc.pathname === "/student/login" ? (
@@ -113,12 +123,28 @@ export default function StudentRoutes() {
     return <Navigate to={homeFor(session)} replace />;
   }
 
-  // Enforce mandatory password change before any Student Portal screen mounts
-  if (isStudent && !isAdminPreviewStudent && session.mustChangePassword) {
-    if (loc.pathname !== "/student/change-password") {
-      return <Navigate to="/student/change-password" replace />;
-    }
-    return <ChangePasswordPage mandatory />;
+  // Prompt first-time students for email verification without forcing mandatory password change
+  const needsEmailVerify =
+    isStudent &&
+    !isAdminPreviewStudent &&
+    !session.googleLinked &&
+    !session.recoveryEmailVerified &&
+    !skippedEmail;
+  if (needsEmailVerify) {
+    return (
+      <StaffFirstLoginPage
+        role="student"
+        emailOnly
+        onSkip={() => {
+          try {
+            sessionStorage.setItem(skipKey, "1");
+          } catch {
+            // ignore storage errors
+          }
+          setSkippedEmail(true);
+        }}
+      />
+    );
   }
 
   if (loc.pathname === "/student/login") {

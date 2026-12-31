@@ -1563,6 +1563,59 @@ export function createSchoolBranchAdmin({
   });
 }
 
+export async function deleteClerk(id, reason) {
+  let removedUser = null;
+  let removedClerk = null;
+  await transaction((db) => {
+    const actor = requireAdmin(db);
+    check(reason?.trim(), "Enter a reason to delete this clerk.");
+    const clerk = ref(db, "clerks", id);
+    removedClerk = { ...clerk };
+    removedUser =
+      db.users.find((u) => u.profileId === id && u.role === "clerk") || null;
+
+    db.clerks = (db.clerks || []).filter((c) => c.id !== id);
+    db.users = db.users.filter(
+      (u) => !(u.profileId === id && u.role === "clerk"),
+    );
+
+    audit(
+      db,
+      actor,
+      "Deleted clerk",
+      "clerks",
+      id,
+      removedClerk,
+      null,
+      reason.trim(),
+    );
+  });
+
+  if (isFirebaseConfigured()) {
+    const firestore = getFirestoreDb();
+    const cleanups = [deleteDoc(doc(firestore, "clerks", id)).catch(() => {})];
+    if (removedUser?.id) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "users", removedUser.id)).catch(() => {}),
+      );
+    }
+    const keys = new Set(
+      [removedUser?.loginId, removedClerk?.employeeId]
+        .map((v) => String(v || "").trim().toLowerCase())
+        .filter((v) => v.length >= 3 && /^[a-z0-9._-]+$/.test(v)),
+    );
+    for (const loginKey of keys) {
+      cleanups.push(
+        deleteDoc(doc(firestore, "usernames", loginKey)).catch(() => {}),
+      );
+    }
+    await Promise.all(cleanups);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("mta-workspace-change"));
+    }
+  }
+}
+
 export async function deleteTeacher(id, reason) {
   let removedUser = null;
   let removedTeacher = null;

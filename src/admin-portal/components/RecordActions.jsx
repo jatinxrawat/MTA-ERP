@@ -14,6 +14,7 @@ import {
   saveRecord,
   archiveRecord,
   deleteStudent,
+  deleteClerk,
   deleteTeacher,
   manageAccount,
   review,
@@ -434,6 +435,18 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             Delete teacher
           </Button>
         )}
+        {page === "clerks" && (
+          <Button
+            onClick={() => onAction("deleteClerk")}
+            style={{
+              borderColor: "#dc2626",
+              color: "#dc2626",
+              background: "transparent",
+            }}
+          >
+            Delete clerk
+          </Button>
+        )}
         {page === "students" && (
           <Button
             onClick={() => onAction("deleteStudent")}
@@ -617,6 +630,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
     review: "Review submission",
     archive: "Archive record",
     delete: "Delete teacher",
+    deleteClerk: "Delete clerk",
     deleteStudent: "Delete student",
     correct: "Correct attendance",
     account: "Manage account",
@@ -652,6 +666,7 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       let result;
       if (action === "archive") await archiveRecord(type, row.id, reason);
       if (action === "delete") await deleteTeacher(row.id, reason);
+      if (action === "deleteClerk") await deleteClerk(row.id, reason);
       if (action === "deleteStudent") await deleteStudent(row.id, reason);
       if (action === "review")
         await review(type, row.id, decision, reason, { status, ...times });
@@ -693,13 +708,19 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
       onSaved(result);
     } catch (e) {
       if (
-        (action === "delete" || action === "deleteStudent") &&
-        /Select an existing (teachers|students) record/i.test(e?.message || "")
+        (action === "delete" ||
+          action === "deleteClerk" ||
+          action === "deleteStudent") &&
+        /Select an existing (teachers|clerks|students) record/i.test(
+          e?.message || "",
+        )
       ) {
         notify(
           action === "delete"
             ? "Teacher already removed."
-            : "Student already removed.",
+            : action === "deleteClerk"
+              ? "Clerk already removed."
+              : "Student already removed.",
         );
         onSaved();
         return;
@@ -955,6 +976,13 @@ export function ActionDialog({ db, page, row, action, onClose, onSaved }) {
               </Field>
             )}
           </div>
+        )}
+        {action === "deleteClerk" && (
+          <p className="error" style={{ margin: 0 }}>
+            This permanently removes <strong>{row.name}</strong>, their login
+            account record, and username mapping from the ERP. They will
+            immediately lose portal access.
+          </p>
         )}
         {action === "deleteStudent" && (
           <p className="error" style={{ margin: 0 }}>

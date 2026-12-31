@@ -104,8 +104,13 @@ export function computeStudentFeeAccount(
   const additionalChargesPaise = adjustments
     .filter((a) => a.kind === "Charge")
     .reduce((sum, a) => sum + Math.round(Number(a.amountPaise || 0)), 0);
+  const transportOpted =
+    String(student.transport || "").trim().toLowerCase() === "yes";
+  const transportFeePaise = transportOpted
+    ? Math.max(0, Math.round(Number(student.transportFee || 0) * 100))
+    : 0;
   const totalAssessedPaise =
-    assessedBasePaise + lateFeePaise + additionalChargesPaise;
+    assessedBasePaise + lateFeePaise + additionalChargesPaise + transportFeePaise;
 
   const approvedConcessionPaise = concessions.reduce(
     (sum, c) => sum + Math.round(Number(c.amountPaise || 0)),
@@ -200,6 +205,8 @@ export function computeStudentFeeAccount(
     pendingConcessionRequests,
     adjustments,
     assessedBasePaise,
+    transportOpted,
+    transportFeePaise,
     lateFeePaise,
     totalAssessedPaise,
     approvedConcessionPaise,

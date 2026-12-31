@@ -580,6 +580,7 @@ export function RegisterStudentPage({ workspace }) {
     roll: "",
     feeCategory: "Regular",
     transport: "No",
+    transportFee: "",
     assignFeeStructure: true,
     accountStatus: "Active",
   });
@@ -822,6 +823,18 @@ export function RegisterStudentPage({ workspace }) {
                   ))}
                 </div>
               </Field>
+              {String(form.transport || "No").toLowerCase() === "yes" && (
+                <Field label="Transport Fee (INR)">
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="e.g. 1200"
+                    value={form.transportFee}
+                    onChange={(e) => set("transportFee", e.target.value)}
+                  />
+                </Field>
+              )}
               <label className="check-label span2">
                 <input
                   type="checkbox"

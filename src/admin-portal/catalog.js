@@ -391,6 +391,31 @@ export const forms = {
     f("bands", "Grade bands", "bands", true),
   ],
 };
+const basicIdentity = [
+  f("name", "Full name", "text", true),
+  f("photo", "Photograph", "photo"),
+  f("gender", "Gender", ["", "Female", "Male", "Other"]),
+  f("dob", "Date of birth", "date"),
+];
+const basicContact = [
+  f("email", "Email", "email", true),
+  f("phone", "Contact number", "tel", true),
+  f("address", "Address", "textarea"),
+  f("emergencyContact", "Emergency contact"),
+];
+const basicEmployment = [
+  f("employeeId", "Employee ID (auto-generated if blank)"),
+  f("designation", "Designation"),
+  f("department", "Department"),
+  f("qualifications", "Qualifications"),
+  f("experience", "Experience"),
+  f("joined", "Joining date", "date"),
+  f("employmentType", "Employment type", [
+    "Permanent",
+    "Contract",
+    "Part-time",
+  ]),
+];
 const identity = [
   f("name", "Full name", "text", true),
   f("photo", "Photograph", "photo"),
@@ -484,11 +509,11 @@ export const registration = {
     ["Login account", account],
   ],
   clerks: [
-    ["Personal information", [...identity, ...contact]],
+    ["Personal information", [...basicIdentity, ...basicContact]],
     [
       "Professional information",
       [
-        ...employment,
+        ...basicEmployment,
         f("responsibilities", "Administrative responsibilities", "textarea"),
       ],
     ],
@@ -498,7 +523,7 @@ export const registration = {
     [
       "Student information",
       [
-        ...identity,
+        ...basicIdentity,
         f("admission", "Admission number (auto-generated if blank)"),
         f("previousSchool", "Previous school"),
         f("admissionDate", "Admission date", "date"),
@@ -520,6 +545,7 @@ export const registration = {
         cls,
         f("feeCategory", "Fee category"),
         f("transport", "Transport requirement", "yesno"),
+        f("transportFee", "Transport fee (INR, if opted)", "number"),
       ],
     ],
     ["Login account", studentAccount],

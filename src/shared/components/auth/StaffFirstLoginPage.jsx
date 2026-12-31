@@ -20,27 +20,42 @@ import { useToast } from "../../context/ToastContext.jsx";
  *   1. Set a private password (clears `mustChangePassword`).
  *   2. Optionally link / verify recovery email for future Forgot Password recovery.
  */
-export default function StaffFirstLoginPage({ role = "teacher" }) {
+export default function StaffFirstLoginPage({
+  role = "teacher",
+  emailOnly = false,
+  onSkip = null,
+}) {
   const { session, refresh, setAuth } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
 
   const isTeacher = role === "teacher";
   const isAdmin = role === "admin";
-  const dashboardPath = isAdmin
-    ? "/admin/dashboard"
-    : isTeacher
-      ? "/teacher/dashboard"
-      : "/clerk/dashboard";
-  const loginPath = isAdmin
-    ? "/admin/login"
-    : isTeacher
-      ? "/teacher/login"
-      : "/clerk/login";
-  const roleTitle = isAdmin ? "Admin" : isTeacher ? "Teacher" : "Clerk";
+  const isStudent = role === "student";
+  const dashboardPath = isStudent
+    ? "/student/dashboard"
+    : isAdmin
+      ? "/admin/dashboard"
+      : isTeacher
+        ? "/teacher/dashboard"
+        : "/clerk/dashboard";
+  const loginPath = isStudent
+    ? "/student/login"
+    : isAdmin
+      ? "/admin/login"
+      : isTeacher
+        ? "/teacher/login"
+        : "/clerk/login";
+  const roleTitle = isStudent
+    ? "Student"
+    : isAdmin
+      ? "Admin"
+      : isTeacher
+        ? "Teacher"
+        : "Clerk";
 
   const [step, setStep] = useState(() =>
-    session?.mustChangePassword ? "password" : "email",
+    emailOnly || !session?.mustChangePassword ? "email" : "password",
   );
   const [email, setEmail] = useState(
     session?.recoveryEmail || session?.email || "",
@@ -116,11 +131,13 @@ export default function StaffFirstLoginPage({ role = "teacher" }) {
         </div>
 
         <PageHeader
-          title={`${roleTitle} First-Login Setup`}
+          title={`${roleTitle} ${emailOnly ? "Email Verification" : "First-Login Setup"}`}
           subtitle={
-            step === "password"
-              ? "Step 1 of 2: Set a private password for your account."
-              : "Step 2 of 2: Verify your email for future password recovery."
+            emailOnly
+              ? "Verify your email address so you can recover your password later if needed."
+              : step === "password"
+                ? "Step 1 of 2: Set a private password for your account."
+                : "Step 2 of 2: Verify your email for future password recovery."
           }
           action={
             <StatusBadge tone={step === "password" ? "amber" : "blue"}>
@@ -170,7 +187,10 @@ export default function StaffFirstLoginPage({ role = "teacher" }) {
                 <Button
                   type="button"
                   disabled={busy}
-                  onClick={() => navigate(dashboardPath, { replace: true })}
+                  onClick={() => {
+                    if (typeof onSkip === "function") onSkip();
+                    navigate(dashboardPath, { replace: true });
+                  }}
                 >
                   Skip for now
                 </Button>
