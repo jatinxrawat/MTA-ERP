@@ -2401,14 +2401,25 @@ select {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background: var(--sidebar, #13283c);
-    color: white;
+    background: #13283c !important;
+    color: #eef4ff !important;
   }
   .nav-dialog .dialog-head,
   .dialog.admin-mobile-nav .dialog-head,
   .dialog.clerk-mobile-nav .dialog-head {
     flex-shrink: 0;
+    background: #13283c !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
     padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  .nav-dialog .dialog-head h2,
+  .nav-dialog .dialog-head button,
+  .dialog.admin-mobile-nav .dialog-head h2,
+  .dialog.admin-mobile-nav .dialog-head button,
+  .dialog.clerk-mobile-nav .dialog-head h2,
+  .dialog.clerk-mobile-nav .dialog-head button {
+    color: #ffffff !important;
   }
   .nav-dialog .dialog-body,
   .dialog.admin-mobile-nav .dialog-body,
@@ -2779,50 +2790,53 @@ select {
   .profile-banner small {
     font-size: 0.74rem;
   }
+  .login-mobile-logo {
+    display: block;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    object-fit: contain;
+    flex-shrink: 0;
+  }
+  .login-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
   .login {
     display: flex;
     flex-direction: column;
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
   }
   .login-art {
-    padding: 18px 22px;
-    min-height: 127px;
-    flex-shrink: 0;
-  }
-  .login-art .brand img {
-    width: 39px;
-    height: 39px;
-  }
-  .login-art .brand strong {
-    font-size: 1.2rem;
-  }
-  .login-intro {
-    margin: 13px 0 0;
-  }
-  .login-intro h1,
-  .login-intro p,
-  .campus-caption {
-    display: none;
-  }
-  .login-eyebrow {
-    font-size: 0.63rem;
-  }
-  .campus-figure {
-    position: absolute;
-    inset: 0 0 0 auto;
-    padding: 0;
-    margin: 0;
-    width: 46%;
-    mask-image: linear-gradient(90deg, transparent, #000 30%);
-  }
-  .campus-figure::after {
-    display: none;
-  }
-  .campus-art {
-    height: 100%;
+    display: none !important;
   }
   .login-form-side {
-    padding: 18px 22px;
+    padding: 16px 20px calc(14px + env(safe-area-inset-bottom, 0px));
     flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-y: auto;
+  }
+  .login-form {
+    margin-block: auto;
+    padding: 10px 0 12px;
+  }
+  .login-form h2 {
+    margin-top: 10px;
+    font-size: 1.65rem;
+  }
+  .login-form > p {
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+  }
+  .login-form form {
+    gap: 12px;
   }
   .portal-placeholder-bar {
     flex-wrap: wrap;
@@ -2838,7 +2852,7 @@ select {
     justify-content: space-between;
   }
   .login-form {
-    padding: 24px 0 28px;
+    padding: 10px 0 12px;
   }
   .login-icon {
     width: 39px;
@@ -3987,6 +4001,15 @@ select {
   border-radius: 8px;
   background: var(--hover);
 }
+.login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.login-mobile-logo {
+  display: none;
+}
+
 @media (max-width: 1100px) {
   .exam-stats-5,
   .exam-stats-6 {

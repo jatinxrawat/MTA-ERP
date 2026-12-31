@@ -151,9 +151,16 @@ export default function Login({ role = "teacher" }) {
           </button>
         </div>
         <div className="login-form">
-          <span className="login-icon">
-            <BookOpen size={24} />
-          </span>
+          <div className="login-brand-row">
+            <img
+              src={ASSETS.mark || "/academy-mark.png"}
+              alt="Mother Teresa Academy"
+              className="login-mobile-logo"
+            />
+            <span className="login-icon">
+              <BookOpen size={24} />
+            </span>
+          </div>
           <h2>{isStudent ? "Student Portal" : "Welcome back"}</h2>
           <p>
             {isAdmin
