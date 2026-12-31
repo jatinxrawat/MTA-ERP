@@ -678,6 +678,63 @@ export async function reviewLeaveApplicationViaClerk({
   });
 }
 
+export async function updateLeaveTypesViaClerk(updates = []) {
+  return transaction((db) => {
+    const actor = requireClerk(db, "attendance.view");
+    check(Array.isArray(updates) && updates.length > 0, "No leave types to update.");
+    const existing = Array.isArray(db.leaveTypes) ? [...db.leaveTypes] : [];
+    const byId = new Map(existing.map((lt) => [lt.id, lt]));
+    const updatedList = [];
+
+    for (const item of updates) {
+      if (!item?.id) continue;
+      const current = byId.get(item.id) || {};
+      const parsed = Number(item.annualEntitlement);
+      const entitlement =
+        Number.isFinite(parsed) && parsed >= 0
+          ? Math.min(365, Math.round(parsed * 2) / 2)
+          : 0;
+      const next = {
+        ...current,
+        id: item.id,
+        name: String(item.name || current.name || item.id).trim(),
+        code: String(item.code || current.code || "").trim(),
+        annualEntitlement: entitlement,
+        balanceTracked:
+          typeof item.balanceTracked === "boolean"
+            ? item.balanceTracked
+            : Boolean(current.balanceTracked),
+        allowHalfDay:
+          typeof item.allowHalfDay === "boolean"
+            ? item.allowHalfDay
+            : Boolean(current.allowHalfDay),
+        requiresDocumentAfterDays:
+          Number.isFinite(Number(item.requiresDocumentAfterDays))
+            ? Math.max(0, Math.round(Number(item.requiresDocumentAfterDays)))
+            : (current.requiresDocumentAfterDays ?? 0),
+        policyNote: String(
+          item.policyNote ?? current.policyNote ?? "",
+        ).trim(),
+        updatedAt: stamp(),
+      };
+      byId.set(next.id, next);
+      updatedList.push(next);
+    }
+
+    db.leaveTypes = Array.from(byId.values());
+    audit(
+      db,
+      actor,
+      "Updated teacher leave type entitlements",
+      "leaveTypes",
+      "policy",
+      existing,
+      updatedList,
+    );
+    return updatedList;
+  });
+}
+
 export async function recordClerkExport(reportName, format = "CSV") {
   return transaction((db) => {
     const actor = requireClerk(db, "reports.export", { allowPreview: true });

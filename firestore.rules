@@ -132,6 +132,11 @@ service cloud.firestore {
     }
     match /leaveTypes/{id} {
       allow read: if active();
+      allow create, update: if admin() || (active() && user().role == 'clerk');
+    }
+    match /leaveApplications/{record}/fileParts/{part} {
+      allow read: if admin() || (active() && user().role == 'clerk') || (teacher() && resource.data.uploadedBy == request.auth.uid);
+      allow create, update, delete: if admin() || (teacher() && request.resource.data.uploadedBy == request.auth.uid);
     }
     function validWhatsAppUrl(v) {
       return v is string && (v == '' || v.matches('https://chat\\.whatsapp\\.com/.+') || v.matches('https://wa\\.me/.+') || v.matches('https://(www\\.)?whatsapp\\.com/.+'));

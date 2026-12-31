@@ -1,4 +1,5 @@
 import { readClassPdf, storeClassPdf } from "./classPdf.js";
+import { readLeaveAttachment, storeLeaveAttachment } from "./leaveAttachment.js";
 import { readEnv } from "../utils/env.js";
 import { isFirebaseConfigured } from "../../config/firebase/index.js";
 import { privateAssetUrl, uploadPrivateAsset } from "./privateAssets.js";
@@ -58,6 +59,9 @@ export async function downloadStoredFile(fileMeta) {
   let blob = null;
   if (fileMeta.classPdf) {
     blob = await readClassPdf(fileMeta.classPdf);
+  }
+  if (fileMeta.leaveDoc) {
+    blob = await readLeaveAttachment(fileMeta.leaveDoc);
   }
   if (fileMeta.storageKey) {
     blob = await getLocalBlob(fileMeta.storageKey);
@@ -129,6 +133,9 @@ export async function uploadFile(
   { imageOnly = false, folder, tags, fetchImpl, kind, recordId } = {},
 ) {
   const meta = fileMetadata(file, imageOnly);
+  if (isFirebaseConfigured() && kind === "leaveApplications") {
+    return storeLeaveAttachment(file, recordId);
+  }
   if (isFirebaseConfigured()) return uploadPrivateAsset(file,{kind,recordId});
   if (!isCloudinaryConfigured()) {
     const storageKey = `file-${meta.id}`;

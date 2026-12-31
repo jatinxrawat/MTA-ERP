@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
-import { Check, Edit3, X } from "lucide-react";
+import { Check, Edit3, Save, X } from "lucide-react";
 import {
   Button,
   EmptyState,
   Field,
+  FilesList,
   Modal,
   PageHeader,
   Panel,
@@ -14,7 +15,9 @@ import {
 import {
   reviewLeaveApplicationViaClerk,
   submitAttendanceCorrectionViaClerk,
+  updateLeaveTypesViaClerk,
 } from "../../shared/services/clerkOperationsService.js";
+import { DEFAULT_LEAVE_TYPES } from "../../shared/database/defaults.js";
 import StaffGeofencePanel from "../../shared/components/StaffGeofencePanel.jsx";
 import StaffAttendanceSummaryPanel from "../../shared/components/StaffAttendanceSummaryPanel.jsx";
 import { displayDate, today } from "../../shared/utils/dates.js";
@@ -271,6 +274,42 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
   const [remarks, setRemarks] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const resolvedLeaveTypes = useMemo(
+    () =>
+      (db.leaveTypes || []).length
+        ? db.leaveTypes
+        : DEFAULT_LEAVE_TYPES.map((t) => ({ ...t })),
+    [db.leaveTypes],
+  );
+  const [policyDraft, setPolicyDraft] = useState(null);
+  const [policySaving, setPolicySaving] = useState(false);
+  const activePolicyRows = policyDraft || resolvedLeaveTypes;
+
+  function updatePolicyRow(id, patch) {
+    setPolicyDraft((prev) =>
+      (prev || resolvedLeaveTypes.map((lt) => ({ ...lt }))).map((lt) =>
+        lt.id === id ? { ...lt, ...patch } : lt,
+      ),
+    );
+  }
+
+  async function saveLeavePolicy() {
+    if (policySaving || isPreview) return;
+    setPolicySaving(true);
+    try {
+      await updateLeaveTypesViaClerk(activePolicyRows);
+      setPolicyDraft(null);
+      notify(
+        "Leave policy updated. All teachers will see the new annual allowances.",
+        "success",
+      );
+    } catch (error) {
+      notify(error.message || "Could not save leave policy.", "error");
+    } finally {
+      setPolicySaving(false);
+    }
+  }
+
   const allApps = useMemo(
     () =>
       (db.leaveApplications || [])
@@ -375,10 +414,12 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
             ["approved", `Approved (${counts.approved})`],
             ["rejected", `Rejected (${counts.rejected})`],
             ["all", `All (${counts.all})`],
+            ["policy", "Leave Policy"],
           ]}
           value={filter}
           onChange={setFilter}
         />
+        {filter !== "policy" && (
         <input
           type="search"
           value={search}
@@ -395,13 +436,118 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
             fontSize: 13,
           }}
         />
+        )}
       </div>
 
+      {filter === "policy" ? (
+        <Panel title="Annual Leave Type Allowances (Per Academic Session)">
+          <div className="padded" style={{ display: "grid", gap: 14 }}>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Set how many days of each leave type are available to all teachers
+              in an academic session. Changes sync live to every teacher&apos;s
+              portal. Individual teachers&apos; monthly paid leave allowance set
+              during onboarding is managed separately and is not affected.
+            </p>
+            <div style={{ display: "grid", gap: 12 }}>
+              {activePolicyRows.map((lt) => (
+                <div
+                  key={lt.id}
+                  style={{
+                    border: "1px solid var(--border)",
+                    borderRadius: 10,
+                    padding: 14,
+                    display: "grid",
+                    gap: 10,
+                    background: "var(--card)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 14.5 }}>{lt.name}</strong>
+                      {lt.code && (
+                        <span className="muted" style={{ fontSize: 12, marginLeft: 8 }}>
+                          ({lt.code})
+                        </span>
+                      )}
+                    </div>
+                    <StatusBadge
+                      status={lt.balanceTracked ? "Balance tracked" : "Unpaid / Untracked"}
+                    />
+                  </div>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+                      gap: 10,
+                    }}
+                  >
+                    <Field label="Days per academic session">
+                      <input
+                        type="number"
+                        min={0}
+                        max={365}
+                        step={0.5}
+                        value={lt.annualEntitlement ?? 0}
+                        disabled={isPreview || policySaving}
+                        onChange={(e) =>
+                          updatePolicyRow(lt.id, {
+                            annualEntitlement:
+                              e.target.value === "" ? "" : Number(e.target.value),
+                          })
+                        }
+                      />
+                    </Field>
+                    <Field label="Policy note">
+                      <input
+                        type="text"
+                        value={lt.policyNote || ""}
+                        disabled={isPreview || policySaving}
+                        onChange={(e) =>
+                          updatePolicyRow(lt.id, { policyNote: e.target.value })
+                        }
+                        placeholder="Short guidance shown to teachers"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {!isPreview && (
+              <div className="actions" style={{ justifyContent: "flex-end" }}>
+                {policyDraft && (
+                  <Button
+                    disabled={policySaving}
+                    onClick={() => setPolicyDraft(null)}
+                  >
+                    Reset changes
+                  </Button>
+                )}
+                <Button
+                  kind="primary"
+                  icon={Save}
+                  disabled={policySaving}
+                  onClick={saveLeavePolicy}
+                >
+                  {policySaving ? "Saving…" : "Save leave policy"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </Panel>
+      ) : (
       <Panel title="Leave Requests">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
           {visible.map((app) => {
             const teacher = (db.teachers || []).find((t) => t.id === app.teacherId);
-            const leaveType = (db.leaveTypes || []).find(
+            const leaveType = resolvedLeaveTypes.find(
               (lt) => lt.id === app.leaveTypeId,
             );
             const isPending = PENDING_LEAVE_STATUSES.includes(app.status);
@@ -457,6 +603,10 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
 
                 {app.reason && (
                   <p style={{ margin: 0, fontSize: 13.5 }}>{app.reason}</p>
+                )}
+
+                {app.attachments?.length > 0 && (
+                  <FilesList files={app.attachments} />
                 )}
 
                 <div
@@ -519,6 +669,7 @@ export function ClerkLeaveApplicationsPage({ workspace }) {
           )}
         </div>
       </Panel>
+      )}
 
       {reviewTarget && (
         <Modal
