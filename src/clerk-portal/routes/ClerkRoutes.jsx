@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { RecordForm, Credentials } from "../../admin-portal/components/Forms.jsx";
 import Login from "../../teacher-portal/pages/Login.jsx";
 import { useAuth } from "../../shared/context/AuthContext.jsx";
 import StaffFirstLoginPage from "../../shared/components/auth/StaffFirstLoginPage.jsx";
@@ -67,6 +68,39 @@ function RequirePermission({ workspace, perm, children }) {
   return <AccessDenied permission={Array.isArray(perm) ? perm.join(" / ") : perm} />;
 }
 
+function ClerkRegisterStudentRoute({ workspace }) {
+  const { db, sessionId } = workspace;
+  const [credentials, setCredentials] = useState(null);
+  if (credentials) {
+    return (
+      <Credentials
+        data={credentials}
+        onClose={() => setCredentials(null)}
+        onViewProfile={() => {
+          const id = credentials.profileId;
+          setCredentials(null);
+          if (id) window.location.hash = "";
+          window.history.pushState({}, "", id ? `/clerk/students/${id}` : "/clerk/students");
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }}
+        onRegisterAnother={() => setCredentials(null)}
+      />
+    );
+  }
+  return (
+    <RecordForm
+      page="students"
+      db={db}
+      sessionId={sessionId}
+      onClose={() => {
+        window.history.pushState({}, "", "/clerk/students");
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }}
+      onSaved={(result) => setCredentials(result)}
+    />
+  );
+}
+
 function ClerkWorkspaceRoutes() {
   const workspace = useClerkWorkspace();
   const guard = (perm, element) => (
@@ -84,7 +118,7 @@ function ClerkWorkspaceRoutes() {
 
         {/* Students & Guardians */}
         <Route path="students" element={guard("students.view", <StudentDirectoryPage workspace={workspace} />)} />
-        <Route path="students/register" element={guard("students.create", <RegisterStudentPage workspace={workspace} />)} />
+        <Route path="students/register" element={guard("students.create", <ClerkRegisterStudentRoute workspace={workspace} />)} />
         <Route path="students/:studentId" element={guard("students.view", <StudentProfilePage workspace={workspace} />)} />
         <Route path="admissions" element={guard("students.create", <AdmissionsPage workspace={workspace} />)} />
         <Route path="parents" element={guard("guardians.view", <ParentDirectoryPage workspace={workspace} />)} />

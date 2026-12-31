@@ -52,7 +52,6 @@ const ownedCollections = [
   "conversations",
   "parentTeacherMeetings",
   "teacherReviews",
-  "labLogs",
   "noticeAcknowledgements",
   "notifications",
   "activity",

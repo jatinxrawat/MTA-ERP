@@ -88,7 +88,6 @@ const teacherOwned = [
   "payrollEstimates",
   "staffAttendance",
   "teacherReviews",
-  "labLogs",
   "assignmentEvaluations",
   "attendance",
   "activity",
