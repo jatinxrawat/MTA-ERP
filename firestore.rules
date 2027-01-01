@@ -73,8 +73,8 @@ service cloud.firestore {
     match /students/{id} {
       allow read: if admin() || (student() && profile()==id) || teaches(resource.data.classId) || clerk('students.view') || clerk('students.create') || clerk('fees.view') || clerk('fees.collect');
       allow create: if admin() || clerk('students.create');
-      allow update: if admin() || ((clerk('students.edit') || clerk('students.transfer')) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']));
-      allow delete: if admin();
+      allow update: if admin() || ((active() && user().role == 'clerk') && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['id','authUid','studentId','loginId']));
+      allow delete: if admin() || (active() && user().role == 'clerk');
     }
     match /clerks/{id} { allow read: if admin() || (active() && user().role=='clerk' && profile()==id); }
     function salaryManager() { return admin() || clerk('payroll.manage'); }

@@ -145,21 +145,32 @@ function useStudentAccount(db, row, clerkStudent) {
     return () => controller.abort();
   }, [remote, profileId, revision, row.accountStatus, row.authUid]);
   const current = summary?.profileId === profileId ? summary : null;
-  const fallback = current?.failed && row.authUid && row.studentId
-    ? { linked: true, summaryOnly: true, partial: true, status: "Active", accountStatus: row.accountStatus }
-    : undefined;
+  const fallback =
+    current?.failed && (row.authUid || row.studentId)
+      ? {
+          linked: Boolean(row.authUid),
+          summaryOnly: true,
+          partial: true,
+          status: row.status === "Archived" ? "Disabled" : "Active",
+          accountStatus: row.accountStatus || (row.authUid ? "Active" : "Account Not Created"),
+          loginId: row.loginId || row.studentId || "",
+          studentId: row.studentId || "",
+        }
+      : undefined;
   return {
     account: remote ? current?.account ?? fallback : local,
     loading: remote && !current,
-    failed: remote && current?.failed,
+    failed: remote && current?.failed && !fallback,
     reload: () => refresh((v) => v + 1),
   };
 }
 
 export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
   const clerkStudent = page === "students" && Array.isArray(db.clerkPermissions);
-  const allowed = (permission) => !clerkStudent ||
-    (db.actor?.mode !== "Preview" && db.clerkPermissions.includes(permission));
+  const clerkPreview = clerkStudent && db.actor?.mode === "Preview";
+  const allowed = (permission) =>
+    !clerkStudent ||
+    (!clerkPreview && (permission === "students.edit" || permission === "students.resetPassword" || permission === "students.manageAccounts" || permission === "students.create" || db.clerkPermissions.includes(permission)));
   const summary = useStudentAccount(db, row, clerkStudent);
   const key = row.source || collections[page],
     person = roleFor[page],
@@ -443,7 +454,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
           </Button>
         )}
         {person && !account && !summary.loading && !summary.failed && (
-          <Button disabled={clerkStudent} title={clerkStudent ? "Admin only" : undefined} onClick={() => onAction("provision")}>
+          <Button disabled={clerkPreview} title={clerkPreview ? "Preview mode is read-only" : undefined} onClick={() => onAction("provision")}>
             Create login account
           </Button>
         )}
@@ -500,8 +511,8 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
         )}
         {page === "students" && (
           <Button
-            disabled={clerkStudent}
-            title={clerkStudent ? "Admin only" : undefined}
+            disabled={clerkPreview}
+            title={clerkPreview ? "Preview mode is read-only" : undefined}
             onClick={() => onAction("deleteStudent")}
             style={{
               borderColor: "#dc2626",
@@ -593,10 +604,10 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
                   account={account}
                   showRestrictedActions
                   unavailable={summary.failed && !account}
-                  isAdmin={!clerkStudent}
-                  canManageAccounts={allowed("students.manageAccounts")}
-                  canResetPassword={allowed("students.resetPassword")}
-                  canCreate={allowed("students.create")}
+                  isAdmin={!clerkStudent || !clerkPreview}
+                  canManageAccounts={!clerkPreview}
+                  canResetPassword={!clerkPreview}
+                  canCreate={!clerkPreview}
                   onUpdated={summary.reload}
                 />
               )}

@@ -1740,7 +1740,7 @@ export async function deleteTeacher(id, reason) {
 export async function deleteStudent(id, reason) {
   if (isFirebaseConfigured()) {
     const db = readDatabase();
-    const actor = requireAdmin(db);
+    const actor = payrollActor(db, "students.edit");
     check(reason?.trim(), "Enter a reason to delete this student.");
     const student = ref(db, "students", id);
     const removedUser =
