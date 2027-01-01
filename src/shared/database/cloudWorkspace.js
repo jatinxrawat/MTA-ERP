@@ -75,6 +75,7 @@ const studentOwned = [
   "certificateRecords",
   "studentDocumentRequests",
   "studentProfileCorrectionRequests",
+  "notifications",
 ];
 const teacherOwned = [
   "teacherAssignments",
@@ -367,6 +368,7 @@ async function open(uid, version) {
         "leaveTypes",
         "attendance",
         "teachers",
+        "notifications",
       ]) {
         watch(
           collection(db, key),
@@ -416,6 +418,37 @@ async function open(uid, version) {
       rows("payrollRecords", where("teacherId","==",id), where("status","==","Published"));
       for (const key of academic) rows(key);
       for (const key of teacherOwned) rows(key, where("teacherId", "==", id));
+      for (const key of [
+        "examinations",
+        "examinationClasses",
+        "examinationSubjects",
+        "assessmentComponents",
+        "messageTemplates",
+      ]) {
+        watch(
+          collection(db, key),
+          (snap) => {
+            data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          },
+          () => { data[key] = []; },
+        );
+      }
+      for (const key of [
+        "syllabusProgress",
+        "noticeAcknowledgements",
+        "studentMarks",
+        "marksSubmissions",
+        "marksCorrectionRequests",
+        "teacherRemarks",
+      ]) {
+        watch(
+          query(collection(db, key), where("teacherId", "==", id)),
+          (snap) => {
+            data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+          },
+          () => { data[key] = []; },
+        );
+      }
       rows(
         "examinationResponsibilities",
         where("responsibleTeacherId", "==", id),
