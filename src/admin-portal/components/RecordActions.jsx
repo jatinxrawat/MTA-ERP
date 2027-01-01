@@ -1,8 +1,8 @@
 import {frozenPayroll} from "../../shared/services/teacherPayroll.js";
 import { Results } from "./AcademicViews.jsx";
 import { useEffect, useState } from "react";
-import { lookupStudentAccount } from "../../shared/services/studentAccountLookup.js";
-import { isFirebaseConfigured } from "../../config/firebase/index.js";
+import { readEnv } from "../../shared/utils/env.js";
+import { callBackend, getFirebaseAuth, isFirebaseConfigured } from "../../config/firebase/index.js";
 import { recordIdCardGeneration } from "../../shared/services/clerkOperationsService.js";
 import { Link } from "react-router-dom";
 import {
@@ -122,27 +122,37 @@ function useStudentAccount(db, row, clerkStudent) {
   useEffect(() => {
     if (!remote) return;
     const controller = new AbortController();
-    lookupStudentAccount(profileId, controller.signal).then((account) => {
+    async function load() {
+      if (readEnv("VITE_FIREBASE_USE_FUNCTIONS") === "true") {
+        const { account } = await callBackend("clerkStudentAccountSummary", { profileId });
+        if (!controller.signal.aborted) setSummary({ profileId, account });
+        return;
+      }
+      const token = await getFirebaseAuth().currentUser.getIdToken();
+      const response = await fetch("/api/student-account-summary", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ profileId }),
+        signal: controller.signal,
+      });
+      if (!response.ok) throw Error("Account lookup failed.");
+      const { account } = await response.json();
       if (!controller.signal.aborted) setSummary({ profileId, account });
-    }).catch((error) => {
-      if (controller.signal.aborted) return;
-      const message = error.code || error instanceof TypeError
-        ? "Could not connect to the student account service."
-        : error.message;
-      setSummary({ profileId, failed: true, message });
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted) setSummary({ profileId, failed: true });
     });
     return () => controller.abort();
   }, [remote, profileId, revision, row.accountStatus, row.authUid]);
   const current = summary?.profileId === profileId ? summary : null;
+  const fallback = current?.failed && row.authUid && row.studentId
+    ? { linked: true, summaryOnly: true, partial: true, status: "Active", accountStatus: row.accountStatus }
+    : undefined;
   return {
-    account: remote ? current?.account : local,
-    message: current?.message,
+    account: remote ? current?.account ?? fallback : local,
     loading: remote && !current,
     failed: remote && current?.failed,
-    reload: () => {
-      if (current?.failed) setSummary(null);
-      refresh((v) => v + 1);
-    },
+    reload: () => refresh((v) => v + 1),
   };
 }
 
@@ -573,7 +583,7 @@ export function RecordDetail({ db, page, row, onClose, onEdit, onAction }) {
             <div style={{ marginTop: 14 }}>
               {summary.failed && (
                 <div role="alert">
-                  {summary.message} <Button onClick={summary.reload}>Retry</Button>
+                  Live account details unavailable. <Button onClick={summary.reload}>Retry</Button>
                 </div>
               )}
               {summary.loading ? <p>Loading student account…</p> : (

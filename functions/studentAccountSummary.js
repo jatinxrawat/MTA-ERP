@@ -5,18 +5,9 @@ export async function studentAccountSummary(db, clerk, profileId) {
   if (!student || (student.branchId || "main") !== (clerk.branchId || "main")) {
     return null;
   }
-  const users = db.collection("users");
-  let user;
-  if (typeof student.authUid === "string" && student.authUid && !student.authUid.includes("/")) {
-    const linked = (await users.doc(student.authUid).get()).data();
-    if (linked?.role === "student" && linked.profileId === profileId) user = linked;
-  }
-  if (!user) {
-    const result = await users.where("profileId", "==", profileId)
-      .where("role", "==", "student").limit(1).get();
-    user = result.docs[0]?.data();
-  }
-  if (user?.branchId && user.branchId !== (clerk.branchId || "main")) return null;
+  const result = await db.collection("users").where("profileId", "==", profileId)
+    .where("role", "==", "student").limit(1).get();
+  const user = result.docs[0]?.data();
   if (!user) return { account: null };
   const account = { role: "student", profileId, summaryOnly: true, linked: true };
   for (const key of ["status", "accountStatus", "mustChangePassword",
