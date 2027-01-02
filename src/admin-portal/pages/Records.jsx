@@ -851,7 +851,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
           title={page === "classes" ? "Filter classes" : "Filter records"}
           onClose={() => setFilters(false)}
         >
-          <div className="form-grid">
+          <div className="form-grid" style={{ paddingBottom: 16 }}>
             {page === "classes" ? (
               <>
                 {filterSelect(

@@ -18,7 +18,6 @@ import {
   StatusBadge,
   StudentAvatar,
   Tabs,
-  ThemeToggle,
 } from "../../shared/components/ui/index.jsx";
 import { StudentPasswordForm } from "./ChangePasswordPage.jsx";
 import { StudentFeeTrackerCard } from "../../shared/components/StudentFeeTrackerCard.jsx";
@@ -336,11 +335,6 @@ export function StudentNoticesPage({ workspace }) {
       <PageHeader
         title="Notices"
         subtitle="Official circulars and announcements from Admin, Clerk, and Teachers."
-        action={
-          visibleNotices.length > 0 && (
-            <Button onClick={clearAllNotices}>Clear all</Button>
-          )
-        }
       />
       <Panel title="School Notices & Announcements">
         <div className="padded" style={{ display: "grid", gap: 12 }}>
@@ -1011,7 +1005,6 @@ export function StudentSettingsPage({ workspace }) {
                 <Button onClick={() => setTheme("light")}>Light</Button>
                 <Button onClick={() => setTheme("dark")}>Dark</Button>
                 <Button onClick={() => setTheme("system")}>System</Button>
-                <ThemeToggle />
               </div>
             </div>
 

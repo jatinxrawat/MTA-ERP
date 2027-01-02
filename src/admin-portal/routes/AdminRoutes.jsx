@@ -225,6 +225,8 @@ function AdminWorkspace() {
       "teachers",
       "students",
       "clerks",
+      "classes",
+      "subjects",
       "tasks",
       "examinations",
       "notices",

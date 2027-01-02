@@ -135,8 +135,8 @@ export default function ProfilePage({ workspace }) {
               <div><dt>Student Mobile No.</dt><dd style={{ fontFamily: "monospace", fontWeight: 600 }}>{student.studentPhone || "—"}</dd></div>
               <div><dt>Emergency / Additional No.</dt><dd style={{ fontFamily: "monospace", fontWeight: 600 }}>{student.emergencyPhone || "—"}</dd></div>
               <div><dt>Admission Number</dt><dd>{student.admission}</dd></div>
-              <div><dt>Admission Date</dt><dd>{student.admissionDate ? displayDate(student.admissionDate) : "—"}</dd></div>
-              <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob) : "—"}</dd></div>
+              <div><dt>Admission Date</dt><dd>{student.admissionDate ? displayDate(student.admissionDate, { day: "numeric", month: "short", year: "numeric" }) : "—"}</dd></div>
+              <div><dt>Date of Birth</dt><dd>{student.dob ? displayDate(student.dob, { day: "numeric", month: "short", year: "numeric" }) : "—"}</dd></div>
               <div><dt>Gender</dt><dd>{student.gender || "—"}</dd></div>
               <div><dt>Blood Group</dt><dd>{student.bloodGroup || "—"}</dd></div>
               <div><dt>House</dt><dd>{student.house || "—"}</dd></div>

@@ -1065,6 +1065,8 @@ input[type="date"]::-webkit-date-and-time-value {
 .select-wrap {
   min-width: 0;
   display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
   position: relative;
 }
 .select-wrap > svg {
@@ -1076,10 +1078,15 @@ input[type="date"]::-webkit-date-and-time-value {
   color: var(--muted);
 }
 select {
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   width: 100%;
   padding-right: 34px;
   font-size: 0.875rem;
+}
+select::-ms-expand {
+  display: none;
 }
 .field {
   display: flex;
