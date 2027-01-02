@@ -574,11 +574,17 @@ export function StudentFeeTracker({
           <Field label="Class">
             <select value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
               <option value="ALL">All Classes</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {[c.name, c.section].filter(Boolean).join(" - ")}
-                </option>
-              ))}
+              {classes.map((c) => {
+                const secName =
+                  c.section ||
+                  (db?.sections || []).find((s) => s.id === c.sectionId)?.name ||
+                  "";
+                return (
+                  <option key={c.id} value={c.id}>
+                    {[c.name, secName].filter(Boolean).join(" · ")}
+                  </option>
+                );
+              })}
             </select>
           </Field>
 

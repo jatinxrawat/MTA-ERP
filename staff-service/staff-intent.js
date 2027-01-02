@@ -56,8 +56,9 @@ export function createHandler(verify, request, env = process.env) {
     if (!token) return res.status(401).end();
     const prompt = queryPrompt(req.body);
     if (!prompt) return res.status(400).end();
+    let allowed;
     try {
-      const allowed = await verify(token);
+      allowed = await verify(token);
       if (!allowed || !req.body.tables.every((name) => allowed.includes(name)))
         return res.status(403).end();
     } catch {
@@ -108,6 +109,13 @@ export function createHandler(verify, request, env = process.env) {
       );
       if (typeof plan.sql !== "string" || typeof plan.title !== "string")
         return res.status(502).end();
+      const allowedSet = new Set(allowed.map((t) => String(t).toLowerCase()));
+      const sqlRefs = [
+        ...plan.sql.matchAll(/\b(?:from|join)\s+["`[]?([a-zA-Z_][a-zA-Z0-9_]*)["`\]]?/gi),
+      ].map((m) => m[1].toLowerCase());
+      if (sqlRefs.some((t) => t && !allowedSet.has(t))) {
+        return res.status(403).json({ error: "Requested data is not permitted for this account." });
+      }
       return res.status(200).json({
         title: plan.title.slice(0, 200),
         sql: plan.sql.trim().replace(/;$/, ""),

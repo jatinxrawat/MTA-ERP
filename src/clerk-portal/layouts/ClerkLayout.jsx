@@ -68,6 +68,10 @@ export function ClerkLayout({ workspace, children }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  useEffect(() => {
+    document.title = "Clerk Portal · Mother Teresa Academy";
+  }, [loc.pathname]);
+
   function clearAllNotifs() {
     const next = new Set(clearedIds);
     for (const n of notifications) next.add(n.id);

@@ -454,6 +454,11 @@ export default function StudentDashboard({ workspace }) {
                 <small className="muted">{displayDate(ev.date)}</small>
               </div>
             ))}
+            {examinations.slice(0, 3).length === 0 && calendarEvents.slice(0, 3).length === 0 && (
+              <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+                No upcoming examinations or calendar events published yet.
+              </p>
+            )}
           </div>
         </Panel>
 

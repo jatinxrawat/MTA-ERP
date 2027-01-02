@@ -120,6 +120,8 @@ function ClerkWorkspaceRoutes() {
         <Route index element={<Navigate to="/clerk/dashboard" replace />} />
         <Route path="dashboard" element={<ClerkDashboard workspace={workspace} />} />
         <Route path="approvals" element={<Records page="approvals" db={workspace.db} sessionId={workspace.sessionId} />} />
+        <Route path="requests" element={<Navigate to="/clerk/approvals" replace />} />
+        <Route path="my-requests" element={<Navigate to="/clerk/approvals" replace />} />
 
         {/* Students & Guardians */}
         <Route path="students" element={guard("students.view", <StudentDirectoryPage workspace={workspace} />)} />

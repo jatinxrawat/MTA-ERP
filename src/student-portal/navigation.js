@@ -61,6 +61,7 @@ export const STUDENT_NAV_GROUPS = [
   {
     group: "School",
     items: [
+      { path: "notices", label: "Notices", icon: Bell },
       { path: "calendar", label: "Academic Calendar", icon: CalendarDays },
       { path: "documents", label: "My Documents", icon: FolderOpen },
       { path: "id-card", label: "Digital ID Card", icon: IdCard },

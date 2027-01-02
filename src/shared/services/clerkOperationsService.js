@@ -386,12 +386,24 @@ export async function submitAttendanceCorrectionViaClerk(
   });
 }
 
+const FALLBACK_CERT_TEMPLATES = [
+  { id: "tpl-bonafide", type: "Bonafide Certificate", requiresApproval: false },
+  { id: "tpl-enrolment", type: "Student Enrolment Certificate", requiresApproval: false },
+  { id: "tpl-character", type: "Character Certificate", requiresApproval: false },
+  { id: "tpl-fee", type: "Fee Payment Certificate", requiresApproval: false },
+  { id: "tpl-transfer", type: "Transfer Certificate", requiresApproval: true },
+];
+
 export async function generateCertificateViaClerk(studentId, input) {
   return transaction((db) => {
     const actor = requireClerk(db, "certificates.generate");
     const stu = db.students.find((s) => s.id === studentId);
     check(stu, "Student not found.");
-    const template = db.certificateTemplates.find(
+    const templates =
+      (db.certificateTemplates || []).length > 0
+        ? db.certificateTemplates
+        : FALLBACK_CERT_TEMPLATES;
+    const template = templates.find(
       (t) => t.id === input.templateId || t.type === input.type,
     );
     check(template, "Select a certificate type.");

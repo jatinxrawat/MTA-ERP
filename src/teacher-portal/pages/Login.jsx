@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import {
   Eye,
   EyeOff,
   Mail,
+  Phone,
   LockKeyhole,
   MapPin,
   BookOpen,
@@ -52,6 +53,17 @@ export default function Login({ role = "teacher" }) {
   const isAdmin = role === "admin";
   const isClerk = role === "clerk";
   const isStudent = role === "student";
+
+  useEffect(() => {
+    const portalName = isAdmin
+      ? "Super Admin Portal"
+      : isClerk
+        ? "Clerk Portal"
+        : isStudent
+          ? "Student Portal"
+          : "Teacher Portal";
+    document.title = `${portalName} · Mother Teresa Academy`;
+  }, [isAdmin, isClerk, isStudent]);
   if (auth)
     return (
       <Navigate
@@ -187,7 +199,7 @@ export default function Login({ role = "teacher" }) {
               }
             >
               <span className="input-icon">
-                <Mail size={17} />
+                {role === "student" ? <Phone size={17} /> : <Mail size={17} />}
                 <input
                   required
                   autoComplete="username"

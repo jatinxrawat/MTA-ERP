@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -45,6 +45,10 @@ export function StudentLayout({ workspace, children }) {
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    document.title = "Student Portal · Mother Teresa Academy";
+  }, [loc.pathname]);
 
   const navContent = (onNav) => (
     <div className="student-nav">
@@ -166,7 +170,7 @@ export function StudentLayout({ workspace, children }) {
               >
                 {academicSessions.map((s) => (
                   <option key={s.id} value={s.id}>
-                    Session {s.name}
+                    {/^session\b/i.test(s.name || "") ? s.name : `Session ${s.name}`}
                   </option>
                 ))}
               </select>
@@ -176,10 +180,12 @@ export function StudentLayout({ workspace, children }) {
           <div className="student-top-right">
             <PortalSwitcher />
             <ThemeToggle />
-            <Link to="/student/notifications" className="student-bell-badge">
-              <IconButton label="Notifications" onClick={() => navigate("/student/notifications")}>
-                <Bell size={18} />
-              </IconButton>
+            <Link
+              to="/student/notifications"
+              className="student-bell-badge icon-btn"
+              aria-label="Notifications"
+            >
+              <Bell size={18} />
               {unreadCount > 0 && (
                 <span className="student-bell-dot">{unreadCount}</span>
               )}

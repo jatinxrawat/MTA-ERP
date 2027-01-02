@@ -398,7 +398,17 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             .includes(q.toLowerCase()))
       );
     });
-    if (sort !== "Recent")
+    if (sort === "Recent") {
+      rows.sort((a, b) => {
+        const ta = Date.parse(
+          a.timestamp || a.updatedAt || a.submittedAt || a.createdAt || a.date || "",
+        );
+        const tb = Date.parse(
+          b.timestamp || b.updatedAt || b.submittedAt || b.createdAt || b.date || "",
+        );
+        return (Number.isNaN(tb) ? 0 : tb) - (Number.isNaN(ta) ? 0 : ta);
+      });
+    } else {
       rows.sort(
         (a, b) =>
           recordLabel(db, a.source || type, a).localeCompare(
@@ -407,6 +417,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
             { numeric: true, sensitivity: "base" },
           ) * (sort === "A–Z" ? 1 : -1),
       );
+    }
     return rows;
   }, [
     records,
@@ -1037,6 +1048,7 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
         <TeacherOverviewModal
           db={db}
           teacher={detail}
+          isClerk={basePrefix === "/clerk/"}
           onClose={close}
         />
       )}
@@ -1062,7 +1074,10 @@ export default function Records({ db, page, sessionId, subpath = "" }) {
       {credentials && (
         <Credentials
           data={credentials}
-          onClose={() => setCredentials(null)}
+          onClose={() => {
+            setCredentials(null);
+            if (creating) close();
+          }}
           onViewProfile={
             credentials.role === "student" && credentials.profileId
               ? () => {

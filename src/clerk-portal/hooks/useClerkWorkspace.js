@@ -39,11 +39,22 @@ export function useClerkWorkspace() {
 
   void tick;
   const db = readClerkWorkspace();
+  const allSessions = Array.isArray(db.academicSessions) ? db.academicSessions : [];
+  const activeSession = [...allSessions]
+    .filter((s) => s.status === "Active")
+    .sort((a, b) => {
+      const ay = /^session-(\d{4})/.exec(a.id || "")?.[1] || "";
+      const by = /^session-(\d{4})/.exec(b.id || "")?.[1] || "";
+      if (ay !== by) return by.localeCompare(ay);
+      return String(b.name || "").localeCompare(String(a.name || ""));
+    })[0];
   const sessionId =
     selectedSessionId ||
-    db.sessionId ||
-    db.academicSessions?.find((s) => s.status === "Active")?.id ||
-    db.academicSessions?.[0]?.id ||
+    activeSession?.id ||
+    (db.sessionId && allSessions.some((s) => s.id === db.sessionId)
+      ? db.sessionId
+      : "") ||
+    allSessions[0]?.id ||
     "";
 
   const isPreview = session?.mode === "Preview";

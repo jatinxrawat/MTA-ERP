@@ -319,20 +319,42 @@ export function readStudentWorkspace(selectedSessionId = "") {
   const enrollments = (db.studentEnrollments || []).filter(
     (e) => e.studentId === studentId,
   );
+  const allSessions = Array.isArray(db.academicSessions) ? db.academicSessions : [];
+  const fallbackActiveSession = [...allSessions]
+    .filter((s) => s.status === "Active")
+    .sort((a, b) => {
+      const ay = /^session-(\d{4})/.exec(a.id || "")?.[1] || "";
+      const by = /^session-(\d{4})/.exec(b.id || "")?.[1] || "";
+      if (ay !== by) return by.localeCompare(ay);
+      return String(b.name || "").localeCompare(String(a.name || ""));
+    })[0];
   const sessionIds = [
     ...new Set([
       student.sessionId,
       ...enrollments.map((e) => e.sessionId),
+      fallbackActiveSession?.id,
       db.sessionId,
     ].filter(Boolean)),
   ];
-  const academicSessions = (db.academicSessions || []).filter((s) =>
+  const academicSessions = allSessions.filter((s) =>
     sessionIds.includes(s.id),
   );
+  const resolvedDefaultSessionId =
+    (student.sessionId && academicSessions.some((s) => s.id === student.sessionId)
+      ? student.sessionId
+      : "") ||
+    fallbackActiveSession?.id ||
+    (db.sessionId && academicSessions.some((s) => s.id === db.sessionId)
+      ? db.sessionId
+      : "") ||
+    academicSessions[0]?.id ||
+    student.sessionId ||
+    db.sessionId ||
+    "";
   const activeSessionId =
     selectedSessionId && sessionIds.includes(selectedSessionId)
       ? selectedSessionId
-      : student.sessionId || db.sessionId;
+      : resolvedDefaultSessionId;
 
   const activeEnrollment =
     enrollments.find((e) => e.sessionId === activeSessionId && e.status === "Active") ||

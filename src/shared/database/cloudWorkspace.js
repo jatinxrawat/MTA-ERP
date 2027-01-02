@@ -225,6 +225,9 @@ async function open(uid, version) {
   function rows(key, ...constraints) {
     watch(query(collection(db, key), ...constraints), (snap) => {
       data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      if (key === "academicSessions") {
+        data.sessionId = resolveActiveSessionId(data);
+      }
     });
   }
   function single(key, id) {
@@ -496,11 +499,36 @@ async function open(uid, version) {
   }
   await Promise.all(jobs);
   if (generation !== version) throw Error("Session changed.");
-  data.sessionId ||=
-    data.academicSessions.find((s) => s.status === "Active")?.id || "";
+  data.sessionId = resolveActiveSessionId(data);
   active = data;
   changed();
   return data;
+}
+function resolveActiveSessionId(data) {
+  const sessions = Array.isArray(data?.academicSessions)
+    ? data.academicSessions
+    : [];
+  if (!sessions.length) return data?.sessionId || "";
+  if (
+    data?.sessionId &&
+    sessions.some((s) => s.id === data.sessionId && s.status === "Active")
+  ) {
+    return data.sessionId;
+  }
+  const activeSessions = sessions.filter((s) => s.status === "Active");
+  if (activeSessions.length) {
+    const sorted = [...activeSessions].sort((a, b) => {
+      const ay = /^session-(\d{4})/.exec(a.id || "")?.[1] || "";
+      const by = /^session-(\d{4})/.exec(b.id || "")?.[1] || "";
+      if (ay !== by) return by.localeCompare(ay);
+      return String(b.name || "").localeCompare(String(a.name || ""));
+    });
+    return sorted[0].id;
+  }
+  if (data?.sessionId && sessions.some((s) => s.id === data.sessionId)) {
+    return data.sessionId;
+  }
+  return sessions[0].id || "";
 }
 function comparable(value) {
   if (Array.isArray(value)) return value.map(comparable);

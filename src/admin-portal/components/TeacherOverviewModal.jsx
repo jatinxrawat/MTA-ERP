@@ -639,11 +639,13 @@ export function TeacherOverviewModal({
               {attStats.present}/{attStats.total} days present
             </small>
           </div>
-          <div className="student-360-stat">
-            <small>Monthly Salary</small>
-            <strong style={{ color: "#2563eb" }}>{monthlySalaryDisplay}</strong>
-            <small>{payrollRecords.length} payslip(s)</small>
-          </div>
+          {!isClerk && (
+            <div className="student-360-stat">
+              <small>Monthly Salary</small>
+              <strong style={{ color: "#2563eb" }}>{monthlySalaryDisplay}</strong>
+              <small>{payrollRecords.length} payslip(s)</small>
+            </div>
+          )}
           <div className="student-360-stat">
             <small>Lesson Plans</small>
             <strong style={{ color: "#2563eb" }}>{lessonPlans.length}</strong>
@@ -655,7 +657,7 @@ export function TeacherOverviewModal({
 
         {/* Tabs */}
         <div className="student-360-tabs" role="tablist">
-          {TABS.map((t) => (
+          {TABS.filter((t) => !(isClerk && t === "Salary & Payroll")).map((t) => (
             <Button
               key={t}
               kind={tab === t ? "primary" : undefined}
@@ -750,10 +752,14 @@ export function TeacherOverviewModal({
                   <div><dt>Qualification</dt><dd>{teacher.qualification || "—"}</dd></div>
                   <div><dt>Joining Date</dt><dd>{teacher.joiningDate ? displayDate(teacher.joiningDate) : "—"}</dd></div>
                   <div><dt>Address</dt><dd>{teacher.address || "—"}</dd></div>
-                  <div><dt>Aadhaar Number</dt><dd>{teacher.aadhaarNumber || "—"}</dd></div>
-                  <div><dt>PAN Number</dt><dd>{teacher.panNumber || "—"}</dd></div>
-                  <div><dt>Bank Account</dt><dd>{teacher.bankAccount || "—"}</dd></div>
-                  <div><dt>IFSC Code</dt><dd>{teacher.bankIfsc || "—"}</dd></div>
+                  {!isClerk && (
+                    <>
+                      <div><dt>Aadhaar Number</dt><dd>{teacher.aadhaarNumber || "—"}</dd></div>
+                      <div><dt>PAN Number</dt><dd>{teacher.panNumber || "—"}</dd></div>
+                      <div><dt>Bank Account</dt><dd>{teacher.bankAccount || "—"}</dd></div>
+                      <div><dt>IFSC Code</dt><dd>{teacher.bankIfsc || "—"}</dd></div>
+                    </>
+                  )}
                 </dl>
               ) : (
                 <div className="admin-details padded" style={{ gap: 12 }}>
@@ -900,7 +906,7 @@ export function TeacherOverviewModal({
         )}
 
         {/* Salary & Payroll Tab */}
-        {tab === "Salary & Payroll" && (
+        {!isClerk && tab === "Salary & Payroll" && (
           <Panel title="Salary & Payroll History" icon={IndianRupee}>
             <div className="padded" style={{ display: "grid", gap: 14 }}>
               <dl className="admin-details">

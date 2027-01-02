@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Bell,
@@ -56,6 +56,9 @@ export function StudentFeesPage({ workspace, initialTab = "Overview" }) {
   } = workspace;
   const { notify } = useToast();
   const [tab, setTab] = useState(initialTab);
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   if (!feeAccount) {
     return (

@@ -43,15 +43,27 @@ import { NOTICE_TYPES, noticeTypeMeta } from "../../shared/utils/noticeCategorie
 import { useToast } from "../../shared/context/ToastContext.jsx";
 import { classLabel, sessionLabel } from "../hooks/useClerkWorkspace.js";
 
+const DEFAULT_CERTIFICATE_TEMPLATES = [
+  { id: "tpl-bonafide", type: "Bonafide Certificate", requiresApproval: false },
+  { id: "tpl-enrolment", type: "Student Enrolment Certificate", requiresApproval: false },
+  { id: "tpl-character", type: "Character Certificate", requiresApproval: false },
+  { id: "tpl-fee", type: "Fee Payment Certificate", requiresApproval: false },
+  { id: "tpl-transfer", type: "Transfer Certificate", requiresApproval: true },
+];
+
 export function CertificatesPage({ workspace }) {
   const { db, sessionId, isPreview } = workspace;
   const { notify } = useToast();
   const [modalOpen, setModalOpen] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [pendingCertDownload, setPendingCertDownload] = useState(null);
+  const certificateTemplates =
+    (db.certificateTemplates || []).length > 0
+      ? db.certificateTemplates
+      : DEFAULT_CERTIFICATE_TEMPLATES;
   const [form, setForm] = useState({
     studentId: db.students?.[0]?.id || "",
-    templateId: db.certificateTemplates?.[0]?.id || "",
+    templateId: certificateTemplates[0]?.id || "",
     purpose: "",
   });
 
@@ -315,7 +327,7 @@ export function CertificatesPage({ workspace }) {
                 value={form.templateId}
                 onChange={(e) => setForm({ ...form, templateId: e.target.value })}
               >
-                {(db.certificateTemplates || []).map((t) => (
+                {certificateTemplates.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.type} {t.requiresApproval ? "(Requires Admin Approval)" : ""}
                   </option>
