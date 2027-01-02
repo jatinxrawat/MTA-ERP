@@ -672,7 +672,11 @@ export function TeacherOverviewModal({
         {tab === "Overview" && (
           <div style={{ display: "grid", gap: 12 }}>
             <Panel
-              title="Personal, Employment & Bank Information"
+              title={
+                isClerk
+                  ? "Personal & Employment Information"
+                  : "Personal, Employment & Bank Information"
+              }
               icon={UserRound}
               action={
                 !editingInfo ? (

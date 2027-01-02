@@ -10,7 +10,7 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { readEnv } from "../utils/env.js";
-import { DEFAULT_LEAVE_TYPES } from "./defaults.js";
+import { DEFAULT_LEAVE_TYPES, buildDefaultAcademicSessions } from "./defaults.js";
 import {
   getFirebaseAuth,
   getFirestoreDb,
@@ -225,7 +225,13 @@ async function open(uid, version) {
   function rows(key, ...constraints) {
     watch(query(collection(db, key), ...constraints), (snap) => {
       data[key] = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      if (key === "academicSessions") {
+      if (
+        key === "academicSessions" ||
+        key === "students" ||
+        key === "classes" ||
+        key === "teacherAssignments" ||
+        key === "notices"
+      ) {
         data.sessionId = resolveActiveSessionId(data);
       }
     });
@@ -506,18 +512,41 @@ async function open(uid, version) {
 }
 function resolveActiveSessionId(data) {
   const sessions = Array.isArray(data?.academicSessions)
-    ? data.academicSessions
+    ? [...data.academicSessions]
     : [];
-  if (!sessions.length) return data?.sessionId || "";
-  if (
-    data?.sessionId &&
-    sessions.some((s) => s.id === data.sessionId && s.status === "Active")
-  ) {
-    return data.sessionId;
+  const referencedCounts = new Map();
+  for (const key of ["students", "teacherAssignments", "classes", "notices"]) {
+    for (const row of data?.[key] || []) {
+      const sid = row?.sessionId;
+      if (sid && typeof sid === "string") {
+        referencedCounts.set(sid, (referencedCounts.get(sid) || 0) + 1);
+      }
+    }
   }
+  const hasActiveSession = sessions.some((s) => s.status === "Active");
+  const defaults = buildDefaultAcademicSessions();
+  const missingDefaultActive =
+    !hasActiveSession ||
+    (referencedCounts.has(defaults.sessionId) &&
+      !sessions.some((s) => s.id === defaults.sessionId));
+  if (missingDefaultActive) {
+    for (const def of defaults.academicSessions) {
+      if (!sessions.some((s) => s.id === def.id)) {
+        sessions.push(def);
+      }
+    }
+    if (data && Array.isArray(data.academicSessions)) {
+      data.academicSessions = sessions;
+    }
+  }
+  if (!sessions.length) return data?.sessionId || defaults.sessionId;
+  // Prefer an Active session that actually owns records, else latest year-named Active session
   const activeSessions = sessions.filter((s) => s.status === "Active");
   if (activeSessions.length) {
     const sorted = [...activeSessions].sort((a, b) => {
+      const ac = referencedCounts.get(a.id) || 0;
+      const bc = referencedCounts.get(b.id) || 0;
+      if (ac !== bc) return bc - ac;
       const ay = /^session-(\d{4})/.exec(a.id || "")?.[1] || "";
       const by = /^session-(\d{4})/.exec(b.id || "")?.[1] || "";
       if (ay !== by) return by.localeCompare(ay);
@@ -525,8 +554,10 @@ function resolveActiveSessionId(data) {
     });
     return sorted[0].id;
   }
-  if (data?.sessionId && sessions.some((s) => s.id === data.sessionId)) {
-    return data.sessionId;
+  // If somehow still no Active session, prefer the session most referenced by records
+  if (referencedCounts.size > 0) {
+    const [topId] = [...referencedCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return topId;
   }
   return sessions[0].id || "";
 }

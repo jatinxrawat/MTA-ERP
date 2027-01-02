@@ -26,7 +26,9 @@ export default function ClerkDashboard({ workspace }) {
   const activeStudents = useMemo(
     () =>
       (db.students || []).filter(
-        (s) => s.status === "Active" && (!sessionId || s.sessionId === sessionId),
+        (s) =>
+          s.status === "Active" &&
+          (!sessionId || !s.sessionId || s.sessionId === sessionId),
       ),
     [db.students, sessionId],
   );

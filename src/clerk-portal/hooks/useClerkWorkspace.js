@@ -50,6 +50,9 @@ export function useClerkWorkspace() {
     })[0];
   const sessionId =
     selectedSessionId ||
+    (db.sessionId && allSessions.some((s) => s.id === db.sessionId && s.status === "Active")
+      ? db.sessionId
+      : "") ||
     activeSession?.id ||
     (db.sessionId && allSessions.some((s) => s.id === db.sessionId)
       ? db.sessionId

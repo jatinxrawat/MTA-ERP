@@ -63,7 +63,10 @@ export default function StudentDashboard({ workspace }) {
               Roll {student.roll || "—"} · Admission {student.admission}
             </div>
             <small className="muted">
-              Session {activeSession?.name || "—"} · {displayDate(refDate, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
+              {/^session\b/i.test(activeSession?.name || "")
+                ? activeSession.name
+                : `Session ${activeSession?.name || "—"}`}{" "}
+              · {displayDate(refDate, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}
             </small>
           </div>
         </div>
